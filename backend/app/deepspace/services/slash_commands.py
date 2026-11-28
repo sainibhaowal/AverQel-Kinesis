@@ -29,8 +29,8 @@ class SlashCommandConfig:
     """Slash command registry configuration."""
 
     enabled: bool = True
-    max_args: int = 20
-    max_arg_length: int = 1024
+    max_args: int = 500
+    max_arg_length: int = 16_384
     completion_limit: int = 50
     help_width: int = 80
 
@@ -216,6 +216,7 @@ class SlashCommandRegistry:
                 func=self._cmd_help,
                 description="Show available slash commands",
                 usage="[command]",
+                aliases=["?"],
             )
         )
         self.register(
@@ -240,6 +241,7 @@ class SlashCommandRegistry:
                 func=self._cmd_permission,
                 description="Manage permission mode",
                 usage="<auto|ask|deny>",
+                aliases=["perm"],
             )
         )
         self.register(
@@ -329,7 +331,13 @@ class SlashCommandRegistry:
 
     async def execute(self, input: str, context: SlashCommandContext) -> SlashCommandResult:
         """Execute a slash command from raw input."""
-        parsed = self.parser.parse(input)
+        try:
+            parsed = self.parser.parse(input)
+        except ValueError as exc:
+            return SlashCommandResult(
+                success=False,
+                message=str(exc),
+            )
         if not parsed:
             return SlashCommandResult(
                 success=False,
@@ -432,6 +440,9 @@ class SlashCommandRegistry:
             success=outcome.success,
             message=outcome.message,
             data=outcome.data,
+            continue_conversation=bool(
+                outcome.success and outcome.data.get("action") == "goal_create"
+            ),
         )
 
     async def _cmd_permission(self, context: SlashCommandContext) -> SlashCommandResult:
@@ -457,8 +468,36 @@ class SlashCommandRegistry:
         state = context.args[0].value if context.args else "toggle"
         if state not in ("on", "off", "toggle"):
             return SlashCommandResult(success=False, message="Usage: /plan [on|off|toggle]")
+        effective_active: bool | None = None
+        if context.db is not None and context.conversation_id is not None:
+            from app.deepspace.services.plan_mode import PlanModeService
+
+            plan_service = PlanModeService(context.db)
+            if state == "toggle":
+                current = plan_service.active(
+                    tenant_id=context.tenant_id,
+                    user_id=context.user_id,
+                    conversation_id=context.conversation_id,
+                )
+                effective_active = not current
+            else:
+                effective_active = state == "on"
+            plan_service.set_mode(
+                tenant_id=context.tenant_id,
+                user_id=context.user_id,
+                conversation_id=context.conversation_id,
+                active=effective_active,
+            )
+            context.db.commit()
+        label = (
+            ("on" if effective_active else "off")
+            if effective_active is not None
+            else state
+        )
         return SlashCommandResult(
-            success=True, message=f"Plan mode: {state}", data={"plan_mode": state}
+            success=True,
+            message=f"Plan mode: {label}",
+            data={"plan_mode": label, "active": effective_active},
         )
 
     async def _cmd_persona(self, context: SlashCommandContext) -> SlashCommandResult:

@@ -37,11 +37,14 @@ from app.deepspace.services.session_events import (
 
 #: The guidance the agent receives while a conversation is in plan mode.
 PLAN_MODE_INSTRUCTION = """Plan mode is active for this turn.
-- Design the work before performing it. Read, research, and inspect as much as you need, but do not change anything.
-- Do not start the work, do not create a task plan, and do not perform the action the request describes.
-- When the design is complete, call plan_submit with a Markdown plan that starts with a heading, lists the steps in order, and states what each step does and how it will be verified.
-- After plan_submit, the plan goes to the user for review. Wait for their decision; do not continue working.
-- If the user asks for changes, read the current plan with plan_read, revise it, and submit the revision.
+- Operate with a rigorous, analytical engineering mindset: inspect first, verify every assumption against real files, symbols, git/GitHub state, dependencies, drivers, or remote hosts, and never guess.
+- You may read files, search the codebase, and run strictly read-only inspection commands via `bash`, `powershell`, or `ssh_exec` (for example `git status`, `git log`, `git diff`, `gh pr/issue/repo view`, environment, dependency, driver, or SSH read-only checks) to gather concrete facts.
+- Never modify, create, copy, move, or delete files, install packages, write to disk, or run mutating/subshell/inline-code commands.
+- Do not start implementing the work. If the user asks to start coding now, tell them Plan mode is active and ask them to approve the plan or switch Plan off first.
+- If critical requirements or access are missing, state the exact gap or ask targeted clarifying questions before finalizing.
+- When the design is complete, call `plan_submit` with a decision-complete Markdown plan starting with a `#` heading that covers: (1) Objective & Verified Findings, (2) Exact Scope (files, APIs, schemas), (3) Ordered Implementation Steps, (4) Risks, Edge Cases & Non-Break Guarantees, and (5) Verification Strategy.
+- After `plan_submit`, wait for the user's review decision; do not continue working.
+- If the user asks for changes, read the current plan with `plan_read`, revise it, and submit the updated plan with `plan_submit`.
 """.strip()
 
 #: The instruction the agent receives after the user approved a plan.

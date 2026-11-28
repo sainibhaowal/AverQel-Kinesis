@@ -296,7 +296,11 @@ class _ContextMixin:
             elif message.get("role") == "assistant" and len(assistant_points) < 6:
                 assistant_points.append(excerpt)
             references.extend(
-                re.findall(r"\b[\w./-]+\.(?:csv|pdf|docx?|xlsx|py|ts|tsx)\b", content, re.I)
+                re.findall(
+                    r"\b[\w./-]+\.(?:csv|pdf|docx?|xlsx|py|ts|tsx|log|txt|json|png|jpe?g|webp|gif|md|ya?ml|zip|tar|gz)\b",
+                    content,
+                    re.I,
+                )
             )
         payload = {
             "user_requests": user_points,
@@ -431,14 +435,8 @@ class _ContextMixin:
         this estimate explicitly.  The budget still uses the exact serialized
         messages and tool definitions sent for the current request.
         """
-        if not context_limit or context_limit <= 0:
-            return {
-                "contextStatus": "unknown",
-                "contextCompacted": compacted,
-                "reservedOutputTokens": reserved_output_tokens,
-                "safeRemainingTokens": None,
-            }
-        ratio = min(1.0, max(0.0, used_tokens / context_limit))
+        effective_limit = context_limit if context_limit and context_limit > 0 else 200_000
+        ratio = min(1.0, max(0.0, used_tokens / effective_limit))
         status = "normal"
         if compacted:
             status = "compacted"
@@ -450,6 +448,13 @@ class _ContextMixin:
             status = "compact_soon"
         elif ratio >= CONTEXT_WATCH_THRESHOLD:
             status = "watch"
+        if not context_limit or context_limit <= 0:
+            return {
+                "contextStatus": status if status != "normal" else "unknown",
+                "contextCompacted": compacted,
+                "reservedOutputTokens": reserved_output_tokens,
+                "safeRemainingTokens": None,
+            }
         return {
             "contextStatus": status,
             "contextCompacted": compacted,
@@ -538,6 +543,29 @@ class _ContextMixin:
         compacted = [*prefix, *selected]
         return compacted, history_compacted or len(compacted) < len(messages)
 
+    @staticmethod
+    def _format_message_attachment_note(metadata: Any) -> str:
+        """Render a compact historical reference for files attached to a turn."""
+        if not isinstance(metadata, dict):
+            return ""
+        raw_attachments = metadata.get("attachments")
+        if not isinstance(raw_attachments, list) or not raw_attachments:
+            return ""
+        parts: list[str] = []
+        for item in raw_attachments[:8]:
+            if not isinstance(item, dict):
+                continue
+            name = str(item.get("name") or "").strip()
+            file_id = str(item.get("id") or "").strip()
+            content_type = str(item.get("content_type") or "").strip()
+            if not name and not file_id:
+                continue
+            details = [part for part in (f"id: {file_id}" if file_id else "", content_type) if part]
+            parts.append(f"{name or file_id} ({', '.join(details)})" if details else name)
+        if not parts:
+            return ""
+        return f"[Attached files: {'; '.join(parts)}]"
+
     def _messages(
         self,
         *,
@@ -582,6 +610,16 @@ class _ContextMixin:
             if exclude_message_id is not None and message.id == exclude_message_id:
                 continue
             content = message.active_version.content if message.active_version else message.content
+            metadata = (
+                getattr(message.active_version, "metadata_json", None)
+                if message.active_version is not None
+                else None
+            ) or getattr(message, "metadata_json", None)
+            attachment_note = self._format_message_attachment_note(metadata)
+            if attachment_note and attachment_note not in content:
+                content = (
+                    f"{content}\n{attachment_note}".strip() if content.strip() else attachment_note
+                )
             if content.strip():
                 normalized: dict[str, Any] = {"role": message.role, "content": content}
                 if message.id == through_user_message_id:

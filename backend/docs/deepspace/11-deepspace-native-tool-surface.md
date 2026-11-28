@@ -366,8 +366,13 @@ and the runner refuses to start without one.
 
 Plan mode asks the agent to design before it acts. While a conversation is
 in plan mode the runtime offers only the read-only tools plus `plan_submit`,
-so the agent can research and inspect but cannot change anything, and it
-receives the plan-mode guidance in its system prompt.
+`plan_read`, and strictly read-only inspection via `bash`, `powershell`, and
+`ssh_exec` (mutating, write, copy, move, delete, install, redirection, subshell,
+wrapper-bypass, and inline-interpreter commands are refused at validation time,
+and local shells are forced into `read-only` sandbox mode), so the agent can
+research and inspect environments, dependencies, and repositories without
+changing anything, and it receives the analytical plan-mode guidance in its
+system prompt.
 
 The mode is a per-conversation state, not a per-turn one. It is recorded in
 the typed session log as a `plan/mode` event, and the last recorded mode

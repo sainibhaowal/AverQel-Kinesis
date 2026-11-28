@@ -108,15 +108,40 @@ def resolve_verified_context_window(
     *,
     provider_type: str | None = None,
 ) -> ContextWindowResolution:
+    stripped_name = model_name.split("/", 1)[-1] if "/" in model_name else model_name
     normalized_model = _normalize_context_key(model_name)
+    normalized_stripped = _normalize_context_key(stripped_name)
     normalized_provider = _normalize_context_key(provider_type or "")
     if normalized_provider and normalized_provider not in _VERIFIED_CONTEXT_WINDOW_PROVIDER_TYPES:
         return ContextWindowResolution(None, None)
 
     for predicate, limit, source in _VERIFIED_CONTEXT_WINDOW_RULES:
-        if predicate(normalized_model):
+        if predicate(normalized_model) or predicate(normalized_stripped):
             return ContextWindowResolution(limit, source)
+
+    from app.providers.services.models_catalog import lookup_catalog_model
+
+    catalog_entry = lookup_catalog_model(model_name, provider_type=provider_type)
+    if catalog_entry is not None and catalog_entry.context_window is not None:
+        return ContextWindowResolution(
+            catalog_entry.context_window,
+            f"models_dev:{catalog_entry.provider_id}",
+        )
     return ContextWindowResolution(None, None)
+
+
+def resolve_verified_max_output_tokens(
+    model_name: str,
+    *,
+    provider_type: str | None = None,
+) -> int | None:
+    """Return the catalog max output token limit when known."""
+    from app.providers.services.models_catalog import lookup_catalog_model
+
+    catalog_entry = lookup_catalog_model(model_name, provider_type=provider_type)
+    if catalog_entry is not None:
+        return catalog_entry.max_output_tokens
+    return None
 
 
 def _normalize_context_key(key: str) -> str:
@@ -125,6 +150,9 @@ def _normalize_context_key(key: str) -> str:
 
 _VERIFIED_CONTEXT_WINDOW_PROVIDER_TYPES = {
     "anthropic",
+    "azure",
+    "bedrock",
+    "cohere",
     "custom",
     "deepseek",
     "fireworks",
@@ -132,16 +160,21 @@ _VERIFIED_CONTEXT_WINDOW_PROVIDER_TYPES = {
     "groq",
     "groqopenaicompatible",
     "lmstudio",
-    "ollama",
     "mistral",
-    "opencodezen",
+    "moonshot",
+    "nvidia",
+    "nvidianim",
+    "ollama",
     "openai",
     "openaicompatible",
+    "opencodezen",
     "openrouter",
     "orcarouter",
     "perplexity",
     "together",
+    "vertex",
     "vllm",
+    "xai",
 }
 
 _VERIFIED_CONTEXT_WINDOW_RULES: tuple[tuple[Callable[[str], bool], int, str], ...] = (

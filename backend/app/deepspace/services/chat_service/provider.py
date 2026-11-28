@@ -8,6 +8,7 @@ import hashlib
 import json
 import logging
 import re
+import threading
 import time
 import uuid
 from collections.abc import AsyncIterator, Mapping
@@ -53,6 +54,38 @@ from app.providers.services.reasoning_capabilities import (
 from app.system.services.storage_quota import StorageQuotaService, ensure_capacity_if_supported
 
 logger = logging.getLogger(__name__)
+
+
+_LOCAL_CANCELLATION_LOCK = threading.Lock()
+_LOCAL_CANCELLATION_KEYS: dict[str, float] = {}
+
+
+def mark_local_cancellation(cancel_key: str, *, ttl_seconds: float = 3600.0) -> None:
+    """Record an in-process cancellation marker for immediate stream abort."""
+    if not cancel_key:
+        return
+    now = time.monotonic()
+    with _LOCAL_CANCELLATION_LOCK:
+        if len(_LOCAL_CANCELLATION_KEYS) > 2048:
+            expired = [k for k, exp in _LOCAL_CANCELLATION_KEYS.items() if exp <= now]
+            for k in expired:
+                _LOCAL_CANCELLATION_KEYS.pop(k, None)
+        _LOCAL_CANCELLATION_KEYS[cancel_key] = now + ttl_seconds
+
+
+def is_locally_cancelled(cancel_key: str | None) -> bool:
+    """Check whether an in-process cancellation marker is active."""
+    if not cancel_key:
+        return False
+    now = time.monotonic()
+    with _LOCAL_CANCELLATION_LOCK:
+        exp = _LOCAL_CANCELLATION_KEYS.get(cancel_key)
+        if exp is None:
+            return False
+        if exp <= now:
+            _LOCAL_CANCELLATION_KEYS.pop(cancel_key, None)
+            return False
+        return True
 
 
 class _ProviderMixin:
@@ -258,6 +291,11 @@ class _ProviderMixin:
         last_durable_cancel_check = 0.0
         try:
             while True:
+                if is_locally_cancelled(cancel_key):
+                    pending.cancel()
+                    await asyncio.gather(pending, return_exceptions=True)
+                    yield {"type": "runtime_cancelled"}
+                    return
                 remaining = (deadline - time.monotonic()) if deadline is not None else None
                 if remaining is not None and remaining <= 0:
                     pending.cancel()
@@ -267,11 +305,13 @@ class _ProviderMixin:
                     )
                 done, _ = await asyncio.wait(
                     {pending},
-                    timeout=min(0.5, remaining) if remaining is not None else 0.5,
+                    timeout=min(0.2, remaining) if remaining is not None else 0.2,
                 )
-                if not done:
-                    cancelled = False
-                    if redis_client is not None and cancel_key:
+                now = time.monotonic()
+                should_poll_cancel = (not done) or (now - last_durable_cancel_check >= 0.25)
+                if should_poll_cancel:
+                    cancelled = is_locally_cancelled(cancel_key)
+                    if not cancelled and redis_client is not None and cancel_key:
                         try:
                             cancelled = bool(await redis_client.exists(cancel_key))
                         except Exception:  # noqa: BLE001 - fall back to durable run state
@@ -281,18 +321,20 @@ class _ProviderMixin:
                             except Exception:  # noqa: BLE001 - best-effort client cleanup
                                 pass
                             redis_client = None
-                    now = time.monotonic()
                     check_durable_flag = (
-                        redis_client is None or now - last_durable_cancel_check >= 2.0
+                        redis_client is None or now - last_durable_cancel_check >= 0.5
                     )
                     if not cancelled and run_id is not None and check_durable_flag:
                         cancelled = self.runtime.is_cancel_requested(run_id=run_id)
+                        last_durable_cancel_check = now
+                    elif check_durable_flag:
                         last_durable_cancel_check = now
                     if cancelled:
                         pending.cancel()
                         await asyncio.gather(pending, return_exceptions=True)
                         yield {"type": "runtime_cancelled"}
                         return
+                if not done:
                     continue
                 try:
                     item = pending.result()

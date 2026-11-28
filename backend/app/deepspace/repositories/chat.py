@@ -1231,7 +1231,18 @@ class DeepSpaceChatRepository:
             additional_bytes=new_version_bytes,
             replacing_bytes=(len(old_content.encode("utf-8")) if activate else 0),
         )
-        next_index = max((version.version_index for version in message.versions), default=0) + 1
+        from sqlalchemy import func
+
+        max_db_index = (
+            self.db.execute(
+                select(func.max(MessageVersion.version_index)).where(
+                    MessageVersion.message_id == message.id
+                )
+            ).scalar_one_or_none()
+            or 0
+        )
+        max_mem_index = max((version.version_index for version in message.versions), default=0)
+        next_index = max(int(max_db_index), int(max_mem_index)) + 1
         version = MessageVersion(
             message_id=message.id,
             version_index=next_index,

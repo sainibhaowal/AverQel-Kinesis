@@ -1021,13 +1021,6 @@ export default function DeepSpacePageClient() {
                   shortcut={["Ctrl", "\\"]}
                 />
                 <IconTooltipButton
-                  label={isFullscreen ? "Leave fullscreen" : "Fullscreen"}
-                  active={isFullscreen}
-                  icon={isFullscreen ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
-                  onClick={toggleFullscreen}
-                  shortcut={["Ctrl", "Alt", "Enter"]}
-                />
-                <IconTooltipButton
                   label="Notes"
                   active={visibleWorkspacePanel === "notes"}
                   icon={<PanelRightClose size={15} />}

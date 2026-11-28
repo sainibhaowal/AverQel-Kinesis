@@ -256,6 +256,11 @@ class _GoalsMixin:
             and NATIVE_TOOL_REGISTRY.spec(name).mode == "read"
         }
         allowed_names.add("get_tool_result")
+        # Allow shell / SSH tools in plan mode when already authorized; runtime
+        # validation restricts them strictly to read-only inspection commands.
+        for inspect_tool in ("bash", "powershell", "ssh_exec"):
+            if inspect_tool in cls._tool_names(all_tools):
+                allowed_names.add(inspect_tool)
         selected_tools = [
             copy.deepcopy(item)
             for item in all_tools

@@ -170,16 +170,23 @@ async def _record_cancellation_marker(
     in-flight provider read react faster, but an unavailable cache must never
     make a successfully persisted Stop request look like an HTTP failure.
     """
+    from app.deepspace.services.chat_service.provider import mark_local_cancellation
+
+    key = cancellation_key(tenant_id, user_id, client_request_id)
+    mark_local_cancellation(key)
+    redis_url = getattr(settings, "redis_url", None)
+    if not redis_url:
+        return
     client = None
     try:
         client = aioredis.from_url(
-            settings.redis_url,
+            redis_url,
             decode_responses=True,
             socket_connect_timeout=0.5,
             socket_timeout=0.5,
         )
         await client.set(
-            cancellation_key(tenant_id, user_id, client_request_id),
+            key,
             "1",
             ex=60 * 60 * 24,
         )
@@ -1504,19 +1511,25 @@ async def cancel_deepspace_chat(
         # This is harmless while a worker is still running (the active-run
         # guard prevents a second claim), but it is required when cancellation
         # releases a paused approval/question turn whose worker already ended.
-        try:
-            dispatch_deepspace_turn_queue.apply_async(
-                kwargs={
-                    "tenant_id": str(auth.tenant_id),
-                    "user_id": str(auth.user_id),
-                    "conversation_id": str(conversation_id),
-                }
-            )
-        except Exception:  # noqa: BLE001 - persisted worker sees the cancellation flag
-            logger.exception(
-                "DeepSpace cancellation dispatch failed after durable cancellation",
-                extra={"conversation_id": str(conversation_id)},
-            )
+        # Dispatch off the HTTP response path so a slow/unavailable broker
+        # never delays the Stop button's 204 acknowledgment.
+        async def _dispatch_cancel_queue() -> None:
+            try:
+                await asyncio.to_thread(
+                    dispatch_deepspace_turn_queue.apply_async,
+                    kwargs={
+                        "tenant_id": str(auth.tenant_id),
+                        "user_id": str(auth.user_id),
+                        "conversation_id": str(conversation_id),
+                    },
+                )
+            except Exception:  # noqa: BLE001 - persisted worker sees the cancellation flag
+                logger.exception(
+                    "DeepSpace cancellation dispatch failed after durable cancellation",
+                    extra={"conversation_id": str(conversation_id)},
+                )
+
+        asyncio.create_task(_dispatch_cancel_queue())
     return Response(
         status_code=204,
         headers={"X-DeepSpace-Cancel-Requested": "1" if cancelled else "0"},
@@ -3044,6 +3057,10 @@ async def edit_and_regenerate_stream(
     db.commit()
     service = DeepSpaceChatService(db=db, settings=settings)
 
+    reasoning_effort = normalize_reasoning_effort_value(
+        str(raw_payload.get("reasoning_effort") or "").strip()
+    )
+
     async def iterator() -> AsyncIterator[str]:
         async for chunk in service.stream_turn(
             auth=auth,
@@ -3052,6 +3069,7 @@ async def edit_and_regenerate_stream(
             existing_assistant_message_id=assistant.id,
             client_request_id=client_request_id,
             thinking_enabled=bool(raw_payload.get("thinking_enabled", True)),
+            reasoning_effort=reasoning_effort,
             request=request,
         ):
             yield chunk

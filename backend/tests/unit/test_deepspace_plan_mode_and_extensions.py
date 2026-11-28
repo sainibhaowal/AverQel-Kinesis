@@ -499,3 +499,64 @@ def test_an_extension_can_make_a_tool_ask_for_approval(workspace: Any) -> None:
 
     assert decision.allowed is True
     assert decision.requires_approval is True
+
+
+def test_plan_mode_allows_read_only_inspection_shells_and_blocks_mutations() -> None:
+    from app.deepspace.services.chat_service import DeepSpaceChatService
+    from app.deepspace.services.chat_service.turns.tool_call_validation import (
+        _plan_mode_command_violation,
+    )
+
+    all_tools = [
+        {"type": "function", "function": {"name": name}}
+        for name in (
+            "fs_read",
+            "fs_write",
+            "fs_edit",
+            "bash",
+            "powershell",
+            "ssh_exec",
+            "plan_submit",
+            "plan_read",
+            "get_tool_result",
+        )
+    ]
+    plan_tools = DeepSpaceChatService._tools_for_plan_mode(all_tools=all_tools)
+    plan_tool_names = {tool["function"]["name"] for tool in plan_tools}
+
+    assert {"fs_read", "bash", "powershell", "ssh_exec", "plan_submit", "plan_read", "get_tool_result"} <= plan_tool_names
+    assert "fs_write" not in plan_tool_names
+    assert "fs_edit" not in plan_tool_names
+
+    # Read-only inspection commands are allowed.
+    for cmd in (
+        "git status",
+        "gh pr view 123",
+        "python --version",
+        "ls -la",
+        "nvidia-smi",
+        "env git status",
+        "echo ok 2>/dev/null",
+    ):
+        assert _plan_mode_command_violation(cmd) is None, f"expected allowed: {cmd}"
+
+    # Mutating/write/copy/move/delete/subshell/inline-code/empty commands are refused.
+    for cmd in (
+        "",
+        "rm -rf tmp",
+        "mv a b",
+        "cp a b",
+        "git push",
+        "gh pr merge 1",
+        "sed -i 's/a/b/' f",
+        "echo hi > out.txt",
+        "git status && rm -rf tmp",
+        "env rm -rf tmp",
+        "FOO=1 rm -rf tmp",
+        "bash -c 'rm -rf tmp'",
+        "python3 -c \"open('x','w').write('y')\"",
+        "echo $(whoami)",
+        "echo `whoami`",
+        "ls | tee out.txt",
+    ):
+        assert _plan_mode_command_violation(cmd) is not None, f"expected blocked: {cmd}"
