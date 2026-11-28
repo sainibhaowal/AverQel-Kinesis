@@ -2386,7 +2386,8 @@ export default function DeepSpaceChatClient({
       const requestVersion = ++historyRequestVersionRef.current;
       const isCurrentRequest = () =>
         requestVersion === historyRequestVersionRef.current &&
-        selectedConversationIdRef.current === conversationId;
+        selectedConversationIdRef.current === conversationId &&
+        !unavailableConversationIdsRef.current.has(conversationId);
       if (isCurrentRequest()) {
         queueMicrotask(() => {
           if (isCurrentRequest()) setHistoryLoadErrorId(null);
@@ -2509,7 +2510,10 @@ export default function DeepSpaceChatClient({
     }
     saveMCPActiveContext({ conversation_id: activeConversationId });
     if (activeConversationId) {
-      if (state.currentConversationId !== activeConversationId) {
+      if (unavailableConversationIdsRef.current.has(activeConversationId)) {
+        return;
+      }
+      if (currentConversationIdRef.current !== activeConversationId) {
         activeRequestIdRef.current = null;
         queueReconnectRef.current = null;
         resumedRunRef.current = null;
@@ -2552,7 +2556,6 @@ export default function DeepSpaceChatClient({
     loadConversation,
     loadQueueState,
     loadQueuedTurns,
-    state.currentConversationId,
   ]);
 
   useEffect(() => {
@@ -4485,6 +4488,23 @@ export default function DeepSpaceChatClient({
                       variant="floating"
                       currentConversationId={state.currentConversationId}
                       onConversationRenamed={onConversationRenamed}
+                      onConversationsDeleted={(deletedIds) => {
+                        for (const id of deletedIds) {
+                          unavailableConversationIdsRef.current.add(id);
+                        }
+                        if (
+                          (selectedConversationIdRef.current &&
+                            deletedIds.includes(selectedConversationIdRef.current)) ||
+                          (activeConversationIdRef.current &&
+                            deletedIds.includes(activeConversationIdRef.current))
+                        ) {
+                          historyRequestVersionRef.current += 1;
+                          queueRequestVersionRef.current += 1;
+                          selectedConversationIdRef.current = null;
+                          activeConversationIdRef.current = null;
+                          currentConversationIdRef.current = null;
+                        }
+                      }}
                       onSelectConversation={(id) => {
                         onSelectNote?.(id);
                         setHistoryOpen(false);
