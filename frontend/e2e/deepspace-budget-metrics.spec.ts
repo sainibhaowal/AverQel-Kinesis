@@ -29,8 +29,13 @@ test.describe("DeepSpace adaptive budget visibility", () => {
     await expect(composer).toHaveValue("Show budget metrics");
     await expect(sendButton).toBeEnabled();
     await sendButton.click();
+    await expect(authenticatedPage.getByText("Metrics ready", { exact: true })).toBeVisible();
+    await expect(composer.locator("xpath=ancestor::*[@aria-busy][1]")).toHaveAttribute(
+      "aria-busy",
+      "false",
+    );
     await authenticatedPage.getByRole("button", { name: "Show context usage details" }).click();
-    await authenticatedPage.getByText("Technical details", { exact: true }).click();
+    await authenticatedPage.locator("details.deepspace-diagnostics-description > summary").click();
     // Match the current diagnostics label and prove both streamed values render.
     await expect(
       authenticatedPage.getByText(/Adaptive budgets: history 2,400/),
