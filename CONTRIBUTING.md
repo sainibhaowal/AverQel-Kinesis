@@ -145,6 +145,14 @@ Only reviewed pull requests may enter protected `main`. Release and VPS
 deployment workflows are intentionally manual and are not triggered by an
 ordinary pull request merge.
 
+After a merge, a maintainer may run **Actions → Source semantic release** on
+`main`. Use `preview` to inspect the next version; use `publish` to create a
+source-only GitHub Release with a `source-vMAJOR.MINOR.PATCH` tag and GitHub's
+generated ZIP/tarball. Conventional Commit subjects determine the version bump.
+This does not build desktop installers. The separate signed desktop release
+continues to use stable `vMAJOR.MINOR.PATCH` tags and its required signing
+secrets; see [.github/RELEASE_SECURITY.md](.github/RELEASE_SECURITY.md).
+
 ## Commit style
 
 Use an imperative Conventional Commit style:

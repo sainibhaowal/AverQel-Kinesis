@@ -3,10 +3,26 @@ set -euo pipefail
 
 HEAD_SHA="${1:-HEAD}"
 BASE_TAG="${2:-}"
+TAG_PREFIX="${3:-v}"
+
+[[ "$TAG_PREFIX" == "v" || "$TAG_PREFIX" == "source-v" ]] || {
+  echo "Invalid tag prefix '$TAG_PREFIX'; expected v or source-v" >&2
+  exit 2
+}
+
+is_stable_tag() {
+  [[ "$1" =~ ^(source-)?v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+}
+
+tag_version() {
+  local version="$1"
+  version="${version#source-}"
+  printf '%s' "${version#v}"
+}
 
 if [[ -n "$BASE_TAG" ]]; then
-  [[ "$BASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
-    echo "Invalid base tag '$BASE_TAG'; expected vMAJOR.MINOR.PATCH" >&2
+  is_stable_tag "$BASE_TAG" || {
+    echo "Invalid base tag '$BASE_TAG'; expected vMAJOR.MINOR.PATCH or source-vMAJOR.MINOR.PATCH" >&2
     exit 2
   }
   git rev-parse --verify "$BASE_TAG^{commit}" >/dev/null || {
@@ -14,18 +30,22 @@ if [[ -n "$BASE_TAG" ]]; then
     exit 2
   }
   LAST_TAG="$BASE_TAG"
-  BASE_VERSION="${LAST_TAG#v}"
+  BASE_VERSION="$(tag_version "$LAST_TAG")"
   COMMIT_RANGE="$LAST_TAG..$HEAD_SHA"
 else
   mapfile -t STABLE_TAGS < <(
-    git for-each-ref --format='%(refname:strip=2)' refs/tags \
-      | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' \
-      | sort -V
+    while IFS= read -r tag; do
+      if is_stable_tag "$tag"; then
+        printf '%s\t%s\n' "$(tag_version "$tag")" "$tag"
+      fi
+    done < <(git tag --merged "$HEAD_SHA") \
+      | sort -V -k1,1 -k2,2 \
+      | cut -f2-
   )
 
   if ((${#STABLE_TAGS[@]} > 0)); then
     LAST_TAG="${STABLE_TAGS[${#STABLE_TAGS[@]}-1]}"
-    BASE_VERSION="${LAST_TAG#v}"
+    BASE_VERSION="$(tag_version "$LAST_TAG")"
     COMMIT_RANGE="$LAST_TAG..$HEAD_SHA"
   else
     LAST_TAG=""
@@ -49,8 +69,8 @@ elif grep -Eq '^feat(\([^)]*\))?:[[:space:]]' <<< "$COMMIT_SUBJECTS"; then
 elif grep -Eq '^(fix|perf|revert)(\([^)]*\))?:[[:space:]]' <<< "$COMMIT_SUBJECTS"; then
   PATCH=$((PATCH + 1))
 else
-  echo "::error::No release-worthy Conventional Commit found since ${LAST_TAG:-the start of history}. Use feat:, fix:, perf:, revert:, or a BREAKING CHANGE marker; otherwise provide an explicit release_version." >&2
-  exit 1
+  echo "No release-worthy Conventional Commit found since ${LAST_TAG:-the start of history}. Use feat:, fix:, perf:, revert:, or a BREAKING CHANGE marker." >&2
+  exit 3
 fi
 
-echo "v${MAJOR}.${MINOR}.${PATCH}"
+echo "${TAG_PREFIX}${MAJOR}.${MINOR}.${PATCH}"

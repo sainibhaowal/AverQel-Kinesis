@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -23,6 +24,41 @@ def test_desktop_workflow_builds_artifacts_manually_and_releases_only_from_tags(
     assert "|| true" not in workflow
     assert "deploy-vps" not in workflow
     assert not (ROOT / ".github/workflows/desktop-artifacts.yml").exists()
+
+
+def test_source_release_is_manual_previewable_and_does_not_build_desktop_packages() -> None:
+    source_workflow_path = ROOT / ".github/workflows/source-release.yml"
+    source_workflow = source_workflow_path.read_text(encoding="utf-8")
+    desktop_workflow = (ROOT / ".github/workflows/desktop-packaging.yml").read_text(
+        encoding="utf-8"
+    )
+
+    assert "workflow_dispatch:" in source_workflow
+    assert "default: preview" in source_workflow
+    assert "options:\n          - preview\n          - publish" in source_workflow
+    assert "if: github.ref == 'refs/heads/main'" in source_workflow
+    assert "contents: write" in source_workflow
+    assert "softprops/action-gh-release@v3" in source_workflow
+    assert "tag_name: ${{ needs.plan.outputs.tag }}" in source_workflow
+    assert "target_commitish: ${{ github.sha }}" in source_workflow
+    assert "generate_release_notes: true" in source_workflow
+    assert "make_latest: false" in source_workflow
+    assert "files:" not in source_workflow
+    assert "source-v" in source_workflow
+    assert "build:" not in source_workflow
+    assert "tags:\n      - 'v*'" in desktop_workflow
+
+
+def test_source_release_version_calculation_covers_mixed_and_unreachable_tags() -> None:
+    result = subprocess.run(
+        ["bash", str(ROOT / ".github/scripts/tests/test-next-semver.sh")],
+        check=False,
+        capture_output=True,
+        text=True,
+        cwd=ROOT,
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
 
 
 def test_pull_request_ci_has_one_required_aggregate_gate() -> None:
