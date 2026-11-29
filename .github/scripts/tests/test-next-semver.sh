@@ -68,23 +68,28 @@ new_repo fix
 add_commit "fix(auth): handle expired sessions"
 expect_version "v0.3.1"
 
+new_repo initial_source_release
+git -C "$repo" tag -d v0.3.0 >/dev/null
+git -C "$repo" tag v1.0.0
+expect_auto_version "v0.3.0"
+
 new_repo feature
 add_commit "feat(desktop): add workspace switcher"
-expect_version "v0.4.0"
+expect_version "v0.3.1"
 
 new_repo highest_level
 add_commit "fix(api): handle missing records"
 add_commit "feat(query): add saved filters"
 add_commit "feat(desktop): add local workspace support"
-expect_version "v0.4.0"
+expect_version "v0.3.1"
 
 new_repo breaking_header
 add_commit "feat(api)!: remove the legacy endpoint"
-expect_version "v0.4.0"
+expect_version "v0.3.1"
 
 new_repo breaking_footer
 add_commit "fix(auth): rotate session credentials" $'Preserve compatibility details.\n\nBREAKING CHANGE: old session tokens are no longer accepted.'
-expect_version "v0.4.0"
+expect_version "v0.3.1"
 
 new_repo performance
 add_commit "perf(search): reduce query latency"
@@ -107,7 +112,7 @@ fi
 
 new_repo automatic_latest_tag
 add_commit "feat(query): add saved filters"
-expect_auto_version "v0.4.0"
+expect_auto_version "v0.3.1"
 
 new_repo release_fix
 add_commit "fix(auth): handle expired sessions"
@@ -115,11 +120,11 @@ expect_release_version "v0.3.1"
 
 new_repo release_tag_is_next_baseline
 add_commit "feat(query): add saved filters"
-git -C "$repo" tag v0.4.0
+git -C "$repo" tag v0.3.1
 add_commit "fix(search): handle empty queries"
 actual="$(cd "$repo" && "$script" HEAD)"
-if [[ "$actual" != "v0.4.1" ]]; then
-  echo "Expected mixed-tag history to use v0.4.0 as baseline, got $actual" >&2
+if [[ "$actual" != "v0.3.2" ]]; then
+  echo "Expected latest v0.3 tag to be the baseline, got $actual" >&2
   exit 1
 fi
 
@@ -140,8 +145,9 @@ if [[ "$actual" != "v0.3.1" ]]; then
 fi
 
 new_repo legacy_major_tag_is_ignored
+git -C "$repo" tag v0.4.0
 git -C "$repo" tag v1.0.0
 add_commit "fix(auth): handle expired sessions"
 expect_auto_version "v0.3.1"
 
-echo "SemVer regression checks passed (13 cases; leading major stays 0)."
+echo "SemVer regression checks passed (14 cases; source tags stay on v0.3.x)."
