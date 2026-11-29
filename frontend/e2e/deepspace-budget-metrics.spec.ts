@@ -8,7 +8,31 @@ test.describe("DeepSpace adaptive budget visibility", () => {
   test.describe.configure({ timeout: 60_000 });
 
   test("renders budget metrics received from the stream", async ({ authenticatedPage }) => {
+    let streamStarted = false;
+    await authenticatedPage.route(
+      `**/api/v1/deepspace/chats/${conversationId}/messages`,
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify({
+            messages: streamStarted
+              ? [
+                  {
+                    id: assistantMessageId,
+                    role: "assistant",
+                    content: "Metrics ready",
+                    metadata_json: { status: "ready" },
+                    created_at: "2026-11-29T12:00:00.000Z",
+                  },
+                ]
+              : [],
+          }),
+        });
+      },
+    );
     await authenticatedPage.route("**/api/v1/deepspace/chats/stream", async (route) => {
+      streamStarted = true;
       await route.fulfill({
         status: 200,
         contentType: "text/event-stream; charset=utf-8",

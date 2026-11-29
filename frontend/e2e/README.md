@@ -20,7 +20,8 @@ pnpm --dir frontend e2e:documents
 
 The smoke matrix covers the public homepage, onboarding/profile/theme, and
 authenticated route reachability. DeepSpace covers durable runtime controls,
-queue resume/retry/edit/regeneration, adaptive budget metrics, and responsive
+queue resume/retry/edit/regeneration, adaptive budget metrics (including live
+metrics retained when the post-stream history refresh omits them), and responsive
 Library reachability. `deepspace-visual-workflow.spec.ts` covers generated chat
 visuals, rendered note reopen, chart edits syncing to the note and saved artifact,
 artifact edits syncing back to chat and note, reload, and a second isolated
