@@ -2,8 +2,10 @@
 
 The browser suite is an isolated contract harness. Playwright starts a fresh
 loopback Next server for each command, the server never reuses a developer
-process, and API calls are fulfilled by the test fixtures or sent to a closed
-loopback sink. It does not use a production, staging, or developer database.
+process, and browser API calls stay same-origin so Playwright fixtures can
+fulfill them without cross-origin restrictions. Unmatched API calls are
+rewritten server-side to a closed loopback sink. It does not use a production,
+staging, or developer database.
 
 ## Commands
 
