@@ -5,24 +5,23 @@ HEAD_SHA="${1:-HEAD}"
 BASE_TAG="${2:-}"
 TAG_PREFIX="${3:-v}"
 
-[[ "$TAG_PREFIX" == "v" || "$TAG_PREFIX" == "source-v" ]] || {
-  echo "Invalid tag prefix '$TAG_PREFIX'; expected v or source-v" >&2
+[[ "$TAG_PREFIX" == "v" ]] || {
+  echo "Invalid tag prefix '$TAG_PREFIX'; expected v" >&2
   exit 2
 }
 
 is_stable_tag() {
-  [[ "$1" =~ ^(source-)?v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+  [[ "$1" =~ ^v0\.[0-9]+\.[0-9]+$ ]]
 }
 
 tag_version() {
   local version="$1"
-  version="${version#source-}"
   printf '%s' "${version#v}"
 }
 
 if [[ -n "$BASE_TAG" ]]; then
   is_stable_tag "$BASE_TAG" || {
-    echo "Invalid base tag '$BASE_TAG'; expected vMAJOR.MINOR.PATCH or source-vMAJOR.MINOR.PATCH" >&2
+    echo "Invalid base tag '$BASE_TAG'; expected v0.MINOR.PATCH" >&2
     exit 2
   }
   git rev-parse --verify "$BASE_TAG^{commit}" >/dev/null || {
@@ -56,12 +55,11 @@ fi
 
 COMMIT_SUBJECTS="$(git log "$COMMIT_RANGE" --format='%s')"
 COMMIT_BODIES="$(git log "$COMMIT_RANGE" --format='%b')"
-IFS=. read -r MAJOR MINOR PATCH <<< "$BASE_VERSION"
+IFS=. read -r _ MINOR PATCH <<< "$BASE_VERSION"
 
 if grep -Eq '^[[:alnum:]_-]+(\([^)]*\))?!:[[:space:]]' <<< "$COMMIT_SUBJECTS" \
   || grep -Eq '^[[:space:]]*BREAKING[ -]CHANGE:' <<< "$COMMIT_BODIES"; then
-  MAJOR=$((MAJOR + 1))
-  MINOR=0
+  MINOR=$((MINOR + 1))
   PATCH=0
 elif grep -Eq '^feat(\([^)]*\))?:[[:space:]]' <<< "$COMMIT_SUBJECTS"; then
   MINOR=$((MINOR + 1))
@@ -73,4 +71,4 @@ else
   exit 3
 fi
 
-echo "${TAG_PREFIX}${MAJOR}.${MINOR}.${PATCH}"
+echo "${TAG_PREFIX}0.${MINOR}.${PATCH}"

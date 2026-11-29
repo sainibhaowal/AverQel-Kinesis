@@ -137,7 +137,7 @@ pass validation. It does not deploy the VPS. Artifact names follow
 
 For a source-only release after merging to `main`, use the separate **Source
 semantic release** workflow. Run `preview` first to inspect the next
-Conventional-Commit version, then run `publish` to create a `source-v*` release
+Conventional-Commit version, then run `publish` to create a `v0.*` release
 with GitHub-generated source ZIP and tarball only. It does not build installers,
 upload binaries, change the latest desktop release, or trigger this desktop
 workflow. See [release security and source release instructions](../../.github/RELEASE_SECURITY.md).

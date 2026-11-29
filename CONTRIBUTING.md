@@ -147,11 +147,10 @@ ordinary pull request merge.
 
 After a merge, a maintainer may run **Actions → Source semantic release** on
 `main`. Use `preview` to inspect the next version; use `publish` to create a
-source-only GitHub Release with a `source-vMAJOR.MINOR.PATCH` tag and GitHub's
-generated ZIP/tarball. Conventional Commit subjects determine the version bump.
-This does not build desktop installers. The separate signed desktop release
-continues to use stable `vMAJOR.MINOR.PATCH` tags and its required signing
-secrets; see [.github/RELEASE_SECURITY.md](.github/RELEASE_SECURITY.md).
+source-only GitHub Release with a `v0.MINOR.PATCH` tag and GitHub's generated
+ZIP/tarball. The leading major stays `0`; features and breaking changes bump
+the middle number, and fixes bump the patch number. These tags do not build
+desktop installers. See [.github/RELEASE_SECURITY.md](.github/RELEASE_SECURITY.md).
 
 ## Commit style
 

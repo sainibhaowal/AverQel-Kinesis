@@ -44,9 +44,10 @@ def test_source_release_is_manual_previewable_and_does_not_build_desktop_package
     assert "generate_release_notes: true" in source_workflow
     assert "make_latest: false" in source_workflow
     assert "files:" not in source_workflow
-    assert "source-v" in source_workflow
+    assert "source-v" not in source_workflow
+    assert 'next-semver.sh "$GITHUB_SHA" "" v' in source_workflow
     assert "build:" not in source_workflow
-    assert "tags:\n      - 'v*'" in desktop_workflow
+    assert "tags:\n      - 'v*'\n      - '!v0.*'" in desktop_workflow
 
 
 def test_source_release_version_calculation_covers_mixed_and_unreachable_tags() -> None:
