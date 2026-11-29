@@ -13,6 +13,24 @@ test, and reusable Windows native-runtime checks. It does not imply that every
 native installer has been built; the release tag pipeline performs that full
 six-target check.
 
+## Source-only semantic releases
+
+After a pull request is merged to `main`, run **Actions → Source semantic
+release** with the `main` branch selected. The default `preview` mode calculates
+the next version from Conventional Commits since the latest reachable stable
+release tag and creates nothing. Run it again with `publish` to create a
+`source-vMAJOR.MINOR.PATCH` tag and GitHub Release. Breaking changes increment
+the major version, `feat:` increments minor, and `fix:`, `perf:`, or `revert:`
+increments patch. Docs-only and maintenance-only changes produce no release.
+
+This source release has no uploaded binaries or installer artifacts. GitHub
+provides the repository source ZIP and tarball for the release tag. The
+`source-v*` tag does not match the desktop workflow's `v*` trigger, and the
+source release is not marked as the repository's latest release, preserving
+desktop download links. The existing signed desktop release remains a separate
+stable `vMAJOR.MINOR.PATCH` tag workflow with its native build and signing
+requirements.
+
 ## Desktop release contents
 
 | Item | Release behavior |
@@ -24,6 +42,7 @@ six-target check.
 | Installer size | Includes local API and machine-learning dependencies; inspect built artifacts rather than applying the old 160 MiB frontend-only ceiling |
 | Signing | Manual artifacts are unsigned; tag releases require Windows signing and macOS signing/notarization secrets |
 | Build workflow | Manual native-architecture artifact builds or complete six-target tag releases |
+| Source-only workflow | Manual preview/publish on `main`; `source-v*` tag with GitHub-generated ZIP/tarball only |
 | Runtime | Fully local app process; no Docker/VPS runtime is part of the release |
 
 The desktop artifact contains AverQel Kinesis, its local static frontend, and
