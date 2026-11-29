@@ -30,6 +30,7 @@ test.describe("DeepSpace adaptive budget visibility", () => {
     await expect(sendButton).toBeEnabled();
     await sendButton.click();
     await authenticatedPage.getByRole("button", { name: "Show context usage details" }).click();
+    await authenticatedPage.getByText("Technical details", { exact: true }).click();
     // Match the current diagnostics label and prove both streamed values render.
     await expect(
       authenticatedPage.getByText(/Adaptive budgets: history 2,400/),
