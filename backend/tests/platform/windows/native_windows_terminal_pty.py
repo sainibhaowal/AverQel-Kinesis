@@ -1,3 +1,5 @@
+"""Run explicitly on Windows; the non-default filename keeps this native test opt-in."""
+
 from __future__ import annotations
 
 import asyncio

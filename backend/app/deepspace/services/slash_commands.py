@@ -216,7 +216,7 @@ class SlashCommandRegistry:
                 func=self._cmd_help,
                 description="Show available slash commands",
                 usage="[command]",
-                aliases=["?"],
+                aliases=("?",),
             )
         )
         self.register(
@@ -241,7 +241,7 @@ class SlashCommandRegistry:
                 func=self._cmd_permission,
                 description="Manage permission mode",
                 usage="<auto|ask|deny>",
-                aliases=["perm"],
+                aliases=("perm",),
             )
         )
         self.register(
@@ -489,11 +489,7 @@ class SlashCommandRegistry:
                 active=effective_active,
             )
             context.db.commit()
-        label = (
-            ("on" if effective_active else "off")
-            if effective_active is not None
-            else state
-        )
+        label = ("on" if effective_active else "off") if effective_active is not None else state
         return SlashCommandResult(
             success=True,
             message=f"Plan mode: {label}",

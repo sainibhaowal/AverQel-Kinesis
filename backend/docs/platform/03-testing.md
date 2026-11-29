@@ -13,6 +13,11 @@ pytest -m unit_no_db
 
 `unit_no_db` tests use fake or in-memory dependencies. The test bootstrap replaces inherited database, Redis, and object-store URLs with unreachable test-only hosts unless the isolated external-service opt-in is set. Do not remove that protection to make a test pass.
 
+The Alembic revision graph check runs in this database-free suite. Migration
+filenames use `YYYYMMDD_NNNN_description.py`; renaming a file must preserve its
+`revision` and `down_revision` values because databases record revision IDs,
+not source filenames.
+
 The packaged desktop runtime initializes its local SQLite schema with
 `Base.metadata.create_all` and an additive schema-repair pass. Focused
 `unit_no_db` tests cover that repair using in-memory SQLite, including newly
@@ -150,7 +155,7 @@ coverage, and the focused jobs fail if any selected test is skipped. Run the
 native Windows PTY test locally from `backend/` with:
 
 ```powershell
-python -m pytest -o addopts="" platform-tests/windows/test_windows_terminal_pty.py
+python -m pytest -o addopts="" tests/platform/windows/native_windows_terminal_pty.py
 ```
 
 The Windows test starts the real contained PTY host, verifies interactive
@@ -175,7 +180,7 @@ Python dependencies from `requirements.txt`, LibreOffice, and Poppler's
 ```bash
 sudo apt-get install -y libreoffice poppler-utils
 cd backend
-python -m pytest -o addopts="" platform-tests/office/test_real_office_runtime.py
+python -m pytest -o addopts="" tests/platform/office/native_office_runtime.py
 ```
 
 The desktop artifact workflow runs this test on Linux x64. Each native Linux,

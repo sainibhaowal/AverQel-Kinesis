@@ -448,11 +448,9 @@ export default function MCPSetupPanel({
                 Composio API Key Configuration
               </h3>
               <p className="text-muted-foreground mt-0.5 text-xs">
-                Your key is encrypted locally and stored only in your local machine database (
-                <code className="text-foreground bg-muted border-border/60 rounded border px-1.5 py-0.5 font-mono text-[11px] font-semibold">
-                  ~/.averqel-harness/secrets/composio_key.txt
-                </code>
-                ). It never leaves your system.
+                Your key is encrypted locally with AES-256-GCM and never stored in browser
+                localStorage or plaintext. Only a masked preview is ever shown; the key never leaves
+                your system.
               </p>
             </div>
           </div>

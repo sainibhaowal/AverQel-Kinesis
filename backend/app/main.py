@@ -236,8 +236,9 @@ def create_app() -> FastAPI:
             service.stop()
 
     async def start_local_schedule_dispatch() -> None:
-        """Run due DeepSpace schedules inside the desktop process."""
+        """Run due DeepSpace and document automation schedules inside the desktop process."""
         from app.deepspace.workers.local_schedule_dispatch import LocalScheduleDispatcher
+        from app.documents.workers.local_schedule_dispatch import LocalDocumentScheduleDispatcher
 
         dispatcher = LocalScheduleDispatcher()
         app.state.deepspace_local_schedules = dispatcher
@@ -246,11 +247,19 @@ def create_app() -> FastAPI:
         except Exception:  # noqa: BLE001 - schedules must not stop the API
             logger.warning("Local DeepSpace schedule dispatch did not start", exc_info=True)
 
+        doc_dispatcher = LocalDocumentScheduleDispatcher()
+        app.state.documents_local_schedules = doc_dispatcher
+        try:
+            await doc_dispatcher.start()
+        except Exception:  # noqa: BLE001 - schedules must not stop the API
+            logger.warning("Local document schedule dispatch did not start", exc_info=True)
+
     async def stop_local_schedule_dispatch() -> None:
-        """Stop the in-process schedule poller on shutdown."""
-        dispatcher = getattr(app.state, "deepspace_local_schedules", None)
-        if dispatcher is not None:
-            await dispatcher.stop()
+        """Stop the in-process schedule pollers on shutdown."""
+        for attr in ("deepspace_local_schedules", "documents_local_schedules"):
+            dispatcher = getattr(app.state, attr, None)
+            if dispatcher is not None:
+                await dispatcher.stop()
 
     def start_subagent_providers() -> None:
         """Initialize configured external providers for durable child runs."""

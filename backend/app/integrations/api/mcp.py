@@ -56,10 +56,11 @@ from app.integrations.services.composio_service import (
     ComposioConfigurationError,
     ComposioService,
     composio_callback_url,
-    composio_secrets_path,
     composio_toolkit_for_entry,
     composio_toolkit_slug,
+    delete_composio_api_key,
     resolve_composio_api_key,
+    save_composio_api_key,
 )
 from app.integrations.services.connector_secret_crypto import ConnectorSecretCrypto
 from app.integrations.services.mcp_endpoint_security import (
@@ -1767,27 +1768,24 @@ def get_composio_settings():
 
 @router.post("/composio/settings")
 def save_composio_settings(payload: MCPComposioSettingsPayload):
-    """Save the Composio API key to the local AverQel secrets directory."""
+    """Encrypt and save the Composio API key locally (never plaintext or localStorage)."""
     key = payload.api_key.strip()
     if not key:
         raise HTTPException(status_code=400, detail="API key cannot be empty")
-    secrets_file = composio_secrets_path()
     try:
-        secrets_file.parent.mkdir(parents=True, exist_ok=True)
-        secrets_file.write_text(key, encoding="utf-8")
-    except OSError as exc:
+        save_composio_api_key(key, get_settings())
+    except (OSError, ComposioConfigurationError, Exception) as exc:
         raise HTTPException(
-            status_code=500, detail="The Composio API key could not be saved"
+            status_code=500, detail="The Composio API key could not be encrypted and saved"
         ) from exc
     return {"status": "saved", "configured": True, "masked_key": _masked_composio_key(key)}
 
 
 @router.delete("/composio/settings")
 def delete_composio_settings():
-    """Delete the locally saved Composio API key."""
-    secrets_file = composio_secrets_path()
+    """Delete the locally saved encrypted Composio API key."""
     try:
-        secrets_file.unlink(missing_ok=True)
+        delete_composio_api_key()
     except OSError as exc:
         raise HTTPException(
             status_code=500, detail="The Composio API key could not be removed"

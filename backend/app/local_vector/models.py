@@ -222,6 +222,25 @@ LOCAL_TABLES_DDL = f"""
 """
 
 
+_SQLITE_VEC_PROBED = False
+_SQLITE_VEC_PATH: str | None = None
+
+
+def _resolve_sqlite_vec_path() -> str | None:
+    global _SQLITE_VEC_PROBED, _SQLITE_VEC_PATH
+    if _SQLITE_VEC_PROBED:
+        return _SQLITE_VEC_PATH
+    _SQLITE_VEC_PROBED = True
+    try:
+        import sqlite_vec
+
+        _SQLITE_VEC_PATH = sqlite_vec.loadable_path()
+    except Exception as exc:
+        logger.info("sqlite_vec not available (%s); using local vec_chunks_fallback + FTS5", exc)
+        _SQLITE_VEC_PATH = None
+    return _SQLITE_VEC_PATH
+
+
 def create_local_vector_tables(engine: Engine) -> None:
     """Create sqlite-vec and FTS5 virtual tables.
 
@@ -232,14 +251,8 @@ def create_local_vector_tables(engine: Engine) -> None:
     from app.local_vector.models import LocalChunkEmbedding, LocalDocument, LocalDocumentChunk
     from app.platform.database.base import Base
 
-    # Get the sqlite-vec extension path
-    try:
-        import sqlite_vec
-
-        vec_extension_path = sqlite_vec.loadable_path()
-    except Exception as exc:
-        logger.warning(f"Could not import sqlite_vec: {exc}")
-        vec_extension_path = None
+    # Get the sqlite-vec extension path (probed once per process)
+    vec_extension_path = _resolve_sqlite_vec_path()
 
     # First, create the regular SQLAlchemy tables
     Base.metadata.create_all(
@@ -252,35 +265,39 @@ def create_local_vector_tables(engine: Engine) -> None:
     )
 
     with engine.connect() as conn:
-        # Enable sqlite-vec extension
+        # Enable sqlite-vec extension when available; otherwise fall back to
+        # standard SQLite blob storage + pure-Python cosine similarity so RAG
+        # queries never crash with "no such module: vec0".
+        vec_loaded = False
         if vec_extension_path:
             try:
                 conn.execute(sa_text(f"SELECT load_extension('{vec_extension_path}')"))
                 conn.commit()
+                vec_loaded = True
                 logger.info(f"Loaded sqlite_vec extension from {vec_extension_path}")
             except Exception as exc:
                 logger.warning(
                     f"Could not load sqlite_vec extension from {vec_extension_path}: {exc}"
                 )
+
+        if vec_loaded:
+            conn.execute(sa_text("""
+                    CREATE VIRTUAL TABLE IF NOT EXISTS vec_chunks USING vec0(
+                        chunk_id TEXT PRIMARY KEY,
+                        embedding float[384]
+                    );
+                """))
+            conn.commit()
         else:
-            # Try default name
-            try:
-                conn.execute(sa_text("SELECT load_extension('sqlite_vec')"))
-                conn.commit()
-                logger.info("Loaded sqlite_vec extension (default name)")
-            except Exception as exc:
-                logger.warning(f"Could not load sqlite_vec extension: {exc}")
+            conn.execute(sa_text("""
+                    CREATE TABLE IF NOT EXISTS vec_chunks_fallback (
+                        chunk_id TEXT PRIMARY KEY,
+                        embedding BLOB NOT NULL
+                    );
+                """))
+            conn.commit()
 
-        # Create vec_chunks virtual table for embeddings
-        conn.execute(sa_text("""
-            CREATE VIRTUAL TABLE IF NOT EXISTS vec_chunks USING vec0(
-                chunk_id TEXT PRIMARY KEY,
-                embedding float[384]
-            );
-        """))
-        conn.commit()
-
-        # Create FTS5 virtual table
+        # Create FTS5 virtual table (use SQLite's implicit integer rowid since id is UUID)
         conn.execute(sa_text("""
             CREATE VIRTUAL TABLE IF NOT EXISTS fts_chunks USING fts5(
                 chunk_id UNINDEXED,
@@ -288,7 +305,6 @@ def create_local_vector_tables(engine: Engine) -> None:
                 document_id UNINDEXED,
                 content,
                 content=local_document_chunks,
-                content_rowid=id,
                 tokenize="porter unicode61"
             );
         """))
@@ -298,67 +314,21 @@ def create_local_vector_tables(engine: Engine) -> None:
         conn.execute(sa_text("""
             CREATE TRIGGER IF NOT EXISTS fts_chunks_ai AFTER INSERT ON local_document_chunks BEGIN
                 INSERT INTO fts_chunks(rowid, chunk_id, tenant_id, document_id, content)
-                VALUES (new.id, new.id, new.tenant_id, new.document_id, new.content);
+                VALUES (new.rowid, new.id, new.tenant_id, new.document_id, new.content);
             END;
         """))
         conn.execute(sa_text("""
             CREATE TRIGGER IF NOT EXISTS fts_chunks_ad AFTER DELETE ON local_document_chunks BEGIN
                 INSERT INTO fts_chunks(fts_chunks, rowid, chunk_id, tenant_id, document_id, content)
-                VALUES ('delete', old.id, old.id, old.tenant_id, old.document_id, old.content);
+                VALUES ('delete', old.rowid, old.id, old.tenant_id, old.document_id, old.content);
             END;
         """))
         conn.execute(sa_text("""
             CREATE TRIGGER IF NOT EXISTS fts_chunks_au AFTER UPDATE ON local_document_chunks BEGIN
                 INSERT INTO fts_chunks(fts_chunks, rowid, chunk_id, tenant_id, document_id, content)
-                VALUES ('delete', old.id, old.id, old.tenant_id, old.document_id, old.content);
+                VALUES ('delete', old.rowid, old.id, old.tenant_id, old.document_id, old.content);
                 INSERT INTO fts_chunks(rowid, chunk_id, tenant_id, document_id, content)
-                VALUES (new.id, new.id, new.tenant_id, new.document_id, new.content);
-            END;
-        """))
-        conn.commit()
-
-        # Create vec_chunks virtual table for embeddings
-        conn.execute(sa_text("""
-            CREATE VIRTUAL TABLE IF NOT EXISTS vec_chunks USING vec0(
-                chunk_id TEXT PRIMARY KEY,
-                embedding float[384]
-            );
-        """))
-        conn.commit()
-
-        # Create FTS5 virtual table
-        conn.execute(sa_text("""
-            CREATE VIRTUAL TABLE IF NOT EXISTS fts_chunks USING fts5(
-                chunk_id UNINDEXED,
-                tenant_id UNINDEXED,
-                document_id UNINDEXED,
-                content,
-                content=local_document_chunks,
-                content_rowid=id,
-                tokenize="porter unicode61"
-            );
-        """))
-        conn.commit()
-
-        # Sync triggers
-        conn.execute(sa_text("""
-            CREATE TRIGGER IF NOT EXISTS fts_chunks_ai AFTER INSERT ON local_document_chunks BEGIN
-                INSERT INTO fts_chunks(rowid, chunk_id, tenant_id, document_id, content)
-                VALUES (new.id, new.id, new.tenant_id, new.document_id, new.content);
-            END;
-        """))
-        conn.execute(sa_text("""
-            CREATE TRIGGER IF NOT EXISTS fts_chunks_ad AFTER DELETE ON local_document_chunks BEGIN
-                INSERT INTO fts_chunks(fts_chunks, rowid, chunk_id, tenant_id, document_id, content)
-                VALUES ('delete', old.id, old.id, old.tenant_id, old.document_id, old.content);
-            END;
-        """))
-        conn.execute(sa_text("""
-            CREATE TRIGGER IF NOT EXISTS fts_chunks_au AFTER UPDATE ON local_document_chunks BEGIN
-                INSERT INTO fts_chunks(fts_chunks, rowid, chunk_id, tenant_id, document_id, content)
-                VALUES ('delete', old.id, old.id, old.tenant_id, old.document_id, old.content);
-                INSERT INTO fts_chunks(rowid, chunk_id, tenant_id, document_id, content)
-                VALUES (new.id, new.id, new.tenant_id, new.document_id, new.content);
+                VALUES (new.rowid, new.id, new.tenant_id, new.document_id, new.content);
             END;
         """))
         conn.commit()
@@ -373,9 +343,17 @@ def sync_fts_chunks(engine: Engine) -> None:
         conn.commit()
 
 
+def _has_vec_chunks_table(conn: Any) -> bool:
+    from sqlalchemy import text as sa_text
+
+    row = conn.execute(
+        sa_text("SELECT 1 FROM sqlite_master WHERE type='table' AND name='vec_chunks'")
+    ).first()
+    return row is not None
+
+
 def insert_embedding(engine: Engine, chunk_id: str, embedding: list[float]) -> None:
-    """Insert a vector into sqlite-vec virtual table."""
-    # Serialize as binary float32 array
+    """Insert a vector into sqlite-vec virtual table or fallback blob table."""
     import struct
 
     from sqlalchemy import text as sa_text
@@ -383,14 +361,28 @@ def insert_embedding(engine: Engine, chunk_id: str, embedding: list[float]) -> N
     vec_bytes = struct.pack(f"{len(embedding)}f", *embedding)
 
     with engine.connect() as conn:
+        target_table = "vec_chunks" if _has_vec_chunks_table(conn) else "vec_chunks_fallback"
         conn.execute(
             sa_text(
-                "INSERT OR REPLACE INTO vec_chunks(chunk_id, embedding) "
+                f"INSERT OR REPLACE INTO {target_table}(chunk_id, embedding) "
                 "VALUES (:chunk_id, :embedding)"
             ),
             {"chunk_id": chunk_id, "embedding": vec_bytes},
         )
         conn.commit()
+
+
+def _cosine_distance(left: list[float], right: tuple[float, ...]) -> float:
+    import math
+
+    if len(left) != len(right) or not left:
+        return 1.0
+    dot = sum(a * b for a, b in zip(left, right, strict=True))
+    norm_l = math.sqrt(sum(a * a for a in left))
+    norm_r = math.sqrt(sum(b * b for b in right))
+    if norm_l <= 0.0 or norm_r <= 0.0:
+        return 1.0
+    return float(max(0.0, 1.0 - (dot / (norm_l * norm_r))))
 
 
 def search_similar_chunks(
@@ -400,7 +392,7 @@ def search_similar_chunks(
     tenant_id: uuid.UUID | None = None,
     document_ids: list[uuid.UUID] | None = None,
 ) -> list[dict[str, Any]]:
-    """Search for similar chunks using sqlite-vec KNN.
+    """Search for similar chunks using sqlite-vec KNN or pure-Python cosine fallback.
 
     Returns list of dicts with: chunk_id, distance, content, metadata
     """
@@ -410,41 +402,78 @@ def search_similar_chunks(
 
     vec_bytes = struct.pack(f"{len(query_embedding)}f", *query_embedding)
 
-    sql = """
-        SELECT
-            vc.chunk_id,
-            vc.embedding,
-            vec_distance_cosine(vc.embedding, :query_vec) as distance,
-            ldc.content,
-            ldc.chunk_metadata,
-            ldc.chunk_index,
-            ldc.document_id,
-            ldc.tenant_id,
-            ldoc.filename
-        FROM vec_chunks vc
-        JOIN local_document_chunks ldc ON ldc.id = vc.chunk_id
-        JOIN local_documents ldoc ON ldoc.id = ldc.document_id
-        WHERE 1=1
-    """
-    params: dict[str, Any] = {"query_vec": vec_bytes}
-
-    if tenant_id:
-        sql += " AND ldc.tenant_id = :tenant_id"
-        params["tenant_id"] = str(tenant_id)
-
-    if document_ids:
-        placeholders = ",".join([f":doc_id_{i}" for i in range(len(document_ids))])
-        sql += f" AND ldc.document_id IN ({placeholders})"
-        for i, doc_id in enumerate(document_ids):
-            params[f"doc_id_{i}"] = str(doc_id)
-
-    sql += " ORDER BY distance ASC LIMIT :top_k"
-    params["top_k"] = top_k
-
     with engine.connect() as conn:
-        result = conn.execute(sa_text(sql), params).mappings().all()
+        use_vec0 = _has_vec_chunks_table(conn)
+        params: dict[str, Any] = {}
+        where_clauses = ["1=1"]
+        if tenant_id:
+            where_clauses.append("replace(ldc.tenant_id, '-', '') = :tenant_id_hex")
+            params["tenant_id_hex"] = tenant_id.hex
+        if document_ids:
+            placeholders = ",".join([f":doc_id_{i}" for i in range(len(document_ids))])
+            where_clauses.append(f"replace(ldc.document_id, '-', '') IN ({placeholders})")
+            for i, doc_id in enumerate(document_ids):
+                params[f"doc_id_{i}"] = doc_id.hex
+        where_sql = " AND ".join(where_clauses)
 
-    return [dict(row) for row in result]
+        if use_vec0:
+            params["query_vec"] = vec_bytes
+            params["top_k"] = top_k
+            sql = f"""
+                SELECT
+                    vc.chunk_id,
+                    vc.embedding,
+                    vec_distance_cosine(vc.embedding, :query_vec) as distance,
+                    ldc.content,
+                    ldc.metadata AS chunk_metadata,
+                    ldc.chunk_index,
+                    ldc.document_id,
+                    ldc.tenant_id,
+                    ldoc.filename
+                FROM vec_chunks vc
+                JOIN local_document_chunks ldc ON ldc.id = vc.chunk_id
+                JOIN local_documents ldoc ON ldoc.id = ldc.document_id
+                WHERE {where_sql}
+                ORDER BY distance ASC LIMIT :top_k
+            """
+            result = conn.execute(sa_text(sql), params).mappings().all()
+            return [dict(row) for row in result]
+
+        # Fallback: compute cosine distance in Python from vec_chunks_fallback
+        fallback_exists = conn.execute(
+            sa_text("SELECT 1 FROM sqlite_master WHERE type='table' AND name='vec_chunks_fallback'")
+        ).first()
+        if not fallback_exists:
+            return []
+
+        sql = f"""
+            SELECT
+                vc.chunk_id,
+                vc.embedding,
+                ldc.content,
+                ldc.metadata AS chunk_metadata,
+                ldc.chunk_index,
+                ldc.document_id,
+                ldc.tenant_id,
+                ldoc.filename
+            FROM vec_chunks_fallback vc
+            JOIN local_document_chunks ldc ON replace(ldc.id, '-', '') = replace(vc.chunk_id, '-', '')
+            JOIN local_documents ldoc ON replace(ldoc.id, '-', '') = replace(ldc.document_id, '-', '')
+            WHERE {where_sql}
+        """
+        rows = conn.execute(sa_text(sql), params).mappings().all()
+
+    scored: list[dict[str, Any]] = []
+    for row in rows:
+        raw_blob = row["embedding"]
+        if not isinstance(raw_blob, bytes | bytearray) or len(raw_blob) % 4 != 0:
+            continue
+        vec = struct.unpack(f"{len(raw_blob) // 4}f", raw_blob)
+        item = dict(row)
+        item["distance"] = _cosine_distance(query_embedding, vec)
+        scored.append(item)
+    scored.sort(key=lambda item: float(item["distance"]))
+    return scored[:top_k]
 
 
 def search_bm25_chunks(
@@ -457,33 +486,33 @@ def search_bm25_chunks(
     """Search chunks using FTS5 BM25 ranking."""
     from sqlalchemy import text as sa_text
 
-    # Use FTS5's built-in BM25 ranking
+    # Use FTS5's built-in BM25 ranking (external-content FTS5 joins via rowid)
     sql = """
         SELECT
-            fts.chunk_id,
-            bm25(fts) as rank_score,
+            ldc.id AS chunk_id,
+            bm25(fts_chunks) as rank_score,
             ldc.content,
-            ldc.chunk_metadata,
+            ldc.metadata AS chunk_metadata,
             ldc.chunk_index,
             ldc.document_id,
             ldc.tenant_id,
             ldoc.filename
-        FROM fts_chunks fts
-        JOIN local_document_chunks ldc ON ldc.id = fts.chunk_id
-        JOIN local_documents ldoc ON ldoc.id = ldc.document_id
-        WHERE fts.content MATCH :query
+        FROM fts_chunks
+        JOIN local_document_chunks ldc ON ldc.rowid = fts_chunks.rowid
+        JOIN local_documents ldoc ON replace(ldoc.id, '-', '') = replace(ldc.document_id, '-', '')
+        WHERE fts_chunks MATCH :query
     """
     params: dict[str, Any] = {"query": query}
 
     if tenant_id:
-        sql += " AND ldc.tenant_id = :tenant_id"
-        params["tenant_id"] = str(tenant_id)
+        sql += " AND replace(ldc.tenant_id, '-', '') = :tenant_id_hex"
+        params["tenant_id_hex"] = tenant_id.hex
 
     if document_ids:
         placeholders = ",".join([f":doc_id_{i}" for i in range(len(document_ids))])
-        sql += f" AND ldc.document_id IN ({placeholders})"
+        sql += f" AND replace(ldc.document_id, '-', '') IN ({placeholders})"
         for i, doc_id in enumerate(document_ids):
-            params[f"doc_id_{i}"] = str(doc_id)
+            params[f"doc_id_{i}"] = doc_id.hex
 
     sql += " ORDER BY rank_score ASC LIMIT :top_k"
     params["top_k"] = top_k

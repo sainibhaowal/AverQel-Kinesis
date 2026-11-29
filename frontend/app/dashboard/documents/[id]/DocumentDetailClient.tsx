@@ -1379,38 +1379,38 @@ export default function DocumentDetailPage() {
             <h3 className="text-foreground border-glass-border/60 flex items-center gap-2 border-b pb-4 text-sm font-bold tracking-widest uppercase">
               <Database size={16} className="text-primary" /> Quality diagnostics
             </h3>
-            <div className="grid grid-cols-2 gap-3 text-xs xl:grid-cols-4">
-              <div className="theme-chip min-w-0 rounded-xl p-4">
-                <p className="text-foreground/55 truncate text-[9px] font-black tracking-wider uppercase">
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="theme-chip min-w-0 rounded-xl p-3.5">
+                <p className="text-foreground/55 text-[10px] font-black tracking-wider uppercase">
                   Coverage
                 </p>
-                <p className="text-foreground mt-1 text-sm font-black whitespace-nowrap">
+                <p className="text-foreground mt-1 text-sm font-black">
                   {quality?.extraction_coverage_score == null
                     ? "Not measured"
                     : `${Math.round(quality.extraction_coverage_score * 100)}%`}
                 </p>
               </div>
-              <div className="theme-chip min-w-0 rounded-xl p-4">
-                <p className="text-foreground/55 truncate text-[9px] font-black tracking-wider uppercase">
+              <div className="theme-chip min-w-0 rounded-xl p-3.5">
+                <p className="text-foreground/55 text-[10px] font-black tracking-wider uppercase">
                   Chunks
                 </p>
-                <p className="text-foreground mt-1 text-sm font-black whitespace-nowrap">
+                <p className="text-foreground mt-1 text-sm font-black">
                   {quality?.total_chunks ?? "—"}
                 </p>
               </div>
-              <div className="theme-chip min-w-0 rounded-xl p-4">
-                <p className="text-foreground/55 truncate text-[9px] font-black tracking-wider uppercase">
+              <div className="theme-chip min-w-0 rounded-xl p-3.5">
+                <p className="text-foreground/55 text-[10px] font-black tracking-wider uppercase">
                   OCR
                 </p>
-                <p className="text-foreground mt-1 text-sm font-black whitespace-nowrap">
+                <p className="text-foreground mt-1 text-sm font-black">
                   {quality?.ocr_used ? "Used" : "Not used"}
                 </p>
               </div>
-              <div className="theme-chip min-w-0 rounded-xl p-4">
-                <p className="text-foreground/55 truncate text-[9px] font-black tracking-wider uppercase">
+              <div className="theme-chip min-w-0 rounded-xl p-3.5">
+                <p className="text-foreground/55 text-[10px] font-black tracking-wider uppercase">
                   Page gaps
                 </p>
-                <p className="text-foreground mt-1 text-sm font-black whitespace-nowrap">
+                <p className="text-foreground mt-1 text-sm font-black">
                   {quality?.missing_page_numbers.length ?? 0}
                 </p>
               </div>

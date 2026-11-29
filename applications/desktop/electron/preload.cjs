@@ -152,19 +152,7 @@ function createTitlebar() {
   mark.height = 48;
   mark.draggable = false;
   mark.style.cssText = "display:block;width:48px;height:48px;flex:0 0 48px;object-fit:contain";
-
-  const name = document.createElement("span");
-  name.textContent = "AverQel Kinesis";
-  name.style.cssText = [
-    "min-width:0",
-    "overflow:hidden",
-    "text-overflow:ellipsis",
-    "white-space:nowrap",
-    "font:600 11px/1 system-ui,sans-serif",
-    "letter-spacing:.08em",
-    "text-transform:uppercase",
-  ].join(";");
-  brand.append(mark, name);
+  brand.append(mark);
 
   const controls = document.createElement("div");
   controls.setAttribute("role", "group");

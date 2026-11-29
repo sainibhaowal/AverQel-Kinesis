@@ -452,13 +452,26 @@ class MCPConnectorRuntime:
                 else:
                     return None
             else:
-                try:
-                    client_info = OAuthClientInformationFull.model_validate(client_info_data)
-                except Exception as exc:  # noqa: BLE001
-                    raise MCPRuntimeError(f"Invalid MCP client info bundle: {exc}") from exc
-                if tokens is None:
-                    return None
-                client_metadata = cls._client_metadata_from_client_info(client_info)
+                if client_info_data.get("client_id"):
+                    try:
+                        client_info = OAuthClientInformationFull.model_validate(client_info_data)
+                    except Exception as exc:  # noqa: BLE001
+                        raise MCPRuntimeError(f"Invalid MCP client info bundle: {exc}") from exc
+                    if tokens is None:
+                        return None
+                    client_metadata = cls._client_metadata_from_client_info(client_info)
+                else:
+                    try:
+                        metadata_payload = dict(client_info_data)
+                        metadata_payload.pop("client_id", None)
+                        metadata_payload.pop("client_secret", None)
+                        if not metadata_payload.get("token_endpoint_auth_method"):
+                            metadata_payload["token_endpoint_auth_method"] = "none"  # nosec B105
+                        client_metadata = OAuthClientMetadata.model_validate(metadata_payload)
+                    except Exception as exc:  # noqa: BLE001
+                        raise MCPRuntimeError(f"Invalid MCP client info bundle: {exc}") from exc
+                    if tokens is None:
+                        return None
 
         oauth_metadata = cls._metadata_from_bundle(bundle.get("oauth_metadata"), OAuthMetadata)
         resource_metadata = cls._metadata_from_bundle(
@@ -690,12 +703,19 @@ class MCPConnectorRuntime:
             raise MCPRuntimeError("MCP SDK is not installed.")
         if self.anonymous or self.client_metadata is None:
             return None
-        provider = OAuthClientProvider(
-            server_url=self.server_url,
-            client_metadata=self.client_metadata,
-            storage=self.storage,
-            timeout=self.timeout,
-        )
+        provider_kwargs: dict[str, Any] = {
+            "server_url": self.server_url,
+            "client_metadata": self.client_metadata,
+            "storage": self.storage,
+        }
+        try:
+            import inspect
+
+            if "timeout" in inspect.signature(OAuthClientProvider.__init__).parameters:
+                provider_kwargs["timeout"] = self.timeout
+        except (TypeError, ValueError):
+            pass
+        provider = OAuthClientProvider(**provider_kwargs)
         # The SDK's token storage does not retain an absolute expiry timestamp.
         # Restore the trusted database value so a worker refreshes expired
         # OAuth credentials before its first MCP request instead of starting an
@@ -844,12 +864,32 @@ class MCPConnectorRuntime:
         if last_error is not None:
             raise last_error
 
+    @staticmethod
+    async def _call_paginated(method: Any, cursor: str | None) -> Any:
+        """Call an MCP paginated list method across both mcp v1 (cursor=) and v2 (params=)."""
+        import inspect
+
+        try:
+            params = inspect.signature(method).parameters
+            supports_cursor = "cursor" in params or any(
+                p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()
+            )
+        except (TypeError, ValueError):
+            supports_cursor = True
+        if supports_cursor:
+            return await method(cursor=cursor)
+        if cursor is None:
+            return await method()
+        from mcp.types import PaginatedRequestParams
+
+        return await method(params=PaginatedRequestParams(cursor=cursor))
+
     async def list_tools(self) -> list[dict[str, Any]]:
         async with self.session() as session:
             items: list[dict[str, Any]] = []
             cursor = None
             for _ in range(100):
-                result = await session.list_tools(cursor=cursor)
+                result = await self._call_paginated(session.list_tools, cursor)
                 items.extend(MCPConnectorRuntime._dump_json_value(tool) for tool in result.tools)
                 cursor = getattr(result, "nextCursor", None)
                 if not cursor:
@@ -863,7 +903,7 @@ class MCPConnectorRuntime:
             items: list[dict[str, Any]] = []
             cursor = None
             for _ in range(100):
-                result = await session.list_prompts(cursor=cursor)
+                result = await self._call_paginated(session.list_prompts, cursor)
                 items.extend(MCPConnectorRuntime._dump_json_value(item) for item in result.prompts)
                 cursor = getattr(result, "nextCursor", None)
                 if not cursor:
@@ -877,7 +917,7 @@ class MCPConnectorRuntime:
             items: list[dict[str, Any]] = []
             cursor = None
             for _ in range(100):
-                result = await session.list_resources(cursor=cursor)
+                result = await self._call_paginated(session.list_resources, cursor)
                 items.extend(
                     MCPConnectorRuntime._dump_json_value(item) for item in result.resources
                 )
@@ -893,7 +933,7 @@ class MCPConnectorRuntime:
             items: list[dict[str, Any]] = []
             cursor = None
             for _ in range(100):
-                result = await session.list_resource_templates(cursor=cursor)
+                result = await self._call_paginated(session.list_resource_templates, cursor)
                 items.extend(
                     MCPConnectorRuntime._dump_json_value(item) for item in result.resourceTemplates
                 )

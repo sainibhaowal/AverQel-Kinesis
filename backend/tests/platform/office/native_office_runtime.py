@@ -1,7 +1,8 @@
 """Exercise the DeepSpace Office tool against installed native binaries.
 
-Run explicitly with the real LibreOffice and Poppler packages installed; this
-file is intentionally outside the default unit-test discovery path.
+Run explicitly with the real LibreOffice and Poppler packages installed. The
+file intentionally uses a non-default pytest filename so it remains opt-in
+inside ``backend/tests``.
 """
 
 from __future__ import annotations

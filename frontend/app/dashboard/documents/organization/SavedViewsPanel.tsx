@@ -5,8 +5,8 @@ import { AverQelLoader } from "@/app/components/ui/AverQelLoading";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft,
   Calendar,
+  CheckCircle2,
   ExternalLink,
   Filter,
   Pencil,
@@ -22,6 +22,97 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { fetchWithAuth } from "@/lib/api";
 import { averqelConfirm } from "@/app/components/ui/AverQelDialogHost";
 import toast from "react-hot-toast";
+import OrganizationGuideCard, {
+  DocumentsHubBackButton,
+  type GuidePipelineStep,
+  type GuideUseCaseTemplate,
+} from "./OrganizationGuideCard";
+
+const SAVED_VIEW_STEPS: GuidePipelineStep[] = [
+  {
+    step: "01",
+    title: "Combine Filters",
+    detail: "Filter by filename query, status, content type, OCR state, quarantine, or tag.",
+    icon: Filter,
+  },
+  {
+    step: "02",
+    title: "Save Live View",
+    detail: "Persist the filter preset under a clear name for your organization.",
+    icon: Save,
+  },
+  {
+    step: "03",
+    title: "Run Anytime",
+    detail: "Re-evaluate the view on live documents with full tenant & RBAC isolation.",
+    icon: Play,
+  },
+  {
+    step: "04",
+    title: "Open in Hub",
+    detail: "Jump directly to matching files or reopen the view from Documents Hub.",
+    icon: CheckCircle2,
+  },
+];
+
+const SAVED_VIEW_TEMPLATES: GuideUseCaseTemplate<{
+  name: string;
+  description: string;
+  filters: SavedFilters;
+}>[] = [
+  {
+    id: "indexed-pdfs",
+    title: "Ready PDF Knowledge Base",
+    badge: "Search Ready",
+    description: "Show only fully indexed PDF documents ready for DeepSpace and RAG queries.",
+    whyItMatters: "Lets you verify which PDFs are live in search without manual filtering.",
+    tags: ["status: indexed", "application/pdf"],
+    payload: {
+      name: "Ready PDF Knowledge Base",
+      description: "Fully indexed PDF documents ready for search and grounded chat.",
+      filters: { status: "indexed", content_type: "application/pdf" },
+    },
+  },
+  {
+    id: "invoice-search",
+    title: "Finance & Invoice Docs",
+    badge: "Filename Match",
+    description: "Track all uploaded invoices across folders and tags in one live view.",
+    whyItMatters: "Instant finance audit list regardless of which folder files were placed in.",
+    tags: ["query: invoice"],
+    payload: {
+      name: "Finance & Invoice Docs",
+      description: "All accessible documents matching invoice filenames.",
+      filters: { q: "invoice" },
+    },
+  },
+  {
+    id: "ocr-scanned",
+    title: "OCR-Processed Scans",
+    badge: "OCR Pipeline",
+    description: "Inspect documents that required OCR text extraction during ingestion.",
+    whyItMatters: "Helps review scan quality and extraction coverage on image-based PDFs.",
+    tags: ["ocr_used: true"],
+    payload: {
+      name: "OCR-Processed Scans",
+      description: "Documents where OCR extraction was used.",
+      filters: { ocr_used: true },
+    },
+  },
+  {
+    id: "quarantined-review",
+    title: "Quarantined & Failed Triage",
+    badge: "Security / Ops",
+    description: "Surface quarantined documents that need security or ingestion review.",
+    whyItMatters: "Keeps risky or blocked uploads visible in one dedicated triage queue.",
+    tags: ["quarantined: true"],
+    payload: {
+      name: "Quarantined & Failed Triage",
+      description: "Quarantined documents awaiting operator review.",
+      filters: { quarantined: true },
+    },
+  },
+];
 
 type SavedFilters = {
   q?: string;
@@ -232,12 +323,7 @@ export default function SavedViewsPanel() {
 
   return (
     <main className="documents-theme-scope mx-auto w-full max-w-[1500px] space-y-6 p-4 md:p-8">
-      <Link
-        href="/dashboard/documents"
-        className="text-muted-foreground hover:text-primary inline-flex items-center gap-2 text-xs font-bold"
-      >
-        <ArrowLeft size={15} /> Documents Hub
-      </Link>
+      <DocumentsHubBackButton />
       <header className="theme-panel flex flex-wrap items-center justify-between gap-4 p-6">
         <div>
           <p className="text-primary text-[10px] font-black tracking-[0.2em] uppercase">
@@ -252,7 +338,7 @@ export default function SavedViewsPanel() {
           type="button"
           onClick={() => void load()}
           disabled={busy}
-          className="theme-pill flex items-center gap-2 px-4 py-2 text-xs font-bold"
+          className="theme-pill flex items-center gap-2 !rounded-xl px-4 py-2 text-xs font-bold"
         >
           {busy ? <AverQelLoader size={14} /> : <RefreshCw size={14} />} Refresh
         </button>
@@ -616,6 +702,21 @@ export default function SavedViewsPanel() {
           </p>
         </section>
       ) : null}
+      <OrganizationGuideCard
+        title="How Saved Views Work & Use Cases"
+        subtitle="Repeatable document filter presets with live tenant-safe evaluation."
+        pipelineTitle="End-to-End Saved View Pipeline"
+        steps={SAVED_VIEW_STEPS}
+        templates={SAVED_VIEW_TEMPLATES}
+        onApplyTemplate={(template) => {
+          setEditingId(null);
+          setName(template.payload.name);
+          setDescription(template.payload.description);
+          setFilters(template.payload.filters);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          toast.success(`Loaded "${template.title}" template. Review and click Create saved view.`);
+        }}
+      />
     </main>
   );
 }

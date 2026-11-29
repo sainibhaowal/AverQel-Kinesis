@@ -326,7 +326,7 @@ function ManagerCard({
 }) {
   const slug = title.toLowerCase().replaceAll(" ", "-");
   return (
-    <div className="border-glass-border bg-background/30 rounded-xl border p-4">
+    <div className="border-glass-border bg-background/30 rounded-xl border p-4 shadow-[0_8px_24px_-6px_rgba(15,23,42,0.12),0_2px_6px_-1px_rgba(15,23,42,0.06)] transition-shadow hover:shadow-[0_12px_28px_-6px_rgba(15,23,42,0.18),0_4px_10px_-2px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_28px_-6px_rgba(0,0,0,0.55),0_2px_8px_-2px_rgba(0,0,0,0.4)] dark:hover:shadow-[0_14px_34px_-6px_rgba(0,0,0,0.72),0_4px_12px_-2px_rgba(0,0,0,0.5)]">
       <div className="flex items-center justify-between">
         <Link
           href={`/dashboard/documents/organization/${slug}`}

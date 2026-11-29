@@ -14,10 +14,13 @@ It is read from ``~/.averqel-harness/secrets/composio_key.txt`` first, then the
 from __future__ import annotations
 
 import base64
+import binascii
 import hmac
+import json
 import logging
 import os
 import re
+import tempfile
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
@@ -44,6 +47,8 @@ COMPOSIO_API_HOST = "backend.composio.dev"
 COMPOSIO_LEGACY_CATALOG_HOSTS = frozenset({"api.composio.dev"})
 COMPOSIO_TOOLKIT_SLUG_PATTERN = re.compile(r"^[a-z0-9][a-z0-9_-]{0,127}$")
 COMPOSIO_SECRET_FILENAME = "composio_key.txt"
+COMPOSIO_ENCRYPTED_SECRET_FILENAME = "composio_key.enc"
+COMPOSIO_SECRET_AAD = b"averqel:composio:api_key:v1"
 COMPOSIO_CALLBACK_PATH = "/dashboard/mcp/composio/callback"
 _COMPOSIO_RETURN_HEADER_ALLOWLIST = frozenset(
     {"x-api-key", "x-user-api-key", "x-org-id", "x-project-id"}
@@ -120,10 +125,17 @@ def composio_toolkit_for_entry(entry: Any) -> str | None:
 
 
 def composio_secrets_path() -> Path:
-    """Return the on-disk location of the locally saved Composio API key."""
+    """Return the legacy plaintext on-disk location (kept for migration/cleanup only)."""
     from app.core.averqel_home import averqel_secrets_path
 
     return averqel_secrets_path() / COMPOSIO_SECRET_FILENAME
+
+
+def composio_encrypted_secrets_path() -> Path:
+    """Return the on-disk location of the AES-256-GCM encrypted Composio API key."""
+    from app.core.averqel_home import averqel_secrets_path
+
+    return averqel_secrets_path() / COMPOSIO_ENCRYPTED_SECRET_FILENAME
 
 
 def composio_callback_url(public_origin: str | None, toolkit_slug: str) -> str | None:
@@ -158,10 +170,94 @@ def composio_callback_url(public_origin: str | None, toolkit_slug: str) -> str |
         return None
 
 
+def save_composio_api_key(api_key: str, settings: Settings) -> Path:
+    """Encrypt and atomically store the Composio API key; remove any legacy plaintext file."""
+    cleaned = api_key.strip()
+    if not cleaned:
+        raise ComposioConfigurationError("API key cannot be empty")
+    enc_path = composio_encrypted_secrets_path()
+    enc_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+    if hasattr(os, "chmod"):
+        enc_path.parent.chmod(0o700)
+    encrypted = ConnectorSecretCrypto(settings).encrypt(cleaned, aad=COMPOSIO_SECRET_AAD)
+    envelope = json.dumps(
+        {
+            "version": 1,
+            "kid": encrypted.kid,
+            "nonce": base64.urlsafe_b64encode(encrypted.nonce).decode("ascii"),
+            "ciphertext": base64.urlsafe_b64encode(encrypted.ciphertext).decode("ascii"),
+        },
+        separators=(",", ":"),
+    )
+    fd, tmp_path = tempfile.mkstemp(
+        prefix=".composio_key-",
+        suffix=".tmp",
+        dir=enc_path.parent,
+    )
+    try:
+        if hasattr(os, "fchmod"):
+            os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(envelope)
+            stream.write("\n")
+        os.replace(tmp_path, enc_path)
+        if hasattr(os, "chmod"):
+            enc_path.chmod(0o600)
+    except Exception:
+        Path(tmp_path).unlink(missing_ok=True)
+        raise
+    # Remove any legacy plaintext file if present.
+    composio_secrets_path().unlink(missing_ok=True)
+    return enc_path
+
+
+def delete_composio_api_key() -> None:
+    """Delete both the encrypted Composio key store and any legacy plaintext file."""
+    composio_encrypted_secrets_path().unlink(missing_ok=True)
+    composio_secrets_path().unlink(missing_ok=True)
+
+
+def _read_encrypted_secret_file(settings: Settings) -> str | None:
+    path = composio_encrypted_secrets_path()
+    try:
+        raw = path.read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
+    if not raw:
+        return None
+    try:
+        payload = json.loads(raw)
+        if not isinstance(payload, dict):
+            return None
+        kid = str(payload.get("kid") or "")
+        nonce = base64.urlsafe_b64decode(str(payload.get("nonce") or ""))
+        ciphertext = base64.urlsafe_b64decode(str(payload.get("ciphertext") or ""))
+        raw_value = ConnectorSecretCrypto(settings).decrypt(
+            ciphertext=ciphertext,
+            nonce=nonce,
+            kid=kid,
+            aad=COMPOSIO_SECRET_AAD,
+        )
+        value = raw_value.decode("utf-8") if isinstance(raw_value, bytes) else str(raw_value)
+    except (ValueError, KeyError, binascii.Error, Exception):
+        logger.warning("Failed to decrypt stored Composio API key")
+        return None
+    return value.strip() or None
+
+
 def resolve_composio_api_key(settings: Settings) -> str | None:
-    """Return the configured Composio API key from file, settings, or environment."""
+    """Return the configured Composio API key from encrypted store, settings, or env."""
+    encrypted_value = _read_encrypted_secret_file(settings)
+    if encrypted_value:
+        return encrypted_value
+    legacy_value = _read_secret_file()
+    if legacy_value:
+        try:
+            save_composio_api_key(legacy_value, settings)
+        except Exception:
+            logger.warning("Could not migrate legacy plaintext Composio key", exc_info=True)
+        return legacy_value
     for candidate in (
-        _read_secret_file(),
         str(getattr(settings, "composio_api_key", "") or "").strip(),
         str(os.getenv("COMPOSIO_API_KEY", "") or "").strip(),
     ):

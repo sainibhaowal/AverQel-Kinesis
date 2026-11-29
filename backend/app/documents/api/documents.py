@@ -1053,11 +1053,18 @@ def test_document_webhook(
     from app.documents.workers.tasks_webhooks import dispatch_document_webhooks
 
     event_id = str(uuid.uuid4())
+    subscribed_types = [str(item) for item in (row.event_types or []) if item]
+    test_event_type = (
+        "document.status.updated"
+        if "document.status.updated" in subscribed_types or not subscribed_types
+        else subscribed_types[0]
+    )
     dispatch_document_webhooks.delay(
         tenant_id=str(auth.tenant_id),
+        subscription_id=str(webhook_id),
         event={
             "event_id": event_id,
-            "type": "document.status.updated",
+            "type": test_event_type,
             "resource": "webhook_test",
             "data": {"test": True, "webhook_id": str(webhook_id), "status": "test"},
         },

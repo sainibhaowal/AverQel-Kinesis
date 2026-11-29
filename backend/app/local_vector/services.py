@@ -444,6 +444,31 @@ class LocalEmbeddingService:
             status_code=503,
         )
 
+    def _embed_deterministic_fallback(
+        self,
+        texts: list[str],
+        *,
+        start: float,
+        reason: str,
+    ) -> list[list[float]]:
+        """Generate deterministic normalized vectors when local ML weights are unavailable."""
+        from app.ingestion.services.embedding_service import EmbeddingService
+
+        fallback_svc = EmbeddingService(self.settings, db=self.db)
+        vectors = [fallback_svc._deterministic_vector(text) for text in texts]
+        elapsed = time.monotonic() - start
+        EMBEDDING_PROVIDER_LATENCY_SECONDS.labels(
+            provider="local-deterministic",
+            model="hash-v1",
+        ).observe(elapsed)
+        self._record_success()
+        self._last_run_metadata = EmbeddingRunMetadata(
+            provider="local-deterministic",
+            model="hash-v1",
+            source=reason,
+        )
+        return vectors
+
     def _embed_local(
         self,
         texts: list[str],
@@ -455,8 +480,32 @@ class LocalEmbeddingService:
     ) -> list[list[float]]:
         start = time.monotonic()
 
-        # Load model
-        model = load_local_embedding_model(self.settings.embedding_model, self.settings)
+        if self.settings.embedding_provider == "local-deterministic":
+            return self._embed_deterministic_fallback(
+                texts,
+                start=start,
+                reason="local_deterministic",
+            )
+
+        # Load model; fall back cleanly when sentence-transformers/ONNX weights are not installed.
+        try:
+            model = load_local_embedding_model(self.settings.embedding_model, self.settings)
+        except ApiError as exc:
+            if exc.code in {
+                "LOCAL_MODEL_INFERENCE_UNAVAILABLE",
+                "EMBEDDING_MODEL_NOT_INSTALLED",
+                "EMBEDDING_MODEL_LOAD_FAILED",
+            }:
+                logger.warning(
+                    "Local embedding model unavailable (%s); falling back to deterministic local embeddings.",
+                    exc.code,
+                )
+                return self._embed_deterministic_fallback(
+                    texts,
+                    start=start,
+                    reason="local_fallback",
+                )
+            raise
 
         # Prepare inputs
         if input_type == "query":

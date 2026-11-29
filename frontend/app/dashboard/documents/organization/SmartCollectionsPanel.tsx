@@ -5,7 +5,6 @@ import { AverQelLoader } from "@/app/components/ui/AverQelLoading";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  ArrowLeft,
   Check,
   ChevronDown,
   Clock3,
@@ -19,9 +18,107 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { fetchWithAuth } from "@/lib/api";
 import { averqelConfirm } from "@/app/components/ui/AverQelDialogHost";
 import toast from "react-hot-toast";
+import OrganizationGuideCard, {
+  DocumentsHubBackButton,
+  type GuidePipelineStep,
+  type GuideUseCaseTemplate,
+} from "./OrganizationGuideCard";
+
+const SMART_COLLECTION_STEPS: GuidePipelineStep[] = [
+  {
+    step: "01",
+    title: "Choose Match Mode",
+    detail: "Match all conditions (AND) or any condition (OR) up to 12 rules.",
+    icon: Check,
+  },
+  {
+    step: "02",
+    title: "Add Live Conditions",
+    detail: "Filter by status, filename, content type, OCR confidence, tag, or folder.",
+    icon: Eye,
+  },
+  {
+    step: "03",
+    title: "Evaluate Dynamically",
+    detail: "Recalculate matching documents on demand with tenant-safe access checks.",
+    icon: Play,
+  },
+  {
+    step: "04",
+    title: "Inspect Evaluations",
+    detail: "Track matched counts, duration (ms), and preview results anytime.",
+    icon: History,
+  },
+];
+
+const SMART_COLLECTION_TEMPLATES: GuideUseCaseTemplate<{
+  name: string;
+  match_mode: "all" | "any";
+  conditions: Condition[];
+}>[] = [
+  {
+    id: "ready-pdfs",
+    title: "Indexed PDF Knowledge Group",
+    badge: "All conditions",
+    description: "Dynamically group all indexed PDFs available for grounded Q&A.",
+    whyItMatters: "Always reflects newly indexed PDFs without manually moving files.",
+    tags: ["status = indexed", "content_type contains pdf"],
+    payload: {
+      name: "Indexed PDF Knowledge Group",
+      match_mode: "all",
+      conditions: [
+        { field: "status", operator: "equals", value: "indexed" },
+        { field: "content_type", operator: "contains", value: "pdf" },
+      ],
+    },
+  },
+  {
+    id: "invoice-group",
+    title: "Live Invoice Collection",
+    badge: "Filename match",
+    description: "Collect every document whose filename contains 'invoice' across all folders.",
+    whyItMatters: "Gives finance one live group even as new invoices arrive daily.",
+    tags: ["filename contains invoice"],
+    payload: {
+      name: "Live Invoice Collection",
+      match_mode: "all",
+      conditions: [{ field: "filename", operator: "contains", value: "invoice" }],
+    },
+  },
+  {
+    id: "low-ocr",
+    title: "Low OCR Confidence Review",
+    badge: "Quality Control",
+    description: "Surface scanned documents with OCR confidence below 0.8 for manual review.",
+    whyItMatters: "Helps catch blurry scans before relying on them in search results.",
+    tags: ["ocr_confidence < 0.8"],
+    payload: {
+      name: "Low OCR Confidence Review",
+      match_mode: "all",
+      conditions: [{ field: "ocr_confidence", operator: "less_than", value: "0.8" }],
+    },
+  },
+  {
+    id: "quarantine-watch",
+    title: "Quarantined & Failed Watchlist",
+    badge: "Any condition",
+    description: "Group documents that are either quarantined or in failed status.",
+    whyItMatters: "Single operational watchlist for ingestion errors and blocked files.",
+    tags: ["quarantined = true", "status = failed"],
+    payload: {
+      name: "Quarantined & Failed Watchlist",
+      match_mode: "any",
+      conditions: [
+        { field: "quarantined", operator: "equals", value: "true" },
+        { field: "status", operator: "equals", value: "failed" },
+      ],
+    },
+  },
+];
 
 type Choice = { id: string; name: string };
 type Condition = { field: string; operator: string; value: string };
@@ -360,12 +457,7 @@ export default function SmartCollectionsPanel() {
 
   return (
     <main className="documents-theme-scope mx-auto w-full max-w-[1500px] space-y-6 p-4 md:p-8">
-      <Link
-        href="/dashboard/documents"
-        className="text-muted-foreground hover:text-primary inline-flex items-center gap-2 text-xs font-bold"
-      >
-        <ArrowLeft size={15} /> Documents Hub
-      </Link>
+      <DocumentsHubBackButton />
       <header className="theme-panel flex flex-wrap items-center justify-between gap-4 p-6">
         <div>
           <p className="text-primary text-[10px] font-black tracking-[0.2em] uppercase">
@@ -379,7 +471,7 @@ export default function SmartCollectionsPanel() {
         <button
           type="button"
           onClick={() => void load()}
-          className="theme-pill flex items-center gap-2 px-4 py-2 text-xs font-bold"
+          className="theme-pill flex items-center gap-2 !rounded-xl px-4 py-2 text-xs font-bold"
         >
           {loading ? <AverQelLoader size={14} /> : <RefreshCw size={14} />} Refresh
         </button>
@@ -613,30 +705,39 @@ export default function SmartCollectionsPanel() {
                     <Clock3 size={12} /> Last evaluation:{" "}
                     {collection.last_evaluation?.completed_at ?? "never"}
                   </p>
-                  {history[collection.id] ? (
-                    <div className="border-primary/10 mt-3 space-y-2 border-t pt-3">
-                      {history[collection.id].length ? (
-                        history[collection.id].map((evaluation) => (
-                          <div
-                            key={evaluation.id}
-                            className="bg-background/30 rounded-lg p-2 text-[10px]"
-                          >
-                            <p className="font-bold">
-                              {evaluation.status} · {evaluation.matched_count} matched ·{" "}
-                              {evaluation.duration_ms} ms
-                            </p>
-                            {evaluation.error_message ? (
-                              <p className="text-danger mt-1">{evaluation.error_message}</p>
-                            ) : null}
-                          </div>
-                        ))
-                      ) : (
-                        <p className="text-muted-foreground text-[10px]">
-                          No evaluations recorded.
-                        </p>
-                      )}
-                    </div>
-                  ) : null}
+                  <AnimatePresence initial={false}>
+                    {history[collection.id] ? (
+                      <motion.div
+                        key={`collection-history-${collection.id}`}
+                        initial={{ opacity: 0, height: 0, y: -6 }}
+                        animate={{ opacity: 1, height: "auto", y: 0 }}
+                        exit={{ opacity: 0, height: 0, y: -6 }}
+                        transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                        className="border-primary/10 mt-3 space-y-2 overflow-hidden border-t pt-3"
+                      >
+                        {history[collection.id].length ? (
+                          history[collection.id].map((evaluation) => (
+                            <div
+                              key={evaluation.id}
+                              className="bg-background/30 rounded-lg p-2 text-[10px]"
+                            >
+                              <p className="font-bold">
+                                {evaluation.status} · {evaluation.matched_count} matched ·{" "}
+                                {evaluation.duration_ms} ms
+                              </p>
+                              {evaluation.error_message ? (
+                                <p className="text-danger mt-1">{evaluation.error_message}</p>
+                              ) : null}
+                            </div>
+                          ))
+                        ) : (
+                          <p className="text-muted-foreground text-[10px]">
+                            No evaluations recorded.
+                          </p>
+                        )}
+                      </motion.div>
+                    ) : null}
+                  </AnimatePresence>
                   {preview?.id === collection.id ? (
                     <div className="border-primary/10 mt-3 border-t pt-3">
                       <div className="flex items-center justify-between gap-2">
@@ -711,6 +812,21 @@ export default function SmartCollectionsPanel() {
           </div>
         </div>
       </section>
+      <OrganizationGuideCard
+        title="How Smart Collections Work & Use Cases"
+        subtitle="Dynamic document groups evaluated from live multi-condition rules."
+        pipelineTitle="End-to-End Smart Collection Pipeline"
+        steps={SMART_COLLECTION_STEPS}
+        templates={SMART_COLLECTION_TEMPLATES}
+        onApplyTemplate={(template) => {
+          setEditingId(null);
+          setName(template.payload.name);
+          setMode(template.payload.match_mode);
+          setConditions(template.payload.conditions);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          toast.success(`Loaded "${template.title}" template. Review and click Create collection.`);
+        }}
+      />
     </main>
   );
 }

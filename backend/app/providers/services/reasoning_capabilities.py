@@ -789,18 +789,22 @@ def reasoning_capabilities(
         or catalog_entry.reasoning_budget_max is not None
     ):
         efforts.extend(["high", "max"])
-    if not efforts and result.get("supported_reasoning_efforts"):
+    supported_efforts = result.get("supported_reasoning_efforts")
+    if not efforts and isinstance(supported_efforts, list | tuple):
         efforts = [
-            e
-            for e in result["supported_reasoning_efforts"]  # type: ignore[attr-defined]
-            if e != "none"
+            effort for effort in supported_efforts if isinstance(effort, str) and effort != "none"
         ]
 
     result["supports_reasoning"] = True
     result["reasoning_capabilities_known"] = True
     if can_disable:
         result["supports_thinking_toggle"] = True
-        off_controls = list(result.get("request_controls_off") or [])  # type: ignore[arg-type]
+        raw_off_controls = result.get("request_controls_off")
+        off_controls = (
+            [control for control in raw_off_controls if isinstance(control, str)]
+            if isinstance(raw_off_controls, list | tuple)
+            else []
+        )
         if not off_controls:
             result["request_controls_off"] = ["omit_reasoning"]
     if efforts:

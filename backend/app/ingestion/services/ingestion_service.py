@@ -60,6 +60,15 @@ from app.system.services.storage_service import StorageService, StorageServiceEr
 from app.system.services.user_notifications import add_user_notification, notify_platform_admins
 
 logger = logging.getLogger(__name__)
+
+
+def _ensure_utc(value: datetime) -> datetime:
+    """Normalize naive SQLite datetimes to UTC so subtraction with aware UTC never fails."""
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)
+
+
 UTC = getattr(datetime, "UTC", timezone.utc)  # noqa: UP017
 
 
@@ -509,7 +518,8 @@ class IngestionService:
         stale = bool(
             job is not None
             and job.status in active_statuses
-            and datetime.now(tz=UTC) - max(job.updated_at, document.updated_at)
+            and datetime.now(tz=UTC)
+            - max(_ensure_utc(job.updated_at), _ensure_utc(document.updated_at))
             >= self.STALE_QUEUE_RECOVERY_AFTER
         )
         recovery_available = bool(
@@ -606,7 +616,8 @@ class IngestionService:
         active = {"queued", "downloading", "parsing", "chunking", "embedding"}
         stale = (
             job.status in active
-            and datetime.now(tz=UTC) - max(job.updated_at, document.updated_at)
+            and datetime.now(tz=UTC)
+            - max(_ensure_utc(job.updated_at), _ensure_utc(document.updated_at))
             >= self.STALE_QUEUE_RECOVERY_AFTER
         )
         if job.status in active and not stale:
