@@ -442,7 +442,10 @@ def refresh_catalog_from_url(timeout_seconds: float = 10.0) -> bool:
             "https://models.dev/api.json",
             headers={"User-Agent": "AverQel-DeepSpace/1.0"},
         )
-        with urllib.request.urlopen(req, timeout=timeout_seconds) as resp:  # noqa: S310
+        # The request target is a fixed HTTPS endpoint, never user supplied.
+        with urllib.request.urlopen(
+            req, timeout=timeout_seconds
+        ) as resp:  # noqa: S310  # nosec B310
             body = resp.read().decode("utf-8")
         parsed = json.loads(body)
         if not isinstance(parsed, dict) or not parsed:
