@@ -305,6 +305,9 @@ Under the text field, a button labelled **Show context usage details**
 sits beside the numbers. The line reads the estimated context use, the
 model's input and output token counts, the percentage of the window used,
 and, while a response is streaming, the output speed in tokens per second.
+Metrics from the live response remain available through the automatic history
+refresh when that history omits them; persisted history values take precedence
+when present.
 
 ### The text field
 

@@ -4033,14 +4033,22 @@ function reduceDeepSpaceThread(
       const messages = incomingMessages.map((message) => {
         const local = localMessagesById.get(message.id);
         // The server persists the final answer, while the browser has the
-        // exact ordered SSE trajectory for the just-finished turn. Preserve
-        // that local trajectory during the automatic post-stream refresh so
-        // the timeline does not collapse into a single thought block.
-        if (message.role !== "assistant" || !local?.timeline?.length) return message;
+        // exact ordered SSE trajectory and may have metrics that history does
+        // not persist. Preserve local-only response state during the automatic
+        // post-stream refresh while letting persisted history values win.
+        if (message.role !== "assistant" || !local) return message;
+        const persistedMetrics = message.metrics
+          ? Object.fromEntries(
+              Object.entries(message.metrics).filter(([, value]) => value !== undefined),
+            )
+          : null;
         return {
           ...message,
-          timeline: local.timeline,
-          agentSteps: local.agentSteps?.length ? local.agentSteps : message.agentSteps,
+          ...(local.timeline?.length ? { timeline: local.timeline } : {}),
+          ...(local.agentSteps?.length ? { agentSteps: local.agentSteps } : {}),
+          metrics: persistedMetrics
+            ? { ...local.metrics, ...persistedMetrics }
+            : local.metrics,
           thinkingContent: local.thinkingContent ?? message.thinkingContent,
         };
       });
