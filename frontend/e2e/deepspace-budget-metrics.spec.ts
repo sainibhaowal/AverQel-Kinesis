@@ -12,7 +12,7 @@ test.describe("DeepSpace adaptive budget visibility", () => {
         headers: { "Cache-Control": "no-cache" },
         body:
           `event: start\ndata: {"conversation_id":"00000000-0000-0000-0000-000000000001","message_id":"00000000-0000-0000-0000-000000000002"}\n\n` +
-          `event: delta\ndata: {"content":"Metrics ready"}\n\n` +
+          `event: delta\ndata: {"text":"Metrics ready"}\n\n` +
           `event: metrics\ndata: {"adaptiveHistoryBudgetTokens":2400,"adaptiveToolResultBudgetTokens":3600,"contextUsedTokens":1200,"contextLimit":16000}\n\n` +
           `event: done\ndata: {"conversation_id":"00000000-0000-0000-0000-000000000001","message_id":"00000000-0000-0000-0000-000000000002","status":"ready"}\n\n`,
       });
