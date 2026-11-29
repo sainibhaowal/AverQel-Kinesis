@@ -2119,7 +2119,9 @@ class _TurnPrepareMixin:
                 )
                 for usage_key in state.provider_turn_usage_totals
             }
-            snapshot["cost_usd"] = round(float(getattr(state, "provider_turn_cost_usd", 0.0) or 0.0), 8)
+            snapshot["cost_usd"] = round(
+                float(getattr(state, "provider_turn_cost_usd", 0.0) or 0.0), 8
+            )
             snapshot["usage_source"] = "provider"
             return snapshot
 

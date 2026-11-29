@@ -21,6 +21,13 @@ function removeNativeTitleAttribute(element: Element) {
   element.removeAttribute("title");
 }
 
+function processNativeTitles(root: ParentNode) {
+  if (root instanceof Element && root.hasAttribute("title")) {
+    moveNativeTitleToTooltip(root);
+  }
+  root.querySelectorAll("[title]").forEach(moveNativeTitleToTooltip);
+}
+
 function clearManagedTitle(element: Element) {
   const managedLabel = element.getAttribute("data-averqel-tooltip");
   if (element.getAttribute("data-averqel-native-title") !== "true") return;
@@ -254,9 +261,13 @@ export default function AppTooltipLayer() {
             pendingManagedTitleRemovals.delete(mutation.target);
           } else if (!mutation.target.hasAttribute("title")) {
             clearManagedTitle(mutation.target);
-          } else if (mutation.target === activeAnchorRef.current) {
+          } else {
             moveNativeTitleToTooltip(mutation.target);
           }
+        } else if (mutation.type === "childList") {
+          mutation.addedNodes.forEach((node) => {
+            if (node instanceof Element) processNativeTitles(node);
+          });
         }
       }
 
@@ -270,6 +281,7 @@ export default function AppTooltipLayer() {
       }
     });
 
+    processNativeTitles(document.documentElement);
     observer.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ["title"],

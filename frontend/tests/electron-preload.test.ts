@@ -87,7 +87,6 @@ describe("frameless Electron shell", () => {
     const brand = titlebar.querySelector<HTMLElement>("[data-titlebar-brand]");
     expect(brand).toHaveAttribute("role", "img");
     expect(brand).toHaveAttribute("aria-label", "AverQel Kinesis");
-    expect(brand).toHaveTextContent("AverQel Kinesis");
     expect(brand?.querySelector("img")).toHaveAttribute("src", "/brand/AntiAtom_Icon.svg");
     expect(brand?.querySelector("img")).toHaveAttribute("alt", "");
     expect(brand?.querySelector("img")).toHaveAttribute("width", "48");

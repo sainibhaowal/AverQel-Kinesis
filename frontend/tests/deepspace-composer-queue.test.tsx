@@ -114,11 +114,11 @@ describe("DeepSpaceComposer active-turn controls", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Show context usage details" }));
     const dialog = screen.getByRole("dialog", { name: "Context usage details" });
-    expect(dialog).toHaveTextContent("Latest round context estimate");
-    expect(dialog).toHaveTextContent("Turn input estimate (all rounds)");
+    expect(dialog).toHaveTextContent("Context & Usage");
+    expect(dialog).toHaveTextContent("Input Tokens (round)");
     expect(dialog).toHaveTextContent("Provider usage (latest reported model round)");
     expect(dialog).toHaveTextContent("input 7,324 · output 901 · cache read 7,168");
-    expect(dialog).toHaveTextContent("Provider turn total (5 reported rounds): input 38,952");
+    expect(dialog).toHaveTextContent("Provider turn total (5 rounds): input 38,952");
     expect(dialog).toHaveTextContent("google_implicit reported by provider");
   });
 

@@ -524,7 +524,15 @@ def test_plan_mode_allows_read_only_inspection_shells_and_blocks_mutations() -> 
     plan_tools = DeepSpaceChatService._tools_for_plan_mode(all_tools=all_tools)
     plan_tool_names = {tool["function"]["name"] for tool in plan_tools}
 
-    assert {"fs_read", "bash", "powershell", "ssh_exec", "plan_submit", "plan_read", "get_tool_result"} <= plan_tool_names
+    assert {
+        "fs_read",
+        "bash",
+        "powershell",
+        "ssh_exec",
+        "plan_submit",
+        "plan_read",
+        "get_tool_result",
+    } <= plan_tool_names
     assert "fs_write" not in plan_tool_names
     assert "fs_edit" not in plan_tool_names
 

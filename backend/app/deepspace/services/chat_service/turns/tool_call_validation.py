@@ -63,9 +63,7 @@ _GH_READ_SUBCOMMANDS = frozenset(
 
 
 _PLAN_SHELL_WRAPPERS = frozenset({"env", "command", "time", "nice", "nohup", "builtin"})
-_PLAN_INLINE_SHELLS = frozenset(
-    {"bash", "sh", "zsh", "dash", "ksh", "fish", "pwsh", "powershell"}
-)
+_PLAN_INLINE_SHELLS = frozenset({"bash", "sh", "zsh", "dash", "ksh", "fish", "pwsh", "powershell"})
 _PLAN_INLINE_INTERPRETERS = frozenset(
     {"python", "python3", "node", "nodejs", "perl", "ruby", "php"}
 )
@@ -83,7 +81,11 @@ def _strip_shell_wrappers(segment: str) -> list[str]:
     while idx < len(tokens):
         tok = tokens[idx]
         low = tok.lower()
-        if "=" in tok and not tok.startswith("-") and tok.split("=", 1)[0].replace("_", "").isalnum():
+        if (
+            "=" in tok
+            and not tok.startswith("-")
+            and tok.split("=", 1)[0].replace("_", "").isalnum()
+        ):
             idx += 1
             continue
         if low in _PLAN_SHELL_WRAPPERS:
@@ -149,13 +151,9 @@ def _plan_mode_command_violation(command: str) -> str | None:
             "-c" in flags or "-command" in flags or "-encodedcommand" in flags
         ):
             return f"{prog} inline execution"
-        if prog in _PLAN_INLINE_INTERPRETERS and (
-            "-c" in flags or "-e" in flags or "-r" in flags
-        ):
+        if prog in _PLAN_INLINE_INTERPRETERS and ("-c" in flags or "-e" in flags or "-r" in flags):
             return f"{prog} inline code"
-        unwrapped = re.sub(
-            r"(?:\d?&?>|>>)\s*/dev/null|\d>&\d", "", " ".join(tokens)
-        ).strip()
+        unwrapped = re.sub(r"(?:\d?&?>|>>)\s*/dev/null|\d>&\d", "", " ".join(tokens)).strip()
         violation = read_only_violation(unwrapped)
         if violation:
             return violation

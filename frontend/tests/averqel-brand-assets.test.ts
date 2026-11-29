@@ -48,8 +48,8 @@ it("keeps AverQel above the Kinesis word throughout shared brand components", ()
   const globalStyles = readFileSync(resolve(process.cwd(), "app/globals.css"), "utf8");
 
   expect(wordmark).toContain("aria-label={PRODUCT_NAME}");
-  expect(wordmark).toContain("href={TEXT_LOGO_SOURCE}");
-  expect(wordmark).toContain('className="forge-wordmark__text"');
+  expect(wordmark).toContain('className="kinesis-rgb-wordmark"');
+  expect(wordmark).toContain('className="kinesis-rgb-letter"');
   expect(logoComponent).toContain('import AverQelWordmark from "./AverQelWordmark"');
   expect(logoComponent).toContain("<AverQelWordmark size={wordmarkSize} />");
   expect(logoComponent).toContain("data-brand-lockup");
@@ -66,9 +66,10 @@ it("keeps AverQel above the Kinesis word throughout shared brand components", ()
     'source="/DeepSpace Logo/DeepSpace_Logo_Only_NoBlack_Exact.svg"',
   );
   expect(exactBrand).toContain('src="/brand/AntiAtom_Icon.svg"');
-  expect(exactBrand).toContain('src="/brand/AverQel_Text.svg"');
+  expect(exactBrand).toContain('className="kinesis-rgb-wordmark kinesis-rgb-wordmark--login"');
   expect(exactBrand).toContain("PRODUCT_NAME");
-  expect(globalStyles).toContain(".forge-wordmark__text");
+  expect(globalStyles).toContain(".kinesis-rgb-wordmark");
+  expect(globalStyles).toContain("@keyframes kinesis-rgb-letter-wave");
   expect(qelConnectMark).toContain("qel-connect-mark");
   expect(globalStyles).toContain(".qel-connect-mark");
   expect(globalStyles).toContain("filter: brightness(0.62) saturate(1.2) contrast(1.18);");

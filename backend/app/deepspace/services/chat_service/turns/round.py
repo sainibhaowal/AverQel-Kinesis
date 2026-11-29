@@ -1201,14 +1201,16 @@ class _TurnRoundMixin:
                 output_tokens=int(state.round_provider_usage.get("output_tokens") or 0),
                 reasoning_tokens=int(state.round_provider_usage.get("reasoning_tokens") or 0),
                 cache_read_tokens=int(state.round_provider_usage.get("cached_input_tokens") or 0),
-                cache_write_tokens=int(state.round_provider_usage.get("cache_write_input_tokens") or 0),
+                cache_write_tokens=int(
+                    state.round_provider_usage.get("cache_write_input_tokens") or 0
+                ),
                 reported_cost_usd=state.round_provider_usage.get("reported_cost_usd"),
             )
             state.round_provider_usage["cost_usd"] = round_cost
             state.last_provider_usage = dict(state.round_provider_usage)
-            state.provider_turn_cost_usd = float(
-                getattr(state, "provider_turn_cost_usd", 0.0) or 0.0
-            ) + round_cost
+            state.provider_turn_cost_usd = (
+                float(getattr(state, "provider_turn_cost_usd", 0.0) or 0.0) + round_cost
+            )
             # Providers such as Gemini may repeat cumulative usage
             # metadata on several stream chunks. Count cache events
             # once per model request, after the final normalized

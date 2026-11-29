@@ -12,6 +12,7 @@ import {
   Bot,
   ChevronDown,
   Check,
+  Camera,
   CircleHelp,
   ClipboardList,
   Gauge,
@@ -397,7 +398,7 @@ export type DeepSpaceRuntimePhase =
   | "error";
 
 const attachmentTooltipClassName =
-  "averqel-tooltip-surface pointer-events-none fixed z-[40] max-w-[min(18rem,calc(100vw-1.5rem))] -translate-y-full rounded-xl border px-3 py-2 text-left text-[11px] leading-4 font-semibold whitespace-normal shadow-xl";
+  "averqel-tooltip-surface pointer-events-none fixed z-[10000] max-w-[min(18rem,calc(100vw-1.5rem))] -translate-y-full rounded-xl border px-3 py-2 text-left text-[11px] leading-4 font-semibold whitespace-normal shadow-xl";
 
 function getAttachmentTooltipPosition(anchor: HTMLButtonElement) {
   const bounds = anchor.getBoundingClientRect();
@@ -1732,7 +1733,7 @@ export default function DeepSpaceComposer({
                     ? "processing"
                     : isError
                       ? item.error || "Upload failed"
-                      : sizeLabel || extractionLabel || "Saved";
+                      : extractionLabel || sizeLabel || "Saved";
                 const detailParts = [
                   item.name,
                   sizeLabel || null,
@@ -2437,6 +2438,15 @@ export default function DeepSpaceComposer({
                 }
               >
                 <Paperclip size={16} />
+              </button>
+              <button
+                type="button"
+                onClick={() => cameraInputRef.current?.click()}
+                disabled={!conversationId || editingQueuedTurnId !== null}
+                className="deepspace-attachment-action"
+                aria-label="Take a photo"
+              >
+                <Camera size={16} />
               </button>
               <button
                 type="button"
