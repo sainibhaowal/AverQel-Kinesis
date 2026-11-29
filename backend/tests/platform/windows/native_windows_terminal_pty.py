@@ -12,6 +12,7 @@ import pytest
 from app.deepspace.services.terminals import ManagedProcess, build_session_environment
 
 
+@pytest.mark.unit_no_db
 @pytest.mark.asyncio
 async def test_native_windows_terminal_pty_round_trips_input_and_releases_job(
     tmp_path: Path,

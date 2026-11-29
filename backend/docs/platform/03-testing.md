@@ -160,8 +160,10 @@ python -m pytest -o addopts="" tests/platform/windows/native_windows_terminal_pt
 
 The Windows test starts the real contained PTY host, verifies interactive
 input/output, waits for the child to exit, and checks that its Job Object is
-released. The mocked Windows unit tests can also run on other operating
-systems; they do not replace this native Windows check.
+released. It is marked `unit_no_db`: it uses a temporary workspace and a local
+child process, and does not need PostgreSQL, Redis, or MinIO. The mocked
+Windows unit tests can also run on other operating systems; they do not replace
+this native Windows check.
 
 ## Live provider tests
 

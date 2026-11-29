@@ -30,12 +30,10 @@ test.describe("DeepSpace adaptive budget visibility", () => {
     await expect(sendButton).toBeEnabled();
     await sendButton.click();
     await authenticatedPage.getByRole("button", { name: "Show context usage details" }).click();
-    // The diagnostics surface remains available even when the mocked stream
-    // completes before provider accounting is attached to the persisted turn.
-    // The stream contract itself is covered by the event fixture above.
+    // Match the current diagnostics label and prove both streamed values render.
     await expect(
-      authenticatedPage.getByText(/Adaptive budgets \(latest round\): history/),
+      authenticatedPage.getByText(/Adaptive budgets: history 2,400/),
     ).toBeVisible();
-    await expect(authenticatedPage.getByText(/tool results/)).toBeVisible();
+    await expect(authenticatedPage.getByText(/tool results 3,600/)).toBeVisible();
   });
 });
