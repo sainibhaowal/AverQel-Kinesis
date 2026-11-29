@@ -1,5 +1,8 @@
 import { expect, test } from "./fixtures";
 
+const conversationId = "00000000-0000-0000-0000-000000000301";
+const assistantMessageId = "00000000-0000-0000-0000-000000000002";
+
 test.describe("DeepSpace adaptive budget visibility", () => {
   // A fresh isolated Next server needs extra time to compile this route.
   test.describe.configure({ timeout: 60_000 });
@@ -11,10 +14,10 @@ test.describe("DeepSpace adaptive budget visibility", () => {
         contentType: "text/event-stream; charset=utf-8",
         headers: { "Cache-Control": "no-cache" },
         body:
-          `event: start\ndata: {"conversation_id":"00000000-0000-0000-0000-000000000001","message_id":"00000000-0000-0000-0000-000000000002"}\n\n` +
+          `event: start\ndata: {"conversation_id":"${conversationId}","message_id":"${assistantMessageId}"}\n\n` +
           `event: delta\ndata: {"text":"Metrics ready"}\n\n` +
           `event: metrics\ndata: {"adaptiveHistoryBudgetTokens":2400,"adaptiveToolResultBudgetTokens":3600,"contextUsedTokens":1200,"contextLimit":16000}\n\n` +
-          `event: done\ndata: {"conversation_id":"00000000-0000-0000-0000-000000000001","message_id":"00000000-0000-0000-0000-000000000002","status":"ready"}\n\n`,
+          `event: done\ndata: {"conversation_id":"${conversationId}","message_id":"${assistantMessageId}","status":"ready"}\n\n`,
       });
     });
 
