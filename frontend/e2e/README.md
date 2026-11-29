@@ -2,8 +2,10 @@
 
 The browser suite is an isolated contract harness. Playwright starts a fresh
 loopback Next server for each command, the server never reuses a developer
-process, and API calls are fulfilled by the test fixtures or sent to a closed
-loopback sink. It does not use a production, staging, or developer database.
+process, and browser API calls stay same-origin so Playwright fixtures can
+fulfill them without cross-origin restrictions. Unmatched API calls are
+rewritten server-side to a closed loopback sink. It does not use a production,
+staging, or developer database.
 
 ## Commands
 
@@ -18,7 +20,8 @@ pnpm --dir frontend e2e:documents
 
 The smoke matrix covers the public homepage, onboarding/profile/theme, and
 authenticated route reachability. DeepSpace covers durable runtime controls,
-queue resume/retry/edit/regeneration, adaptive budget metrics, and responsive
+queue resume/retry/edit/regeneration, adaptive budget metrics (including live
+metrics retained when the post-stream history refresh omits them), and responsive
 Library reachability. `deepspace-visual-workflow.spec.ts` covers generated chat
 visuals, rendered note reopen, chart edits syncing to the note and saved artifact,
 artifact edits syncing back to chat and note, reload, and a second isolated

@@ -75,7 +75,8 @@ jobs:
           $python = "python"
           $results = "build/windows-${{ matrix.target }}-pty.xml"
           & $python -m pytest -o addopts="" --junitxml=$results `
-            platform-tests/windows/test_windows_terminal_pty.py
+            -m unit_no_db `
+            tests/platform/windows/native_windows_terminal_pty.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $python -c 'import sys, xml.etree.ElementTree as ET; n = len(ET.parse(sys.argv[1]).findall(".//testcase/skipped")); print(f"Skipped test cases: {n}"); sys.exit(bool(n))' $results
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

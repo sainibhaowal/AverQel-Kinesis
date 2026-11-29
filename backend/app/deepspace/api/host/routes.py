@@ -483,12 +483,27 @@ async def list_file_references(
     query: str = "",
     conversation_id: str | None = None,
     auth: AuthContext = Depends(get_auth_context),
+    db: Session = Depends(get_db),
 ) -> FileReferenceListResponse:
     """List workspace file candidates for @file completion autocomplete."""
+    import uuid
+
     from app.core.config import get_settings
+    from app.deepspace.services.workspace_selection import WorkspaceSelectionService
 
     settings = get_settings()
-    workspace_root = workspace_root_for(settings, auth.tenant_id, auth.user_id)
+    workspace_id = None
+    if conversation_id:
+        try:
+            conv_uuid = uuid.UUID(conversation_id)
+            workspace_id = WorkspaceSelectionService(db).effective_workspace(
+                tenant_id=auth.tenant_id,
+                user_id=auth.user_id,
+                conversation_id=conv_uuid,
+            )
+        except Exception:  # noqa: BLE001
+            workspace_id = None
+    workspace_root = workspace_root_for(settings, auth.tenant_id, auth.user_id, workspace_id)
     service = get_file_reference_service(settings)
 
     candidates = await service.list(workspace_root, query)

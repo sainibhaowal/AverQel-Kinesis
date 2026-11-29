@@ -7,15 +7,19 @@ export interface MessageMetrics {
   providerUsage?: {
     input_tokens?: number | null;
     output_tokens?: number | null;
+    reasoning_tokens?: number | null;
     cached_input_tokens?: number | null;
     cache_write_input_tokens?: number | null;
+    cost_usd?: number | null;
     usage_source?: string;
   } | null;
   providerTurnUsage?: {
     input_tokens?: number | null;
     output_tokens?: number | null;
+    reasoning_tokens?: number | null;
     cached_input_tokens?: number | null;
     cache_write_input_tokens?: number | null;
+    cost_usd?: number | null;
     usage_source?: string;
   } | null;
   /** Scope of providerUsage; provider adapters report one model request at a time. */

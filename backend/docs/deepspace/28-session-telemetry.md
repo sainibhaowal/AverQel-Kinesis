@@ -92,3 +92,9 @@ with telemetry.turn_span(conversation_id, turn=5) as span:
 - **Resource attributes**: Include deployment metadata (region, version, cluster) in `telemetry_attributes`
 - **Costs**: OTel backends charge by span volume; sample aggressively in high-volume deployments
 - **Development**: Use `export_console=true` for local debugging without a backend
+
+### Model catalog, token usage, and Request Diagnostics
+
+- **Offline-first model catalog**: `backend/app/providers/services/models_catalog.py` loads `backend/app/providers/data/models_dev_snapshot.json.gz` (and optionally refreshes `~/.averqel-harness/cache/models-dev.json` in the background) so context limits, output limits, per-model reasoning efforts, and per-1M token pricing are known even when a provider's model-list endpoint omits them.
+- **Usage & cost normalization**: `normalize_chat_usage` extracts `input_tokens`, `output_tokens`, `reasoning_tokens`, `cached_input_tokens`, `cache_write_input_tokens`, and `reported_cost_usd`. Each model round computes `cost_usd` using the authoritative provider-reported cost when available, or the catalog's input/output/reasoning/cache pricing (with context-tier overrides) otherwise.
+- **Request Diagnostics**: The composer's Request Diagnostics dialog surfaces both per-round estimates and session-level totals (`Provider`, `Model`, `Messages`, `Reasoning Tokens`, `Cache (read / write)`, `Total Cost`, `Created`, and `Last Activity`).

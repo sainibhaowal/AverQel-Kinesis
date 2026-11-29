@@ -1178,6 +1178,11 @@ class _TurnRoundMixin:
                 yield sse("subagent_activity", bg_activity)
         state.round_first_output_monotonic = state.round_output_tracking["first_monotonic"]
         if state.round_provider_usage.get("usage_source") == "provider":
+            from app.providers.services.models_catalog import (
+                calculate_usage_cost_usd,
+                lookup_catalog_model,
+            )
+
             state.provider_usage_rounds_seen += 1
             state.provider_turn_usage_seen = True
             for state.usage_key in state.provider_turn_usage_totals:  # noqa: B020
@@ -1185,6 +1190,27 @@ class _TurnRoundMixin:
                 if isinstance(state.usage_value, int) and state.usage_value >= 0:
                     state.provider_turn_usage_totals[state.usage_key] += state.usage_value
                     state.provider_turn_usage_rounds[state.usage_key] += 1
+
+            catalog_entry = lookup_catalog_model(
+                str(getattr(state.candidate, "model_name", "") or ""),
+                provider_type=str(getattr(state.candidate, "provider_type", "") or ""),
+            )
+            round_cost = calculate_usage_cost_usd(
+                catalog_entry,
+                input_tokens=int(state.round_provider_usage.get("input_tokens") or 0),
+                output_tokens=int(state.round_provider_usage.get("output_tokens") or 0),
+                reasoning_tokens=int(state.round_provider_usage.get("reasoning_tokens") or 0),
+                cache_read_tokens=int(state.round_provider_usage.get("cached_input_tokens") or 0),
+                cache_write_tokens=int(
+                    state.round_provider_usage.get("cache_write_input_tokens") or 0
+                ),
+                reported_cost_usd=state.round_provider_usage.get("reported_cost_usd"),
+            )
+            state.round_provider_usage["cost_usd"] = round_cost
+            state.last_provider_usage = dict(state.round_provider_usage)
+            state.provider_turn_cost_usd = (
+                float(getattr(state, "provider_turn_cost_usd", 0.0) or 0.0) + round_cost
+            )
             # Providers such as Gemini may repeat cumulative usage
             # metadata on several stream chunks. Count cache events
             # once per model request, after the final normalized

@@ -9,8 +9,7 @@ it("renders AverQel with Kinesis on a second line", () => {
   const wordmark = screen.getByLabelText("AverQel Kinesis");
   expect(wordmark).toHaveClass("averqel-wordmark", "averqel-wordmark--nav");
   expect(wordmark).toHaveAttribute("role", "img");
-  expect(wordmark.querySelector('image[href="/brand/AverQel_Text.svg"]')).toBeInTheDocument();
-  expect(wordmark.querySelector(".forge-wordmark__text")).toHaveTextContent("Kinesis");
+  expect(wordmark.querySelector(".kinesis-rgb-wordmark")).toHaveTextContent("KINESIS");
 });
 
 it("supports the compact mobile size", () => {

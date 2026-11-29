@@ -59,12 +59,11 @@ repos:
 
       - id: backend-black
         name: backend black
-        entry: bash -c "cd backend && ./.venv/bin/black ."
+        entry: backend/.venv/bin/black --check
         language: system
         stages: [pre-commit]
         types: [python]
         files: ^backend/
-        pass_filenames: false
 
       - id: backend-mypy
         name: backend mypy

@@ -13,7 +13,7 @@ def _first_int(payload: dict[str, Any], *keys: str) -> int | None:
     return None
 
 
-def normalize_chat_usage(usage: object) -> dict[str, int | None | str]:
+def normalize_chat_usage(usage: object) -> dict[str, int | float | None | str]:
     """Normalize common OpenAI, Anthropic, Gemini, and OpenResponses fields."""
     raw = usage if isinstance(usage, dict) else {}
     prompt_details = raw.get("prompt_tokens_details") or raw.get("input_token_details")
@@ -73,12 +73,19 @@ def normalize_chat_usage(usage: object) -> dict[str, int | None | str]:
             if reasoning is not None
             else _first_int(completion_details, "reasoning_tokens", "reasoning_output_tokens")
         )
+    reported_cost: float | None = None
+    for cost_key in ("cost", "total_cost", "cost_usd", "total_cost_usd"):
+        cost_val = raw.get(cost_key)
+        if isinstance(cost_val, int | float) and not isinstance(cost_val, bool) and cost_val >= 0:
+            reported_cost = float(cost_val)
+            break
     return {
         "input_tokens": prompt,
         "output_tokens": output,
         "reasoning_tokens": reasoning,
         "cached_input_tokens": cached,
         "cache_write_input_tokens": written,
+        "reported_cost_usd": reported_cost,
         "usage_source": (
             "provider"
             if any(value is not None for value in (prompt, output, reasoning, cached, written))

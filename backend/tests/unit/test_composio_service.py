@@ -39,6 +39,46 @@ def test_composio_secret_path_uses_the_single_averqel_home(
     get_averqel_home.cache_clear()
     try:
         assert composio.composio_secrets_path() == app_home / "secrets" / "composio_key.txt"
+        assert (
+            composio.composio_encrypted_secrets_path() == app_home / "secrets" / "composio_key.enc"
+        )
+    finally:
+        get_averqel_home.cache_clear()
+
+
+@pytest.mark.unit_no_db
+def test_composio_api_key_is_encrypted_at_rest_and_migrates_legacy_plaintext(
+    monkeypatch: pytest.MonkeyPatch, tmp_path
+) -> None:
+    from app.core.averqel_home import get_averqel_home
+    from app.core.config import get_settings
+
+    app_home = tmp_path / "app-home"
+    monkeypatch.setenv("AVERQEL_HOME", str(app_home))
+    get_averqel_home.cache_clear()
+    try:
+        settings = get_settings()
+        raw_secret = "local composio test credential"
+        enc_path = composio.save_composio_api_key(raw_secret, settings)
+        assert enc_path.exists()
+        assert not composio.composio_secrets_path().exists()
+        on_disk = enc_path.read_text(encoding="utf-8")
+        assert raw_secret not in on_disk
+        assert "ciphertext" in on_disk
+        assert composio.resolve_composio_api_key(settings) == raw_secret
+
+        # Legacy plaintext file is auto-migrated and unlinked on read.
+        composio.delete_composio_api_key()
+        legacy = composio.composio_secrets_path()
+        legacy.parent.mkdir(parents=True, exist_ok=True)
+        legacy_secret = "legacy local test credential"
+        legacy.write_text(legacy_secret, encoding="utf-8")
+        assert composio.resolve_composio_api_key(settings) == legacy_secret
+        assert not legacy.exists()
+        assert enc_path.exists()
+
+        composio.delete_composio_api_key()
+        assert not enc_path.exists()
     finally:
         get_averqel_home.cache_clear()
 

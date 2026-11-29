@@ -1040,11 +1040,11 @@ html:not(.dark) .library-preview-canvas {
 /* Keep the original AverQel artwork intact and place Kinesis on the second line. */
 .averqel-wordmark {
   display: inline-flex;
-  flex-direction: column;
   align-items: center;
-  gap: 0.08rem;
+  justify-content: center;
+  align-self: center;
   flex: 0 0 auto;
-  line-height: 0;
+  line-height: 1;
   white-space: nowrap;
 }
 
@@ -1089,6 +1089,72 @@ html:not(.dark) .library-preview-canvas {
 
 .dark .forge-wordmark__text {
   color: #f1f5f9;
+}
+
+@keyframes kinesis-rgb-letter-wave {
+  0%,
+  100% {
+    color: #ff1744;
+  }
+  16% {
+    color: #ff8a00;
+  }
+  33% {
+    color: #ffe600;
+  }
+  50% {
+    color: #00f5ff;
+  }
+  66% {
+    color: #3d5afe;
+  }
+  83% {
+    color: #d500f9;
+  }
+}
+
+.kinesis-rgb-wordmark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  user-select: none;
+}
+
+.averqel-wordmark--hero .kinesis-rgb-wordmark {
+  font-size: clamp(2.25rem, 4vw, 3.25rem);
+}
+
+.averqel-wordmark--nav .kinesis-rgb-wordmark {
+  font-size: 1.6rem;
+}
+
+.averqel-wordmark--footer .kinesis-rgb-wordmark,
+.averqel-wordmark--mobile .kinesis-rgb-wordmark {
+  font-size: 1.25rem;
+}
+
+.kinesis-rgb-wordmark--login {
+  font-size: clamp(2.25rem, 5vw, 3.35rem);
+}
+
+.kinesis-rgb-letter {
+  display: inline-block;
+  animation: kinesis-rgb-letter-wave 7s linear infinite;
+}
+
+.dark .kinesis-rgb-wordmark {
+  filter: brightness(1.35) saturate(1.1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kinesis-rgb-letter {
+    animation: none;
+    color: #00adfc;
+  }
 }
 
 .averqel-wordmark--nav,

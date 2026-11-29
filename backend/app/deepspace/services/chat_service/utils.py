@@ -982,6 +982,7 @@ class _TurnState:
     provider_reasoning: Any = None
     provider_supports_tools: Any = None
     provider_time_to_first_output_ms: Any = None
+    provider_turn_cost_usd: Any = 0.0
     provider_turn_usage: Any = None
     provider_turn_usage_rounds: Any = None
     provider_turn_usage_seen: Any = None

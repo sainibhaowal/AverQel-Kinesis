@@ -2,9 +2,7 @@
 
 import { AverQelLoader } from "@/app/components/ui/AverQelLoading";
 
-import Link from "next/link";
 import {
-  ArrowLeft,
   Check,
   Clock3,
   ChevronDown,
@@ -17,9 +15,27 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { fetchWithAuth } from "@/lib/api";
 import { averqelConfirm } from "@/app/components/ui/AverQelDialogHost";
 import toast from "react-hot-toast";
+import ScheduleGuideSection, { type ScheduleUseCaseTemplate } from "./ScheduleGuideSection";
+import { DocumentsHubBackButton } from "./OrganizationGuideCard";
+
+async function readApiErrorMessage(response: Response, fallback: string): Promise<string> {
+  const raw = await response.text();
+  if (!raw) return fallback;
+  try {
+    const parsed = JSON.parse(raw) as {
+      error?: { message?: string };
+      detail?: string;
+      message?: string;
+    };
+    return parsed.error?.message || parsed.detail || parsed.message || raw;
+  } catch {
+    return raw;
+  }
+}
 
 type Rule = { id: string; name: string; enabled: boolean; priority: number };
 type Run = {
@@ -223,7 +239,9 @@ export default function AutomationSchedulesPanel() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       })) as Response;
-      if (!response.ok) throw new Error((await response.text()) || "Schedule could not be saved.");
+      if (!response.ok) {
+        throw new Error(await readApiErrorMessage(response, "Schedule could not be saved."));
+      }
       const saved = (await response.json()) as Schedule;
       setSchedules((current) =>
         editingId
@@ -306,8 +324,9 @@ export default function AutomationSchedulesPanel() {
         `/documents/organization/automation-schedules/${schedule.id}/run`,
         { method: "POST" },
       )) as Response;
-      if (!response.ok)
-        throw new Error((await response.text()) || "Schedule run could not be started.");
+      if (!response.ok) {
+        throw new Error(await readApiErrorMessage(response, "Schedule run could not be started."));
+      }
       const queued = (await response.json()) as Run;
       for (let attempt = 0; attempt < 120; attempt += 1) {
         await new Promise((resolve) => window.setTimeout(resolve, 1000));
@@ -345,12 +364,7 @@ export default function AutomationSchedulesPanel() {
 
   return (
     <main className="documents-theme-scope mx-auto w-full max-w-[1500px] space-y-6 p-4 md:p-8">
-      <Link
-        href="/dashboard/documents"
-        className="text-muted-foreground hover:text-primary inline-flex items-center gap-2 text-xs font-bold"
-      >
-        <ArrowLeft size={15} /> Documents Hub
-      </Link>
+      <DocumentsHubBackButton />
       <header className="theme-panel flex flex-wrap items-center justify-between gap-4 p-6">
         <div>
           <p className="text-primary text-[10px] font-black tracking-[0.2em] uppercase">
@@ -364,7 +378,7 @@ export default function AutomationSchedulesPanel() {
         <button
           type="button"
           onClick={() => void load()}
-          className="theme-pill flex items-center gap-2 px-4 py-2 text-xs font-bold"
+          className="theme-pill flex items-center gap-2 !rounded-xl px-4 py-2 text-xs font-bold"
         >
           {loading ? <AverQelLoader size={14} /> : <RefreshCw size={14} />} Refresh
         </button>
@@ -567,28 +581,37 @@ export default function AutomationSchedulesPanel() {
                   <p className="text-muted-foreground mt-2 flex items-center gap-1 text-[10px]">
                     <Clock3 size={12} /> {runSummary(schedule.last_run)}
                   </p>
-                  {history[schedule.id] ? (
-                    <div className="border-primary/10 mt-3 space-y-2 border-t pt-3">
-                      {history[schedule.id].length ? (
-                        history[schedule.id].map((run) => (
-                          <div key={run.id} className="bg-background/30 rounded-lg p-2 text-[10px]">
-                            <p className="font-bold">
-                              {run.source} · {run.status}
-                            </p>
-                            <p className="text-muted-foreground">
-                              {run.scanned_count} scanned · {run.matched_count} matched ·{" "}
-                              {run.applied_count} applied · {run.failed_count} failed
-                            </p>
-                            {run.error_message ? (
-                              <p className="text-danger mt-1">{run.error_message}</p>
-                            ) : null}
-                          </div>
-                        ))
-                      ) : (
-                        <p className="text-muted-foreground text-[10px]">No runs recorded.</p>
-                      )}
-                    </div>
-                  ) : null}
+                  <AnimatePresence initial={false}>
+                    {history[schedule.id] ? (
+                      <motion.div
+                        key={`schedule-history-${schedule.id}`}
+                        initial={{ opacity: 0, height: 0, y: -6 }}
+                        animate={{ opacity: 1, height: "auto", y: 0 }}
+                        exit={{ opacity: 0, height: 0, y: -6 }}
+                        transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                        className="border-primary/10 mt-3 space-y-2 overflow-hidden border-t pt-3"
+                      >
+                        {history[schedule.id].length ? (
+                          history[schedule.id].map((run) => (
+                            <div key={run.id} className="bg-background/30 rounded-lg p-2 text-[10px]">
+                              <p className="font-bold">
+                                {run.source} · {run.status}
+                              </p>
+                              <p className="text-muted-foreground">
+                                {run.scanned_count} scanned · {run.matched_count} matched ·{" "}
+                                {run.applied_count} applied · {run.failed_count} failed
+                              </p>
+                              {run.error_message ? (
+                                <p className="text-danger mt-1">{run.error_message}</p>
+                              ) : null}
+                            </div>
+                          ))
+                        ) : (
+                          <p className="text-muted-foreground text-[10px]">No runs recorded.</p>
+                        )}
+                      </motion.div>
+                    ) : null}
+                  </AnimatePresence>
                 </article>
               ))
             ) : (
@@ -602,6 +625,25 @@ export default function AutomationSchedulesPanel() {
           </div>
         </div>
       </section>
+      <ScheduleGuideSection
+        enabledRuleCount={enabledRules.length}
+        onApplyTemplate={(template: ScheduleUseCaseTemplate) => {
+          setEditingId(null);
+          setForm({
+            name: template.name,
+            cadence: template.cadence,
+            interval_seconds: template.intervalSeconds,
+            timezone: template.timezone,
+            run_time: template.runTime,
+            weekday: template.weekday,
+            enabled: true,
+          });
+          setAllEnabledRules(true);
+          setSelectedRuleIds([]);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          toast.success(`Loaded "${template.title}" template. Review and click Create schedule.`);
+        }}
+      />
       <p className="text-muted-foreground text-xs">
         {enabledRules.length} enabled classification rule{enabledRules.length === 1 ? "" : "s"}{" "}
         available. Schedules process documents in batches and preserve per-document history.

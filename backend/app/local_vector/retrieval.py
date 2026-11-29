@@ -13,7 +13,7 @@ import uuid
 from dataclasses import dataclass, replace
 from datetime import datetime
 
-from sqlalchemy import and_, or_, select, text
+from sqlalchemy import and_, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
@@ -414,14 +414,17 @@ class LocalRetrievalService:
             retrieve_top_k=retrieve_top_k,
         )
 
-    def _get_accessible_document_ids(self, user_id: uuid.UUID) -> list[uuid.UUID]:
-        """Get document IDs accessible to user (simplified for local)."""
+    def _get_accessible_document_ids(
+        self, tenant_id: uuid.UUID, user_id: uuid.UUID | None = None
+    ) -> list[uuid.UUID]:
+        """Get non-deleted, non-quarantined document IDs for the authenticated tenant."""
+        del user_id
         from app.documents.models.document import Document
 
         stmt = select(Document.id).where(
-            Document.tenant_id.in_(
-                select(text("tenant_id")).where(text("user_id = :user_id"))
-            ).params(user_id=user_id)
+            Document.tenant_id == tenant_id,
+            Document.is_deleted.is_(False),
+            Document.quarantined.is_(False),
         )
         return [row[0] for row in self.db.execute(stmt).all()]
 
@@ -444,7 +447,7 @@ class LocalRetrievalService:
         normalized_search_mode = self._validate_search_mode(search_mode)
 
         # Get accessible documents
-        accessible_docs = self._get_accessible_document_ids(user_id)
+        accessible_docs = self._get_accessible_document_ids(tenant_id, user_id)
 
         if document_ids is not None:
             final_doc_ids = list(set(document_ids) & set(accessible_docs))

@@ -2091,15 +2091,18 @@ class _TurnPrepareMixin:
         # total turn usage.
         state.provider_usage_rounds_seen = 0
         state.provider_turn_usage_seen = False
+        state.provider_turn_cost_usd = 0.0
         state.provider_turn_usage_totals = {
             "input_tokens": 0,
             "output_tokens": 0,
+            "reasoning_tokens": 0,
             "cached_input_tokens": 0,
             "cache_write_input_tokens": 0,
         }
         state.provider_turn_usage_rounds = {
             "input_tokens": 0,
             "output_tokens": 0,
+            "reasoning_tokens": 0,
             "cached_input_tokens": 0,
             "cache_write_input_tokens": 0,
         }
@@ -2116,6 +2119,9 @@ class _TurnPrepareMixin:
                 )
                 for usage_key in state.provider_turn_usage_totals
             }
+            snapshot["cost_usd"] = round(
+                float(getattr(state, "provider_turn_cost_usd", 0.0) or 0.0), 8
+            )
             snapshot["usage_source"] = "provider"
             return snapshot
 

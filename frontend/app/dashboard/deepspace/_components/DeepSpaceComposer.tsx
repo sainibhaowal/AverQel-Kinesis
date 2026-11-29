@@ -12,6 +12,7 @@ import {
   Bot,
   ChevronDown,
   Check,
+  Camera,
   CircleHelp,
   ClipboardList,
   Gauge,
@@ -22,8 +23,14 @@ import {
   ClipboardPaste,
   Paperclip,
   X,
+  File as FileIcon,
+  FileArchive,
+  FileAudio,
+  FileCode2,
+  FileImage,
+  FileSpreadsheet,
   FileText,
-  Camera,
+  FileVideo,
   RotateCw,
   FolderOpen,
   Pencil,
@@ -164,8 +171,10 @@ interface DeepSpaceComposerProps {
   providerUsage?: {
     input_tokens?: number | null;
     output_tokens?: number | null;
+    reasoning_tokens?: number | null;
     cached_input_tokens?: number | null;
     cache_write_input_tokens?: number | null;
+    cost_usd?: number | null;
     usage_source?: string;
   } | null;
   providerUsageScope?: string | null;
@@ -173,9 +182,24 @@ interface DeepSpaceComposerProps {
   providerTurnUsage?: {
     input_tokens?: number | null;
     output_tokens?: number | null;
+    reasoning_tokens?: number | null;
     cached_input_tokens?: number | null;
     cache_write_input_tokens?: number | null;
+    cost_usd?: number | null;
     usage_source?: string;
+  } | null;
+  sessionStats?: {
+    providerName?: string | null;
+    modelName?: string | null;
+    messageCount: number;
+    userMessageCount: number;
+    assistantMessageCount: number;
+    reasoningTokens: number;
+    cacheReadTokens: number;
+    cacheWriteTokens: number;
+    totalCostUsd: number;
+    sessionCreatedAt?: string | null;
+    lastActivityAt?: string | null;
   } | null;
   tokenCategorySource?: string | null;
   runtimePhase?: DeepSpaceRuntimePhase;
@@ -248,6 +272,99 @@ function attachmentExtractionLabel(
     return status.ocr_used ? "Text extracted · OCR used" : "Text extracted";
   if (status.state === "no_text") return "No readable text found";
   return "Text extraction unavailable";
+}
+
+function formatAttachmentBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "";
+  if (bytes < 1024) return `${bytes} B`;
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${Math.round(kb)} KB`;
+  const mb = kb / 1024;
+  return `${mb >= 10 ? Math.round(mb) : mb.toFixed(1)} MB`;
+}
+
+function renderAttachmentFileIcon(item: ComposerAttachment): ReactNode {
+  const mime = (item.type || "").toLowerCase();
+  const ext = item.name.split(".").pop()?.toLowerCase() ?? "";
+
+  if (
+    mime.startsWith("image/") ||
+    ["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "ico", "heic", "avif"].includes(ext)
+  ) {
+    return <FileImage className="h-[18px] w-[18px] text-sky-500 dark:text-sky-400" />;
+  }
+  if (
+    mime.startsWith("video/") ||
+    ["mp4", "mov", "webm", "mkv", "avi", "m4v"].includes(ext)
+  ) {
+    return <FileVideo className="h-[18px] w-[18px] text-purple-500 dark:text-purple-400" />;
+  }
+  if (
+    mime.startsWith("audio/") ||
+    ["mp3", "wav", "ogg", "flac", "m4a", "aac"].includes(ext)
+  ) {
+    return <FileAudio className="h-[18px] w-[18px] text-pink-500 dark:text-pink-400" />;
+  }
+  if (
+    ["csv", "xls", "xlsx", "tsv", "ods"].includes(ext) ||
+    mime.includes("spreadsheet") ||
+    mime === "text/csv"
+  ) {
+    return <FileSpreadsheet className="h-[18px] w-[18px] text-emerald-500 dark:text-emerald-400" />;
+  }
+  if (
+    ["zip", "tar", "gz", "tgz", "7z", "rar", "bz2", "xz"].includes(ext) ||
+    mime.includes("zip") ||
+    mime.includes("compressed") ||
+    mime.includes("archive")
+  ) {
+    return <FileArchive className="h-[18px] w-[18px] text-amber-500 dark:text-amber-400" />;
+  }
+  if (
+    [
+      "ts",
+      "tsx",
+      "js",
+      "jsx",
+      "mjs",
+      "cjs",
+      "py",
+      "rs",
+      "go",
+      "java",
+      "c",
+      "cpp",
+      "h",
+      "hpp",
+      "cs",
+      "rb",
+      "php",
+      "swift",
+      "kt",
+      "css",
+      "scss",
+      "html",
+      "json",
+      "yaml",
+      "yml",
+      "toml",
+      "xml",
+      "sql",
+      "sh",
+      "bash",
+      "zsh",
+    ].includes(ext)
+  ) {
+    return <FileCode2 className="h-[18px] w-[18px] text-violet-500 dark:text-violet-400" />;
+  }
+  if (
+    mime === "application/pdf" ||
+    mime.startsWith("text/") ||
+    ["pdf", "txt", "log", "md", "markdown", "doc", "docx", "rtf"].includes(ext)
+  ) {
+    return <FileText className="h-[18px] w-[18px] text-zinc-600 dark:text-zinc-300" />;
+  }
+  return <FileIcon className="h-[18px] w-[18px] text-zinc-500 dark:text-zinc-400" />;
 }
 
 type AttachmentTooltipKind =
@@ -388,6 +505,7 @@ export default function DeepSpaceComposer({
   providerUsageScope = null,
   providerUsageRoundCount = null,
   providerTurnUsage = null,
+  sessionStats = null,
   tokenCategorySource = null,
   runtimePhase = "idle",
   activeToolName = null,
@@ -620,12 +738,32 @@ export default function DeepSpaceComposer({
     ],
   );
 
+  const anyComposerPopoverOpen =
+    actionsMenuOpen ||
+    sandboxDropdownOpen ||
+    modelDropdownOpen ||
+    reasoningDropdownOpen ||
+    runtimeLegendOpen ||
+    contextDialogOpen ||
+    queueSplitMenuOpen ||
+    slashMenuOpen ||
+    fileMentionsOpen;
+
   const showAttachmentTooltip = (
     kind: AttachmentTooltipKind,
     id: string,
     label: string,
     anchor: HTMLButtonElement,
   ) => {
+    const hasOpenOverlay =
+      anyComposerPopoverOpen ||
+      anchor.getAttribute("aria-expanded") === "true" ||
+      (typeof document !== "undefined" &&
+        Boolean(document.querySelector('[role="menu"], [role="dialog"]')));
+    if (hasOpenOverlay) {
+      setActiveAttachmentTooltip(null);
+      return;
+    }
     setActiveAttachmentTooltip({
       kind,
       id,
@@ -1053,13 +1191,13 @@ export default function DeepSpaceComposer({
         message?: string;
         continue_conversation?: boolean;
       } | null;
-      onQueryChange("");
       if (res.ok && data?.success) {
         toast.success(data.message || "Command executed.");
       } else {
         toast.error(data?.message || "Slash command failed.");
       }
       if (!data?.continue_conversation) {
+        onQueryChange("");
         focusComposer();
         return;
       }
@@ -1073,19 +1211,44 @@ export default function DeepSpaceComposer({
   };
   const dropdownRef = useRef<HTMLDivElement | null>(null);
   const sandboxRef = useRef<HTMLDivElement | null>(null);
+  const reasoningDropdownRef = useRef<HTMLDivElement | null>(null);
+  const runtimeLegendRef = useRef<HTMLDivElement | null>(null);
+  const contextDialogRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const handleOutsideClick = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (dropdownRef.current && !dropdownRef.current.contains(target)) {
         setModelDropdownOpen(false);
         setModelSearch("");
       }
-      if (sandboxRef.current && !sandboxRef.current.contains(e.target as Node)) {
+      if (sandboxRef.current && !sandboxRef.current.contains(target)) {
         setSandboxDropdownOpen(false);
       }
+      if (reasoningDropdownRef.current && !reasoningDropdownRef.current.contains(target)) {
+        setReasoningDropdownOpen(false);
+      }
+      if (runtimeLegendRef.current && !runtimeLegendRef.current.contains(target)) {
+        setRuntimeLegendOpen(false);
+      }
+      if (contextDialogRef.current && !contextDialogRef.current.contains(target)) {
+        setContextDialogOpen(false);
+      }
+    };
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setModelDropdownOpen(false);
+      setSandboxDropdownOpen(false);
+      setReasoningDropdownOpen(false);
+      setRuntimeLegendOpen(false);
+      setContextDialogOpen(false);
     };
     document.addEventListener("mousedown", handleOutsideClick);
-    return () => document.removeEventListener("mousedown", handleOutsideClick);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("mousedown", handleOutsideClick);
+      document.removeEventListener("keydown", handleEscape);
+    };
   }, []);
 
   const visualPhase: DeepSpaceRuntimePhase = hasRuntimeError
@@ -1543,79 +1706,133 @@ export default function DeepSpaceComposer({
           ) : null}
           {attachments.length ? (
             <div
-              className="mb-2 flex max-h-28 flex-wrap gap-2 overflow-y-auto px-1"
+              className="mb-2.5 flex flex-wrap items-center gap-2 px-0.5"
               aria-label="Files shared with this message"
             >
-              {attachments.map((item) => (
-                <div
-                  key={item.id}
-                  className="group flex w-36 items-center gap-2 rounded-xl border border-emerald-500/25 bg-emerald-50/80 p-2 text-left text-[10px] text-emerald-950 shadow-sm dark:bg-emerald-950/30 dark:text-emerald-100"
-                >
-                  <button
-                    type="button"
-                    onClick={() => setAttachmentPreview(item)}
-                    className="flex min-w-0 flex-1 items-center gap-2"
-                    title={`Preview ${item.name}`}
+              {attachments.map((item) => {
+                const isUploading = item.status === "uploading";
+                const isProcessing = item.status === "processing";
+                const isBusy = isUploading || isProcessing;
+                const isError = item.status === "error";
+                const uploadPercent = isUploading
+                  ? Math.max(
+                      12,
+                      Math.min(
+                        100,
+                        Math.round(((item.loaded ?? 0) / Math.max(1, item.size)) * 100),
+                      ),
+                    )
+                  : isProcessing
+                    ? 100
+                    : 0;
+                const sizeLabel = formatAttachmentBytes(item.size);
+                const extractionLabel = attachmentExtractionLabel(item.extractionStatus);
+                const metaLabel = isUploading
+                  ? "uploading"
+                  : isProcessing
+                    ? "processing"
+                    : isError
+                      ? item.error || "Upload failed"
+                      : extractionLabel || sizeLabel || "Saved";
+                const detailParts = [
+                  item.name,
+                  sizeLabel || null,
+                  extractionLabel,
+                  item.checksumSha256 ? `SHA-256 ${item.checksumSha256.slice(0, 12)}` : null,
+                  isError && item.error ? item.error : null,
+                ].filter(Boolean);
+
+                return (
+                  <div
+                    key={item.id}
+                    className={`group relative flex max-w-[260px] items-center gap-2.5 overflow-hidden rounded-2xl border px-2.5 py-2 text-left transition-colors ${
+                      isError
+                        ? "border-rose-400/50 bg-rose-50/90 text-rose-950 dark:border-rose-500/35 dark:bg-rose-950/35 dark:text-rose-100"
+                        : "border-zinc-200/90 bg-zinc-100/90 text-zinc-900 dark:border-white/10 dark:bg-zinc-900/90 dark:text-zinc-100"
+                    }`}
+                    title={detailParts.join(" · ")}
                   >
-                    {item.previewUrl ? (
-                      <img src={item.previewUrl} alt="" className="h-9 w-9 rounded object-cover" />
-                    ) : (
-                      <FileText className="h-5 w-5 shrink-0 text-emerald-600" />
-                    )}
-                    <span className="min-w-0">
-                      <span className="block truncate font-semibold">{item.name}</span>
-                      <span className="block text-emerald-700/70">
-                        {item.status === "ready"
-                          ? (attachmentExtractionLabel(item.extractionStatus) ?? "Saved to Library")
-                          : item.status === "error"
-                            ? item.error
-                            : item.status === "processing"
-                              ? "Scanning…"
-                              : `Uploading ${Math.round(((item.loaded ?? 0) / Math.max(1, item.size)) * 100)}%`}
+                    <button
+                      type="button"
+                      onClick={() => setAttachmentPreview(item)}
+                      className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                      title={`Preview ${item.name}`}
+                    >
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-zinc-200/80 dark:bg-white/[0.07]">
+                        {item.previewUrl ? (
+                          <img
+                            src={item.previewUrl}
+                            alt=""
+                            className="h-9 w-9 rounded-xl object-cover"
+                          />
+                        ) : (
+                          renderAttachmentFileIcon(item)
+                        )}
                       </span>
-                      {item.status === "ready" && item.checksumSha256 ? (
-                        <span
-                          className="deepspace-attachment-fingerprint block truncate text-[9px] text-emerald-700/55"
-                          title={`SHA-256 ${item.checksumSha256}`}
-                        >
-                          {item.contentRef
-                            ? `Stored once · ${item.checksumSha256.slice(0, 12)}`
-                            : item.checksumSha256.slice(0, 12)}
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[12px] font-medium leading-tight">
+                          {item.name}
                         </span>
+                        <span
+                          className={`mt-0.5 block truncate text-[11px] leading-tight ${
+                            isError
+                              ? "text-rose-700 dark:text-rose-300"
+                              : "text-zinc-500 dark:text-zinc-400"
+                          }`}
+                        >
+                          {metaLabel}
+                        </span>
+                      </span>
+                    </button>
+
+                    <div className="flex shrink-0 items-center gap-1 pl-0.5">
+                      {isBusy ? (
+                        <span
+                          className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-zinc-400/30 border-t-sky-500 dark:border-white/15 dark:border-t-sky-400"
+                          aria-label={isUploading ? "Uploading" : "Processing"}
+                        />
                       ) : null}
-                    </span>
-                  </button>
-                  {item.status === "error" && item.file ? (
-                    <button
-                      type="button"
-                      onClick={() => retryAttachment(item)}
-                      className="shrink-0 text-emerald-700 hover:text-emerald-900"
-                      aria-label={`Retry ${item.name}`}
-                    >
-                      <RotateCw size={13} />
-                    </button>
-                  ) : null}
-                  {item.status === "uploading" || item.status === "processing" ? (
-                    <button
-                      type="button"
-                      onClick={() => void cancelAttachment(item)}
-                      className="shrink-0 text-amber-700 hover:text-rose-600"
-                      aria-label={`Cancel ${item.name}`}
-                    >
-                      <X size={13} />
-                    </button>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => removeAttachment(item.id)}
-                      className="shrink-0 text-emerald-700 hover:text-rose-600"
-                      aria-label={`Remove ${item.name}`}
-                    >
-                      <X size={13} />
-                    </button>
-                  )}
-                </div>
-              ))}
+                      {isError && item.file ? (
+                        <button
+                          type="button"
+                          onClick={() => retryAttachment(item)}
+                          className="rounded-full p-1 text-rose-700 transition-colors hover:bg-black/5 hover:text-rose-900 dark:text-rose-300 dark:hover:bg-white/10 dark:hover:text-rose-100"
+                          aria-label={`Retry ${item.name}`}
+                          title="Retry upload"
+                        >
+                          <RotateCw size={13} />
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          isBusy ? void cancelAttachment(item) : removeAttachment(item.id)
+                        }
+                        className="rounded-full p-1 text-zinc-400 transition-colors hover:bg-black/5 hover:text-zinc-700 dark:text-zinc-400 dark:hover:bg-white/10 dark:hover:text-zinc-100"
+                        aria-label={isBusy ? `Cancel ${item.name}` : `Remove ${item.name}`}
+                        title={isBusy ? "Cancel upload" : "Remove attachment"}
+                      >
+                        <X size={13} />
+                      </button>
+                    </div>
+
+                    {isBusy || isError ? (
+                      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[2.5px] bg-black/5 dark:bg-white/5">
+                        <div
+                          className={`h-full transition-all duration-200 ${
+                            isError
+                              ? "w-full bg-rose-500/80"
+                              : isProcessing
+                                ? "w-full animate-pulse bg-sky-500"
+                                : "bg-sky-500"
+                          }`}
+                          style={isUploading ? { width: `${uploadPercent}%` } : undefined}
+                        />
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
             </div>
           ) : null}
           <div className="flex items-start gap-2">
@@ -2224,6 +2441,15 @@ export default function DeepSpaceComposer({
               </button>
               <button
                 type="button"
+                onClick={() => cameraInputRef.current?.click()}
+                disabled={!conversationId || editingQueuedTurnId !== null}
+                className="deepspace-attachment-action"
+                aria-label="Take a photo"
+              >
+                <Camera size={16} />
+              </button>
+              <button
+                type="button"
                 onClick={() => void pasteFromClipboard()}
                 onMouseEnter={(event) =>
                   showAttachmentTooltip(
@@ -2253,38 +2479,6 @@ export default function DeepSpaceComposer({
                 }
               >
                 <ClipboardPaste size={16} />
-              </button>
-              <button
-                type="button"
-                onClick={() => cameraInputRef.current?.click()}
-                onMouseEnter={(event) =>
-                  showAttachmentTooltip(
-                    "camera",
-                    "deepspace-take-photo-tooltip",
-                    "Take a photo",
-                    event.currentTarget,
-                  )
-                }
-                onMouseLeave={() => setActiveAttachmentTooltip(null)}
-                onFocus={(event) =>
-                  showAttachmentTooltip(
-                    "camera",
-                    "deepspace-take-photo-tooltip",
-                    "Take a photo",
-                    event.currentTarget,
-                  )
-                }
-                onBlur={() => setActiveAttachmentTooltip(null)}
-                disabled={!conversationId || editingQueuedTurnId !== null}
-                className="deepspace-attachment-action"
-                aria-label="Take a photo"
-                aria-describedby={
-                  activeAttachmentTooltip?.kind === "camera"
-                    ? "deepspace-take-photo-tooltip"
-                    : undefined
-                }
-              >
-                <Camera size={16} />
               </button>
               <button
                 type="button"
@@ -2370,7 +2564,10 @@ export default function DeepSpaceComposer({
             </div>
           </div>
 
-          <div className="text-muted-foreground relative mt-1 px-2 text-[9px] dark:text-white/40">
+          <div
+            ref={contextDialogRef}
+            className="text-muted-foreground relative mt-1 px-2 text-[9px] dark:text-white/40"
+          >
             <div className="flex items-center gap-2">
               <button
                 type="button"
@@ -2437,16 +2634,17 @@ export default function DeepSpaceComposer({
                     <button
                       type="button"
                       onClick={() => setContextDialogOpen(false)}
-                      className="deepspace-diagnostics-close text-muted-foreground hover:text-foreground flex h-6 w-6 shrink-0 items-center justify-center rounded-full transition-colors"
+                      className="deepspace-diagnostics-close border-border/60 bg-foreground/5 text-foreground/80 hover:bg-foreground/15 hover:text-foreground flex h-6 w-6 shrink-0 items-center justify-center rounded-full border transition-colors"
                       aria-label="Close context details"
+                      title="Close"
                     >
-                      ×
+                      <X size={13} />
                     </button>
                   </div>
                   <div className="deepspace-diagnostics-metrics grid grid-cols-2 gap-2">
                     <div className="deepspace-diagnostics-metric deepspace-diagnostics-metric--context rounded-xl border p-2.5">
                       <span className="deepspace-diagnostics-metric-label text-muted-foreground block">
-                        Latest round context estimate
+                        Context &amp; Usage
                       </span>
                       <strong className="deepspace-diagnostics-metric-value text-foreground">
                         {(contextUsedTokens ?? 0).toLocaleString()} /{" "}
@@ -2455,22 +2653,6 @@ export default function DeepSpaceComposer({
                       <span className="deepspace-diagnostics-metric-percent ml-1">
                         ({Math.round(contextRatio * 100)}%)
                       </span>
-                    </div>
-                    <div className="deepspace-diagnostics-metric deepspace-diagnostics-metric--input rounded-xl border p-2.5">
-                      <span className="deepspace-diagnostics-metric-label text-muted-foreground block">
-                        Turn input estimate (all rounds)
-                      </span>
-                      <strong className="deepspace-diagnostics-metric-value text-foreground">
-                        {(requestInputTokens ?? 0).toLocaleString()}
-                      </strong>
-                    </div>
-                    <div className="deepspace-diagnostics-metric deepspace-diagnostics-metric--output rounded-xl border p-2.5">
-                      <span className="deepspace-diagnostics-metric-label text-muted-foreground block">
-                        Turn output estimate
-                      </span>
-                      <strong className="deepspace-diagnostics-metric-value text-foreground">
-                        {(requestOutputTokens ?? 0).toLocaleString()}
-                      </strong>
                     </div>
                     <div className="deepspace-diagnostics-metric deepspace-diagnostics-metric--remaining rounded-xl border p-2.5">
                       <span className="deepspace-diagnostics-metric-label text-muted-foreground block">
@@ -2482,9 +2664,33 @@ export default function DeepSpaceComposer({
                           : "Unavailable"}
                       </strong>
                     </div>
+                    <div className="deepspace-diagnostics-metric deepspace-diagnostics-metric--input rounded-xl border p-2.5">
+                      <span className="deepspace-diagnostics-metric-label text-muted-foreground block">
+                        Input Tokens (round)
+                      </span>
+                      <strong className="deepspace-diagnostics-metric-value text-foreground">
+                        {(
+                          providerUsage?.input_tokens ??
+                          requestInputTokens ??
+                          0
+                        ).toLocaleString()}
+                      </strong>
+                    </div>
+                    <div className="deepspace-diagnostics-metric deepspace-diagnostics-metric--output rounded-xl border p-2.5">
+                      <span className="deepspace-diagnostics-metric-label text-muted-foreground block">
+                        Output Tokens (round)
+                      </span>
+                      <strong className="deepspace-diagnostics-metric-value text-foreground">
+                        {(
+                          providerUsage?.output_tokens ??
+                          requestOutputTokens ??
+                          0
+                        ).toLocaleString()}
+                      </strong>
+                    </div>
                     <div className="deepspace-diagnostics-metric deepspace-diagnostics-metric--session rounded-xl border p-2.5">
                       <span className="deepspace-diagnostics-metric-label text-muted-foreground block">
-                        Session total (estimated)
+                        Session Total Tokens
                       </span>
                       <strong className="deepspace-diagnostics-metric-value text-foreground">
                         {(sessionTotalTokens ?? 0).toLocaleString()}
@@ -2492,113 +2698,191 @@ export default function DeepSpaceComposer({
                     </div>
                     <div className="deepspace-diagnostics-metric deepspace-diagnostics-metric--reserve rounded-xl border p-2.5">
                       <span className="deepspace-diagnostics-metric-label text-muted-foreground block">
-                        Reserved output budget
+                        Total Cost
                       </span>
                       <strong className="deepspace-diagnostics-metric-value text-foreground">
-                        {(reservedOutputTokens ?? maxOutputTokens ?? 0).toLocaleString()}
+                        ${(sessionStats?.totalCostUsd ?? 0).toFixed(4)}
                       </strong>
                     </div>
                   </div>
-                  <p className="deepspace-diagnostics-description border-border text-muted-foreground mt-3 border-t pt-3">
-                    DeepSpace keeps provider-neutral serialized estimates for every model round. The
-                    latest round context is the current request sent to the provider; turn input and
-                    output include earlier tool and recovery rounds. Provider tokenizers can differ,
-                    so an exact count is shown only when the adapter reports it.
-                  </p>
-                  <p className="text-muted-foreground mt-1">
-                    Conversation: {(conversationVisibleTokens ?? 0).toLocaleString()} tokens ·{" "}
-                    {(userVisibleInputTokens ?? 0).toLocaleString()} in ·{" "}
-                    {(userVisibleOutputTokens ?? 0).toLocaleString()} out
-                  </p>
-                  <p className="text-muted-foreground mt-1">
-                    Local token estimate: system {systemContextTokens?.toLocaleString() ?? "—"} ·
-                    schemas {toolSchemaTokens?.toLocaleString() ?? "—"} · results{" "}
-                    {toolResultTokens?.toLocaleString() ?? "—"} · context{" "}
-                    {uncachedInputTokens?.toLocaleString() ?? "—"}
-                  </p>
-                  <p className="text-muted-foreground mt-1">
-                    Tool call: {toolCallRequired ? "required for this live request" : "optional"} ·
-                    model{" "}
-                    {toolCallingSupported === null
-                      ? "capability not reported"
-                      : toolCallingSupported
-                        ? "supports tools"
-                        : "does not support tools"}{" "}
-                    · result {toolRequirementSatisfied ? "tool used" : "no qualifying tool result"}
-                    {toolCallRecoveryRetries
-                      ? ` · correction retries ${toolCallRecoveryRetries}`
-                      : ""}
-                  </p>
-                  {toolSchemaNames.length > 0 ? (
-                    <details className="text-muted-foreground mt-1">
-                      <summary className="cursor-pointer">
-                        Schemas supplied to the model ({toolSchemaNames.length})
-                      </summary>
-                      <p className="mt-1 break-words">{toolSchemaNames.join(", ")}</p>
-                      {toolChoiceHistory.length > 0 ? (
-                        <ul className="mt-2 space-y-1">
-                          {toolChoiceHistory.map((round) => (
-                            <li key={`tool-round-${round.round}`}>
-                              Round {round.round}: {round.choice ?? "no forced choice"} ·{" "}
-                              {round.tools.length} schemas
-                            </li>
-                          ))}
-                        </ul>
+                  {sessionStats ? (
+                    <div className="border-border mt-3 grid grid-cols-2 gap-x-4 gap-y-2 border-t pt-3 text-[11px]">
+                      <div className="min-w-0">
+                        <span className="text-muted-foreground block text-[10px]">Provider</span>
+                        <strong
+                          className="text-foreground block truncate"
+                          title={sessionStats.providerName || undefined}
+                        >
+                          {sessionStats.providerName || "—"}
+                        </strong>
+                      </div>
+                      <div className="min-w-0">
+                        <span className="text-muted-foreground block text-[10px]">Model</span>
+                        <strong
+                          className="text-foreground block truncate"
+                          title={sessionStats.modelName || undefined}
+                        >
+                          {sessionStats.modelName || "—"}
+                        </strong>
+                      </div>
+                      <div className="min-w-0">
+                        <span className="text-muted-foreground block text-[10px]">
+                          Reasoning Tokens
+                        </span>
+                        <strong className="text-foreground">
+                          {sessionStats.reasoningTokens.toLocaleString()}
+                        </strong>
+                      </div>
+                      <div className="min-w-0">
+                        <span className="text-muted-foreground block text-[10px]">
+                          Cache Tokens (read / write)
+                        </span>
+                        <strong className="text-foreground">
+                          {sessionStats.cacheReadTokens.toLocaleString()} /{" "}
+                          {sessionStats.cacheWriteTokens.toLocaleString()}
+                        </strong>
+                      </div>
+                      <div className="min-w-0">
+                        <span className="text-muted-foreground block text-[10px]">Messages</span>
+                        <strong className="text-foreground">
+                          {sessionStats.messageCount} ({sessionStats.userMessageCount} user ·{" "}
+                          {sessionStats.assistantMessageCount} assistant)
+                        </strong>
+                      </div>
+                      <div className="min-w-0">
+                        <span className="text-muted-foreground block text-[10px]">
+                          Reserved Output
+                        </span>
+                        <strong className="text-foreground">
+                          {(reservedOutputTokens ?? maxOutputTokens ?? 0).toLocaleString()}
+                        </strong>
+                      </div>
+                      {sessionStats.sessionCreatedAt ? (
+                        <div className="min-w-0">
+                          <span className="text-muted-foreground block text-[10px]">
+                            Session Created
+                          </span>
+                          <strong className="text-foreground block truncate text-[10px]">
+                            {new Date(sessionStats.sessionCreatedAt).toLocaleString()}
+                          </strong>
+                        </div>
                       ) : null}
-                    </details>
+                      {sessionStats.lastActivityAt ? (
+                        <div className="min-w-0">
+                          <span className="text-muted-foreground block text-[10px]">
+                            Last Activity
+                          </span>
+                          <strong className="text-foreground block truncate text-[10px]">
+                            {new Date(sessionStats.lastActivityAt).toLocaleString()}
+                          </strong>
+                        </div>
+                      ) : null}
+                    </div>
                   ) : null}
-                  <p className="text-muted-foreground mt-1">
-                    Provider usage ({providerUsageScopeLabel})
-                    {providerUsageAvailable
-                      ? `: input ${providerUsage?.input_tokens?.toLocaleString() ?? "—"} · output ${providerUsage?.output_tokens?.toLocaleString() ?? "—"} · cache read ${providerUsage?.cached_input_tokens?.toLocaleString() ?? "not reported"} · cache write ${providerUsage?.cache_write_input_tokens?.toLocaleString() ?? "not reported"}`
-                      : ": not reported by this adapter"}
-                    {providerUsageRoundCount && providerUsageRoundCount > 1
-                      ? ` · ${providerUsageRoundCount} rounds reported`
-                      : ""}
-                  </p>
-                  {providerTurnUsageAvailable ? (
-                    <p className="text-muted-foreground mt-1">
-                      Provider turn total ({providerUsageRoundCount ?? 0} reported rounds): input{" "}
-                      {providerTurnUsage?.input_tokens?.toLocaleString() ?? "not complete"} · output{" "}
-                      {providerTurnUsage?.output_tokens?.toLocaleString() ?? "not complete"} · cache
-                      read{" "}
-                      {providerTurnUsage?.cached_input_tokens?.toLocaleString() ?? "not complete"} ·
-                      cache write{" "}
-                      {providerTurnUsage?.cache_write_input_tokens?.toLocaleString() ??
-                        "not complete"}
+                  <details className="deepspace-diagnostics-description border-border text-muted-foreground mt-3 border-t pt-2.5 text-[10px]">
+                    <summary className="text-foreground cursor-pointer font-medium">
+                      Technical details
+                    </summary>
+                    <p className="mt-2">
+                      Conversation: {(conversationVisibleTokens ?? 0).toLocaleString()} tokens ·{" "}
+                      {(userVisibleInputTokens ?? 0).toLocaleString()} in ·{" "}
+                      {(userVisibleOutputTokens ?? 0).toLocaleString()} out
                     </p>
-                  ) : null}
-                  <p className="text-muted-foreground mt-1">
-                    Adaptive budgets (latest round): history{" "}
-                    {adaptiveBudgetLabel(adaptiveHistoryBudgetTokens)} · tool results{" "}
-                    {adaptiveBudgetLabel(adaptiveToolResultBudgetTokens)}
-                  </p>
-                  <p className="text-muted-foreground mt-1 text-[9px]">
-                    Estimate source: {tokenCategorySourceLabel}; turn input{" "}
-                    {requestInputTokensSource === "serialized_request_estimate"
-                      ? "serialized"
-                      : requestInputTokensSource || "unavailable"}
-                    ; turn output{" "}
-                    {requestOutputTokensSource === "serialized_response_estimate"
-                      ? "serialized"
-                      : requestOutputTokensSource || "unavailable"}
-                  </p>
-                  <p className="text-muted-foreground mt-1">
-                    Prompt cache:{" "}
-                    {providerUsageAvailable &&
-                    (providerUsage?.cached_input_tokens != null ||
-                      providerUsage?.cache_write_input_tokens != null)
-                      ? `${promptCacheMode || "provider cache"} reported by provider`
-                      : promptCacheStatus === "native_requested"
-                        ? `${promptCacheMode} requested; provider did not report cache usage`
-                        : promptCacheStatus === "unsupported"
-                          ? "not supported by this adapter"
-                          : promptCacheStatus === "disabled"
-                            ? "disabled"
-                            : promptCacheEligible
-                              ? `${promptCacheMode} eligible; usage not reported yet`
-                              : "not reported"}
-                  </p>
+                    <p className="mt-1">
+                      Local estimate: system {systemContextTokens?.toLocaleString() ?? "—"} · schemas{" "}
+                      {toolSchemaTokens?.toLocaleString() ?? "—"} · results{" "}
+                      {toolResultTokens?.toLocaleString() ?? "—"} · context{" "}
+                      {uncachedInputTokens?.toLocaleString() ?? "—"}
+                    </p>
+                    <p className="mt-1">
+                      Tool call: {toolCallRequired ? "required" : "optional"} · model{" "}
+                      {toolCallingSupported === null
+                        ? "capability not reported"
+                        : toolCallingSupported
+                          ? "supports tools"
+                          : "does not support tools"}{" "}
+                      · result {toolRequirementSatisfied ? "tool used" : "no qualifying tool result"}
+                      {toolCallRecoveryRetries
+                        ? ` · correction retries ${toolCallRecoveryRetries}`
+                        : ""}
+                    </p>
+                    {toolSchemaNames.length > 0 ? (
+                      <details className="mt-1">
+                        <summary className="cursor-pointer">
+                          Schemas supplied ({toolSchemaNames.length})
+                        </summary>
+                        <p className="mt-1 break-words">{toolSchemaNames.join(", ")}</p>
+                        {toolChoiceHistory.length > 0 ? (
+                          <ul className="mt-2 space-y-1">
+                            {toolChoiceHistory.map((round) => (
+                              <li key={`tool-round-${round.round}`}>
+                                Round {round.round}: {round.choice ?? "no forced choice"} ·{" "}
+                                {round.tools.length} schemas
+                              </li>
+                            ))}
+                          </ul>
+                        ) : null}
+                      </details>
+                    ) : null}
+                    <p className="mt-1">
+                      Provider usage ({providerUsageScopeLabel})
+                      {providerUsageAvailable
+                        ? `: input ${providerUsage?.input_tokens?.toLocaleString() ?? "—"} · output ${providerUsage?.output_tokens?.toLocaleString() ?? "—"}${providerUsage?.reasoning_tokens != null ? ` · reasoning ${providerUsage.reasoning_tokens.toLocaleString()}` : ""} · cache read ${providerUsage?.cached_input_tokens?.toLocaleString() ?? "not reported"} · cache write ${providerUsage?.cache_write_input_tokens?.toLocaleString() ?? "not reported"}${providerUsage?.cost_usd != null ? ` · $${providerUsage.cost_usd.toFixed(4)}` : ""}`
+                        : ": not reported by this adapter"}
+                      {providerUsageRoundCount && providerUsageRoundCount > 1
+                        ? ` · ${providerUsageRoundCount} rounds reported`
+                        : ""}
+                    </p>
+                    {providerTurnUsageAvailable ? (
+                      <p className="mt-1">
+                        Provider turn total ({providerUsageRoundCount ?? 0} rounds): input{" "}
+                        {providerTurnUsage?.input_tokens?.toLocaleString() ?? "not complete"} ·
+                        output{" "}
+                        {providerTurnUsage?.output_tokens?.toLocaleString() ?? "not complete"}
+                        {providerTurnUsage?.reasoning_tokens != null
+                          ? ` · reasoning ${providerTurnUsage.reasoning_tokens.toLocaleString()}`
+                          : ""}{" "}
+                        · cache read{" "}
+                        {providerTurnUsage?.cached_input_tokens?.toLocaleString() ?? "not complete"}{" "}
+                        · cache write{" "}
+                        {providerTurnUsage?.cache_write_input_tokens?.toLocaleString() ??
+                          "not complete"}
+                        {providerTurnUsage?.cost_usd != null
+                          ? ` · $${providerTurnUsage.cost_usd.toFixed(4)}`
+                          : ""}
+                      </p>
+                    ) : null}
+                    <p className="mt-1">
+                      Adaptive budgets: history {adaptiveBudgetLabel(adaptiveHistoryBudgetTokens)}{" "}
+                      · tool results {adaptiveBudgetLabel(adaptiveToolResultBudgetTokens)}
+                    </p>
+                    <p className="mt-1 text-[9px]">
+                      Estimate source: {tokenCategorySourceLabel}; turn input{" "}
+                      {requestInputTokensSource === "serialized_request_estimate"
+                        ? "serialized"
+                        : requestInputTokensSource || "unavailable"}
+                      ; turn output{" "}
+                      {requestOutputTokensSource === "serialized_response_estimate"
+                        ? "serialized"
+                        : requestOutputTokensSource || "unavailable"}
+                    </p>
+                    <p className="mt-1">
+                      Prompt cache:{" "}
+                      {providerUsageAvailable &&
+                      (providerUsage?.cached_input_tokens != null ||
+                        providerUsage?.cache_write_input_tokens != null)
+                        ? `${promptCacheMode || "provider cache"} reported by provider`
+                        : promptCacheStatus === "native_requested"
+                          ? `${promptCacheMode} requested; provider did not report cache usage`
+                          : promptCacheStatus === "unsupported"
+                            ? "not supported by this adapter"
+                            : promptCacheStatus === "disabled"
+                              ? "disabled"
+                              : promptCacheEligible
+                                ? `${promptCacheMode} eligible; usage not reported yet`
+                                : "not reported"}
+                    </p>
+                  </details>
                   <div className="deepspace-diagnostics-footer border-border mt-3 border-t pt-2.5">
                     <div className="text-muted-foreground flex items-center justify-between">
                       <span>
@@ -2850,7 +3134,7 @@ export default function DeepSpaceComposer({
                 </AnimatePresence>
               </div>
 
-              <div className="relative flex-shrink-0">
+              <div ref={reasoningDropdownRef} className="relative flex-shrink-0">
                 <button
                   type="button"
                   disabled={isStreaming}
@@ -2912,7 +3196,7 @@ export default function DeepSpaceComposer({
               </div>
             </div>
 
-            <div className="relative flex-shrink-0">
+            <div ref={runtimeLegendRef} className="relative flex-shrink-0">
               <button
                 type="button"
                 onClick={() => setRuntimeLegendOpen((open) => !open)}
@@ -2943,10 +3227,11 @@ export default function DeepSpaceComposer({
                       <button
                         type="button"
                         onClick={() => setRuntimeLegendOpen(false)}
-                        className="rounded px-1 text-slate-400 hover:text-slate-900 dark:text-white/35 dark:hover:text-white/80"
+                        className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-slate-300/80 bg-slate-100 text-slate-700 transition-colors hover:bg-slate-200 hover:text-slate-950 dark:border-white/15 dark:bg-white/10 dark:text-white/80 dark:hover:bg-white/20 dark:hover:text-white"
                         aria-label="Close status legend"
+                        title="Close"
                       >
-                        ×
+                        <X size={13} />
                       </button>
                     </div>
                     <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
@@ -3150,7 +3435,7 @@ export default function DeepSpaceComposer({
           </div>
         </div>
       </div>
-      {activeAttachmentTooltip
+      {activeAttachmentTooltip && !anyComposerPopoverOpen
         ? createPortal(
             <span
               id={activeAttachmentTooltip.id}

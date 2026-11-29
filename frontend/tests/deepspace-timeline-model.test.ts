@@ -39,6 +39,49 @@ describe("TimelineStep Model", () => {
     });
   });
 
+  test("preserves live metrics when history refresh omits them", () => {
+    const conversationId = "conversation-live-metrics";
+    const assistantId = "assistant-live-metrics";
+    let state = deepSpaceThreadReducer(initialDeepSpaceThreadState, {
+      type: "stream_event",
+      event: {
+        event: "start",
+        data: { conversation_id: conversationId, message_id: assistantId },
+      },
+    });
+    state = deepSpaceThreadReducer(state, {
+      type: "stream_event",
+      event: {
+        event: "metrics",
+        data: {
+          adaptiveHistoryBudgetTokens: 2400,
+          adaptiveToolResultBudgetTokens: 3600,
+          contextUsedTokens: 1200,
+        },
+      },
+    });
+
+    state = deepSpaceThreadReducer(state, {
+      type: "load_history",
+      conversationId,
+      messages: [
+        {
+          id: assistantId,
+          role: "assistant",
+          content: "Metrics ready",
+          created_at: "2026-11-29T12:00:00.000Z",
+          metadata_json: { context_used_tokens: 2400 },
+        },
+      ],
+    });
+
+    expect(state.messages[0]?.metrics).toMatchObject({
+      adaptiveHistoryBudgetTokens: 2400,
+      adaptiveToolResultBudgetTokens: 3600,
+      contextUsedTokens: 2400,
+    });
+  });
+
   test("labels a model request rejection accurately instead of as provider downtime", () => {
     let state = deepSpaceThreadReducer(initialDeepSpaceThreadState, {
       type: "submit_query",

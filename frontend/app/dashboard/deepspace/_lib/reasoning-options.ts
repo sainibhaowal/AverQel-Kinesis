@@ -34,16 +34,24 @@ export function reasoningOptionsForModel(
   const options: Array<ReasoningEffort | null> = [null];
   if (!model?.reasoningCapabilitiesKnown) return options;
   if (model.supportsReasoning === false) return options;
+  const rawEfforts = model.supportedReasoningEfforts ?? [];
+  const hasNoneEffort = rawEfforts.some(
+    (effort) => typeof effort === "string" && effort.toLowerCase() === "none",
+  );
   if (model.reasoningToggleOnly) {
     options.push("on");
   } else {
     options.push(
-      ...(model.supportedReasoningEfforts ?? []).filter(
-        (effort) => isValidReasoningEffort(effort) && effort !== "off" && effort !== "auto",
+      ...rawEfforts.filter(
+        (effort) =>
+          isValidReasoningEffort(effort) &&
+          effort !== "off" &&
+          effort !== "none" &&
+          effort !== "auto",
       ),
     );
   }
-  if (model.canDisableReasoning) options.push("off");
+  if (model.canDisableReasoning || hasNoneEffort) options.push("off");
   return options;
 }
 

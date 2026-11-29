@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import logging
 import math
 import re
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
@@ -477,6 +479,176 @@ class MemoryService:
             },
         }
 
+    @staticmethod
+    def _strip_code_and_logs(text: str) -> str:
+        """Remove fenced code blocks, stack traces, and inline code before salience checks."""
+        raw = str(text or "")
+        without_fences = re.sub(r"```[\s\S]*?```", " ", raw)
+        without_inline = re.sub(r"`[^`]{2,}`", " ", without_fences)
+        kept_lines: list[str] = []
+        for line in without_inline.splitlines():
+            stripped = line.strip()
+            if not stripped:
+                continue
+            if re.match(
+                r'^(?:Traceback \(most recent call last\)|File ".*", line \d+|at\s+\S+\(.*\)|[A-Z][A-Za-z0-9_]*Error:|\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2})',
+                stripped,
+            ):
+                continue
+            kept_lines.append(stripped)
+        return " ".join(" ".join(kept_lines).split())
+
+    @classmethod
+    def _salience_pre_gate(cls, prompt: str) -> tuple[bool, bool, str]:
+        """Stage 1 zero-cost gate: decide whether a turn may contain a rare durable memory."""
+        raw = str(prompt or "").strip()
+        cleaned = cls._strip_code_and_logs(raw)
+        if len(cleaned) < 12:
+            return False, False, cleaned
+
+        is_explicit = bool(
+            re.search(
+                r"\b(?:please\s+)?(?:remember\b|keep\s+in\s+mind\b|don'?t\s+forget\b|for\s+(?:next|future)\s+(?:time|reference)\b|save\s+this\s+to\s+memory\b)",
+                cleaned,
+                flags=re.IGNORECASE,
+            )
+        )
+        if is_explicit:
+            return True, True, cleaned
+
+        # Reject turns dominated by pasted code/logs or short confirmations.
+        if len(raw) > 80 and len(cleaned) < 0.35 * len(raw):
+            return False, False, cleaned
+        if re.fullmatch(
+            r"(?:ok|okay|yes|no|sure|thanks|thank you|got it|sounds good|fix this|try again|continue|go ahead)[.!?\s]*",
+            cleaned,
+            flags=re.IGNORECASE,
+        ):
+            return False, False, cleaned
+
+        # Trigger on deterministic structured facts/preferences, boundary corrections,
+        # or rare conceptual/skill/personal-knowledge/idea signals.
+        if cls._candidates_from_prompt(cleaned):
+            return True, False, cleaned
+
+        correction_or_rule = re.search(
+            r"\b(?:actually\s+we|no,\s*never|always\s+use|never\s+use|from\s+now\s+on|in\s+my\s+workflow)\b",
+            cleaned,
+            flags=re.IGNORECASE,
+        )
+        if correction_or_rule:
+            return True, False, cleaned
+
+        insight_signal = re.search(
+            r"\b(?:my\s+rule|lesson\s+learned|insight|principle|mental\s+model|technique|skill|idea\s*:|concept\s*:|the\s+real\s+reason|instead\s+of\s+.+\s+we\s+should|my\s+background|my\s+experience|i\s+specialize|critical\s+thinking)\b",
+            cleaned,
+            flags=re.IGNORECASE,
+        )
+        if insight_signal and len(cleaned) >= 24:
+            return True, False, cleaned
+
+        return False, False, cleaned
+
+    @staticmethod
+    def build_salience_judge_messages(
+        cleaned_prompt: str, assistant_answer: str = ""
+    ) -> list[dict[str, str]]:
+        """Stage 2 prompt: judge whether the turn contains a rare, durable memory."""
+        system_prompt = (
+            "You are the DeepSpace Memory Salience Judge. Memories are RARE and HIGH-PRECISION.\n"
+            "Evaluate whether the user turn contains a genuinely durable insight worth remembering across future chats.\n"
+            "Pass ALL 4 tests before emitting an item:\n"
+            "1. Cross-Session Longevity: Will this still matter 30+ days from now in a brand-new conversation?\n"
+            "2. Specificity & Rarity: Is it a specific skill/method, critical-thinking rule, original idea, personal knowledge, lasting preference, or key project decision?\n"
+            "3. Distilled Form: Express as 1-2 crisp, self-contained sentences. NEVER store raw code, stack traces, one-off bug fixes, or temporary tasks.\n"
+            "4. Salience >= 0.80: Average of durability, specificity, actionability, and novelty must be >= 0.80.\n\n"
+            'Return ONLY valid JSON: {"memories": [{"key": "snake_case_key", "value": "...", '
+            '"memory_type": "skill_method|critical_thinking|original_idea|personal_knowledge|preference|project_decision", '
+            '"tags": ["..."], "salience": 0.0-1.0}]}.\n'
+            'If nothing qualifies, return {"memories": []}.'
+        )
+        trimmed_answer = " ".join(str(assistant_answer or "").split())[:500]
+        user_content = f"User turn (code/logs stripped):\n{cleaned_prompt[:1500]}"
+        if trimmed_answer:
+            user_content += f"\n\nAssistant outcome summary:\n{trimmed_answer}"
+        return [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_content},
+        ]
+
+    @classmethod
+    def parse_salience_judge_response(
+        cls, raw_text: str, *, explicit: bool = False
+    ) -> list[dict[str, Any]] | None:
+        """Parse Stage 2 JSON response; return None if unparseable so caller can fall back."""
+        text = str(raw_text or "").strip()
+        if not text:
+            return None
+        fenced = re.search(r"```(?:json)?\s*([\s\S]*?)```", text, flags=re.IGNORECASE)
+        if fenced:
+            text = fenced.group(1).strip()
+        try:
+            parsed = json.loads(text)
+        except Exception:
+            brace = re.search(r"\{[\s\S]*\}", text)
+            if not brace:
+                return None
+            try:
+                parsed = json.loads(brace.group(0))
+            except Exception:
+                return None
+
+        items = parsed.get("memories") if isinstance(parsed, dict) else parsed
+        if not isinstance(items, list):
+            return None
+
+        allowed_types = {
+            "skill_method",
+            "critical_thinking",
+            "original_idea",
+            "personal_knowledge",
+            "preference",
+            "project_decision",
+        }
+        results: list[dict[str, Any]] = []
+        for raw_item in items[:MAX_AUTO_MEMORY_CANDIDATES]:
+            if not isinstance(raw_item, dict):
+                continue
+            value = " ".join(str(raw_item.get("value") or "").split())[:500]
+            if len(value) < 10 or cls._is_sensitive_candidate(value):
+                continue
+            try:
+                salience = float(raw_item.get("salience", 0.0))
+            except (TypeError, ValueError):
+                salience = 0.0
+            if not explicit and salience < 0.80:
+                continue
+            mem_type = str(raw_item.get("memory_type") or "personal_knowledge").strip().lower()
+            if mem_type not in allowed_types:
+                mem_type = "personal_knowledge"
+            raw_key = str(raw_item.get("key") or "").strip()
+            key = f"{mem_type}_{cls._slug(raw_key or value)}"
+            raw_tags = raw_item.get("tags")
+            tags = [
+                str(t).strip().lower()
+                for t in (raw_tags if isinstance(raw_tags, list) else [])
+                if str(t).strip()
+            ][:5]
+            if mem_type not in tags:
+                tags.insert(0, mem_type)
+            results.append(
+                cls._structured_candidate(
+                    key=key,
+                    value=value,
+                    memory_type=mem_type,
+                    predicate="salience_judged",
+                    confidence=min(1.0, max(0.80 if not explicit else 0.90, salience)),
+                    tags=tags,
+                    explicit=explicit,
+                )
+            )
+        return results
+
     @classmethod
     def _candidates_from_prompt(cls, prompt: str) -> list[dict[str, Any]]:
         """Extract conservative, structured durable facts from one user turn.
@@ -486,13 +658,13 @@ class MemoryService:
         Explicit remember requests bypass the automatic-capture preference because the
         user has given direct consent for that specific fact.
         """
-        normalized = " ".join(str(prompt or "").strip().split())
+        normalized = " ".join(cls._strip_code_and_logs(prompt).split())
         if len(normalized) < 8 or len(normalized) > 2000:
             return []
         candidates: list[dict[str, Any]] = []
 
         explicit_match = re.search(
-            r"\b(?:please\s+)?(?:remember\b|save\b|keep\s+in\s+mind\b)(?:\s+this)?\s*(?:for\s+(?:next|future)\s+time)?\s*(?:that|:|-)?\s*(.+)$",
+            r"\b(?:please\s+)?(?:remember\b|save\b|keep\s+in\s+mind\b|don'?t\s+forget\b)(?:\s+this)?\s*(?:for\s+(?:next|future)\s+time)?\s*(?:that|:|-)?\s*(.+)$",
             normalized,
             flags=re.IGNORECASE,
         )
@@ -567,10 +739,14 @@ class MemoryService:
                 )
             )
 
-        commitment_match = re.search(
-            r"\b(?:i|we)\s+(?:will|must|need\s+to)\s+(.+)$",
-            explicit_text or normalized,
-            flags=re.IGNORECASE,
+        commitment_match = (
+            re.search(
+                r"\b(?:i|we)\s+(?:will|must|need\s+to)\s+(.+)$",
+                explicit_text,
+                flags=re.IGNORECASE,
+            )
+            if explicit_match
+            else None
         )
         if commitment_match:
             commitment_text = commitment_match.group(1).strip()
@@ -671,12 +847,42 @@ class MemoryService:
         user_id: str,
         conversation_id: str,
         prompt: str,
+        answer: str | None = None,
+        llm_judge: Callable[[list[dict[str, str]]], Awaitable[str | None]] | None = None,
     ) -> dict[str, Any] | None:
-        """Consolidate explicit or consented automatic facts after a successful turn."""
+        """Consolidate explicit or rare high-salience facts after a successful turn."""
         preferences = await self.get_preferences(tenant_id=tenant_id, user_id=user_id)
         if self._is_sensitive_candidate(prompt):
             return {"status": "blocked_sensitive", "reason": "sensitive_content"}
-        candidates = self._candidates_from_prompt(prompt)
+
+        should_trigger, is_explicit, cleaned_prose = self._salience_pre_gate(prompt)
+        if not should_trigger and not is_explicit:
+            return None
+        if not is_explicit and not preferences["automatic_capture_enabled"]:
+            return None
+
+        candidates: list[dict[str, Any]] | None = None
+        if llm_judge is not None:
+            try:
+                judge_raw = await llm_judge(
+                    self.build_salience_judge_messages(cleaned_prose, answer or "")
+                )
+                if judge_raw is not None:
+                    parsed_judge = self.parse_salience_judge_response(
+                        judge_raw, explicit=is_explicit
+                    )
+                    if parsed_judge is not None:
+                        if not parsed_judge and not is_explicit:
+                            return None
+                        if parsed_judge:
+                            candidates = parsed_judge
+            except Exception:  # noqa: BLE001 - fall back to deterministic rules
+                logger.debug(
+                    "DeepSpace memory salience judge failed; using fallback", exc_info=True
+                )
+
+        if candidates is None:
+            candidates = self._candidates_from_prompt(prompt)
         if not candidates:
             return None
         explicit_candidates = [item for item in candidates if item["explicit"]]
@@ -684,8 +890,24 @@ class MemoryService:
             candidates = explicit_candidates
         if not candidates:
             return None
+
         tenant_id = self._normalize_owner_id(tenant_id)
         user_id = self._normalize_owner_id(user_id)
+        existing_user_memories = (
+            self.db.execute(
+                select(AgentMemory)
+                .where(
+                    AgentMemory.tenant_id == tenant_id,
+                    AgentMemory.user_id == user_id,
+                    AgentMemory.scope == "user",
+                    AgentMemory.status != MEMORY_STATUS_ARCHIVED,
+                )
+                .order_by(AgentMemory.updated_at.desc())
+                .limit(50)
+            )
+            .scalars()
+            .all()
+        )
         results: list[dict[str, Any]] = []
         for candidate in candidates:
             key = str(candidate["key"])
@@ -696,21 +918,45 @@ class MemoryService:
                 if explicit or not preferences["review_inferred_memories"]
                 else MEMORY_STATUS_PENDING
             )
-            existing = (
-                self.db.execute(
-                    select(AgentMemory)
-                    .where(
-                        AgentMemory.tenant_id == tenant_id,
-                        AgentMemory.user_id == user_id,
-                        AgentMemory.scope == "user",
-                        AgentMemory.key == key,
-                        AgentMemory.status != MEMORY_STATUS_ARCHIVED,
-                    )
-                    .order_by(AgentMemory.updated_at.desc())
+            normalized_val = " ".join(value.casefold().split())
+            try:
+                candidate_vec: list[float] | None = self._embed_text(
+                    f"{key} {value}", tenant_id=tenant_id, user_id=user_id
                 )
-                .scalars()
-                .first()
-            )
+            except Exception:  # noqa: BLE001 - embedding is best-effort for dedup
+                candidate_vec = None
+            duplicate_match: AgentMemory | None = None
+            for mem in existing_user_memories:
+                if " ".join(str(mem.value or "").casefold().split()) == normalized_val:
+                    duplicate_match = mem
+                    break
+                mem_vec = mem.embedding if isinstance(mem.embedding, list) else None
+                if (
+                    candidate_vec
+                    and mem_vec
+                    and self._cosine_similarity(candidate_vec, mem_vec) >= 0.90
+                ):
+                    duplicate_match = mem
+                    break
+
+            if duplicate_match is not None:
+                duplicate_match.importance_score = min(
+                    1.0, float(duplicate_match.importance_score or 0.5) + 0.05
+                )
+                duplicate_match.updated_at = datetime.now(UTC)
+                self.db.commit()
+                results.append(
+                    {
+                        "memory_id": str(duplicate_match.id),
+                        "status": "reinforced",
+                        "key": duplicate_match.key,
+                        "memory_type": candidate["metadata"].get("memory_type"),
+                        "explicit": explicit,
+                    }
+                )
+                continue
+
+            existing = next((mem for mem in existing_user_memories if mem.key == key), None)
             metadata = dict(candidate["metadata"])
             if existing is not None and existing.value.strip() != value.strip():
                 metadata["supersedes_memory_id"] = str(existing.id)

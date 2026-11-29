@@ -7,16 +7,17 @@ import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import {
-  ArrowLeft,
   Check,
   ChevronDown,
   Copy,
+  Folder,
   Pencil,
   Play,
   Plus,
   RefreshCw,
   KeyRound,
   Save,
+  Tag,
   Trash2,
 } from "lucide-react";
 import { fetchWithAuth } from "@/lib/api";
@@ -28,6 +29,144 @@ import SavedViewsPanel from "./SavedViewsPanel";
 import ClassificationRulesPanel from "./ClassificationRulesPanel";
 import AutomationSchedulesPanel from "./AutomationSchedulesPanel";
 import SmartCollectionsPanel from "./SmartCollectionsPanel";
+import WebhookGuideSection, { type WebhookUseCaseTemplate } from "./WebhookGuideSection";
+import OrganizationGuideCard, {
+  DocumentsHubBackButton,
+  type GuidePipelineStep,
+  type GuideUseCaseTemplate,
+} from "./OrganizationGuideCard";
+
+const TAG_STEPS: GuidePipelineStep[] = [
+  {
+    step: "01",
+    title: "Create Label & Color",
+    detail: "Define reusable workspace tags with distinct colors for fast scanning.",
+    icon: Tag,
+  },
+  {
+    step: "02",
+    title: "Select Documents",
+    detail: "Check one or more documents below in the Apply Tags workspace.",
+    icon: Check,
+  },
+  {
+    step: "03",
+    title: "Bulk Tag or Untag",
+    detail: "Apply or remove selected tags across multiple documents in one click.",
+    icon: Save,
+  },
+  {
+    step: "04",
+    title: "Filter & Automate",
+    detail: "Use tags inside Saved Views, Classification Rules, and Smart Collections.",
+    icon: Play,
+  },
+];
+
+const TAG_TEMPLATES: GuideUseCaseTemplate<{ name: string; color: string }>[] = [
+  {
+    id: "finance",
+    title: "Finance & Invoices",
+    badge: "Emerald",
+    description: "Label billing statements, invoices, and tax filings for fast quarterly audits.",
+    whyItMatters: "Lets finance teams filter all billing records across any folder.",
+    tags: ["color: emerald"],
+    payload: { name: "Finance", color: "emerald" },
+  },
+  {
+    id: "contracts",
+    title: "Contracts & Legal",
+    badge: "Blue",
+    description: "Mark MSAs, NDAs, and vendor agreements for legal review and retention.",
+    whyItMatters: "Pairs with Classification Rules to auto-tag incoming agreements.",
+    tags: ["color: blue"],
+    payload: { name: "Contracts", color: "blue" },
+  },
+  {
+    id: "needs-review",
+    title: "Needs Review",
+    badge: "Amber",
+    description: "Flag newly uploaded or low-confidence OCR files awaiting human verification.",
+    whyItMatters: "Creates an actionable review queue in Saved Views.",
+    tags: ["color: amber"],
+    payload: { name: "Needs Review", color: "amber" },
+  },
+  {
+    id: "confidential",
+    title: "Confidential / Restricted",
+    badge: "Rose",
+    description: "Highlight sensitive HR, board, or security documents visually.",
+    whyItMatters: "Makes sensitive records stand out immediately in document lists.",
+    tags: ["color: rose"],
+    payload: { name: "Confidential", color: "rose" },
+  },
+];
+
+const FOLDER_STEPS: GuidePipelineStep[] = [
+  {
+    step: "01",
+    title: "Create Folder Tree",
+    detail: "Build top-level or nested folders in the left explorer sidebar.",
+    icon: Folder,
+  },
+  {
+    step: "02",
+    title: "Upload or Drag & Drop",
+    detail: "Drop files directly onto a folder or click Add here to upload into it.",
+    icon: Plus,
+  },
+  {
+    step: "03",
+    title: "Bulk Move Files",
+    detail: "Select multiple documents and move them between folders cleanly.",
+    icon: Save,
+  },
+  {
+    step: "04",
+    title: "Automate Routing",
+    detail: "Target any folder from Classification Rules for hands-free filing.",
+    icon: Play,
+  },
+];
+
+const FOLDER_TEMPLATES: GuideUseCaseTemplate<{ name: string }>[] = [
+  {
+    id: "invoices-folder",
+    title: "Invoices & Billing",
+    badge: "Finance",
+    description: "Dedicated folder for vendor bills, receipts, and monthly statements.",
+    whyItMatters: "Keeps accounting documents separate from general workspace uploads.",
+    tags: ["folder: Invoices"],
+    payload: { name: "Invoices" },
+  },
+  {
+    id: "contracts-folder",
+    title: "Contracts & NDAs",
+    badge: "Legal",
+    description: "Central folder for signed agreements, renewals, and vendor NDAs.",
+    whyItMatters: "Easy target for legal Classification Rules and Smart Collections.",
+    tags: ["folder: Contracts & NDAs"],
+    payload: { name: "Contracts & NDAs" },
+  },
+  {
+    id: "hr-folder",
+    title: "HR & Onboarding",
+    badge: "People Ops",
+    description: "Store handbooks, policy updates, and onboarding packets in one tree.",
+    whyItMatters: "Keeps internal team policies organized by department.",
+    tags: ["folder: HR & Onboarding"],
+    payload: { name: "HR & Onboarding" },
+  },
+  {
+    id: "specs-folder",
+    title: "Engineering & Specs",
+    badge: "Product",
+    description: "Organize architecture docs, RFCs, and technical manuals.",
+    whyItMatters: "Clean structure for DeepSpace and RAG project collections.",
+    tags: ["folder: Engineering & Specs"],
+    payload: { name: "Engineering & Specs" },
+  },
+];
 
 type Item = Record<string, unknown> & {
   id: string;
@@ -98,6 +237,21 @@ const pageMeta: Record<
 
 function apiPath(kind: PageKind) {
   return kind === "webhooks" ? "/documents/webhooks" : `/documents/organization/${kind}`;
+}
+
+async function readApiErrorMessage(response: Response, fallback: string): Promise<string> {
+  const raw = await response.text();
+  if (!raw) return fallback;
+  try {
+    const parsed = JSON.parse(raw) as {
+      error?: { message?: string };
+      detail?: string;
+      message?: string;
+    };
+    return parsed.error?.message || parsed.detail || parsed.message || raw;
+  } catch {
+    return raw;
+  }
 }
 
 const tagColorOptions = [
@@ -264,9 +418,24 @@ export default function OrganizationPageClient({ kind }: { kind: PageKind }) {
       toast.error("A name is required.");
       return;
     }
-    if (kind === "webhooks" && !endpoint.trim()) {
-      toast.error("An HTTPS endpoint is required.");
-      return;
+    if (kind === "webhooks") {
+      const trimmed = endpoint.trim();
+      if (!trimmed) {
+        toast.error(
+          "Enter a webhook URL (or click Use Example below to pre-fill a realistic endpoint).",
+        );
+        return;
+      }
+      try {
+        const parsed = new URL(trimmed);
+        if (!["https:", "http:"].includes(parsed.protocol)) {
+          toast.error("Webhook endpoint must use https:// (or http:// in local dev).");
+          return;
+        }
+      } catch {
+        toast.error("Enter a valid webhook URL, e.g. https://automation.example.com/webhook.");
+        return;
+      }
     }
     if (kind === "webhooks" && webhookEventTypes.length === 0) {
       toast.error("Select at least one event type.");
@@ -279,7 +448,9 @@ export default function OrganizationPageClient({ kind }: { kind: PageKind }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       })) as Response;
-      if (!response.ok) throw new Error((await response.text()) || "Could not create item.");
+      if (!response.ok) {
+        throw new Error(await readApiErrorMessage(response, "Could not create item."));
+      }
       const result = await response.json();
       setItems((current) => [...current, result]);
       setName("");
@@ -526,12 +697,7 @@ export default function OrganizationPageClient({ kind }: { kind: PageKind }) {
   return (
     <main className="documents-theme-scope mx-auto w-full max-w-[1500px] space-y-6 p-4 md:p-8">
       {tagActionOverlay}
-      <Link
-        href="/dashboard/documents"
-        className="text-muted-foreground hover:text-primary inline-flex items-center gap-2 text-xs font-bold"
-      >
-        <ArrowLeft size={15} /> Documents Hub
-      </Link>
+      <DocumentsHubBackButton />
       <header className="theme-panel flex flex-wrap items-center justify-between gap-4 p-6">
         <div>
           <p className="text-primary text-[10px] font-black tracking-[0.2em] uppercase">
@@ -543,7 +709,7 @@ export default function OrganizationPageClient({ kind }: { kind: PageKind }) {
         <button
           type="button"
           onClick={() => void load()}
-          className="theme-pill flex items-center gap-2 px-4 py-2 text-xs font-bold"
+          className="theme-pill flex items-center gap-2 !rounded-xl px-4 py-2 text-xs font-bold"
         >
           {busy ? <AverQelLoader size={14} /> : <RefreshCw size={14} />} Refresh
         </button>
@@ -809,6 +975,18 @@ export default function OrganizationPageClient({ kind }: { kind: PageKind }) {
           </div>
         </div>
       </section>
+      {kind === "webhooks" ? (
+        <WebhookGuideSection
+          onApplyTemplate={(template: WebhookUseCaseTemplate) => {
+            setEndpoint(template.endpointUrl);
+            setWebhookEventTypes(template.eventTypes);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+            toast.success(
+              `Loaded "${template.title}" template. Review the URL and click Create.`,
+            );
+          }}
+        />
+      ) : null}
       {kind === "tags" ? (
         <section className="theme-panel relative z-0 overflow-visible p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
@@ -966,6 +1144,21 @@ export default function OrganizationPageClient({ kind }: { kind: PageKind }) {
             })}
           </div>
         </section>
+      ) : null}
+      {kind === "tags" ? (
+        <OrganizationGuideCard
+          title="How Tags Work & Use Cases"
+          subtitle="Reusable color-coded labels for bulk organization and rule automation."
+          pipelineTitle="End-to-End Tagging Pipeline"
+          steps={TAG_STEPS}
+          templates={TAG_TEMPLATES}
+          onApplyTemplate={(template) => {
+            setName(template.payload.name);
+            setTagColor(template.payload.color);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+            toast.success(`Loaded "${template.title}" template. Review and click Create.`);
+          }}
+        />
       ) : null}
       {secret ? (
         <div className="fixed inset-0 z-[250] flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-md">
@@ -1194,12 +1387,7 @@ function FolderExplorer() {
 
   return (
     <main className="documents-theme-scope mx-auto w-full max-w-[1500px] space-y-5 p-4 md:p-8">
-      <Link
-        href="/dashboard/documents"
-        className="text-muted-foreground hover:text-primary inline-flex items-center gap-2 text-xs font-bold"
-      >
-        <ArrowLeft size={15} /> Documents Hub
-      </Link>
+      <DocumentsHubBackButton />
       <div className="flex items-center justify-between">
         <div>
           <p className="text-primary text-[10px] font-black tracking-[0.2em] uppercase">
@@ -1243,7 +1431,7 @@ function FolderExplorer() {
             <button
               type="button"
               onClick={() => void createFolder()}
-              className="theme-pill mt-2 flex w-full items-center justify-center gap-2 py-2 text-xs font-bold"
+              className="theme-pill mt-2 flex w-full items-center justify-center gap-2 !rounded-xl py-2 text-xs font-bold"
             >
               <Plus size={13} /> Create folder
             </button>
@@ -1357,6 +1545,18 @@ function FolderExplorer() {
           ) : null}
         </section>
       </div>
+      <OrganizationGuideCard
+        title="How Folders Work & Use Cases"
+        subtitle="Hierarchical folder explorer with drag-and-drop and automated rule routing."
+        pipelineTitle="End-to-End Folder Pipeline"
+        steps={FOLDER_STEPS}
+        templates={FOLDER_TEMPLATES}
+        onApplyTemplate={(template) => {
+          setFolderName(template.payload.name);
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          toast.success(`Loaded "${template.title}" folder name. Click Create folder.`);
+        }}
+      />
     </main>
   );
 }

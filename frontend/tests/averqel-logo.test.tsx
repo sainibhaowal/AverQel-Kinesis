@@ -30,7 +30,7 @@ it("keeps the nav icon and wordmark as a close, vertically aligned lockup", () =
     "height",
     "52",
   );
-  expect(lockup.querySelector(".forge-wordmark__text")).toHaveTextContent("Kinesis");
+  expect(lockup.querySelector(".kinesis-rgb-wordmark")).toHaveTextContent("KINESIS");
 });
 
 it("uses the same tight canvas overlap for the compact footer lockup", () => {
@@ -67,6 +67,6 @@ it("centers the mark in a square slot when the sidebar is collapsed", () => {
 });
 
 it("uses the Kinesis text treatment for the wordmark", () => {
-  expect(globalStyles).toContain(".forge-wordmark__text");
+  expect(globalStyles).toContain(".kinesis-rgb-wordmark");
   expect(globalStyles).toContain("font-family: var(--font-display)");
 });

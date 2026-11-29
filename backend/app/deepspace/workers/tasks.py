@@ -285,6 +285,16 @@ def run_deepspace_task(
         service = DeepSpaceChatService(db=session, settings=settings)
         event_fanout: AsyncRunEventFanout | None = None
 
+        def _release_sqlite_write_lock() -> None:
+            bind = session.get_bind()
+            if bind is not None and bind.dialect.name == "sqlite" and session.in_transaction():
+                try:
+                    session.commit()
+                except Exception:  # noqa: BLE001
+                    session.rollback()
+
+        _release_sqlite_write_lock()
+
         async def execute() -> None:
             nonlocal event_fanout, resolved_conversation_id, resolved_run_id, terminal_error
             nonlocal terminal_status
@@ -343,6 +353,7 @@ def run_deepspace_task(
                         # Queueing is intentionally the only per-frame work on
                         # the provider-consumer path. PostgreSQL commits and
                         # Redis network I/O happen in the fan-out tasks.
+                        _release_sqlite_write_lock()
                         await event_fanout.submit(frame=frame, run_id=resolved_run_id)
                     if "event: done" in frame:
                         try:
@@ -364,6 +375,7 @@ def run_deepspace_task(
                         except (TypeError, ValueError, json.JSONDecodeError):
                             terminal_error = "DeepSpace stream returned an error"
             finally:
+                _release_sqlite_write_lock()
                 if event_fanout is not None:
                     await event_fanout.close()
 

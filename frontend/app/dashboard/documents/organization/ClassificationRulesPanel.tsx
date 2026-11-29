@@ -18,9 +18,107 @@ import {
   X,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { fetchWithAuth } from "@/lib/api";
 import { averqelConfirm } from "@/app/components/ui/AverQelDialogHost";
 import toast from "react-hot-toast";
+import OrganizationGuideCard, {
+  DocumentsHubBackButton,
+  type GuidePipelineStep,
+  type GuideUseCaseTemplate,
+} from "./OrganizationGuideCard";
+
+const RULE_STEPS: GuidePipelineStep[] = [
+  {
+    step: "01",
+    title: "Match Pattern & Type",
+    detail: "Match filenames with wildcards (e.g. *invoice*) and optional MIME types.",
+    icon: Eye,
+  },
+  {
+    step: "02",
+    title: "Pick Tag / Folder",
+    detail: "Choose a tag to apply and/or a destination folder to move matching files into.",
+    icon: Folder,
+  },
+  {
+    step: "03",
+    title: "Preview Safely",
+    detail: "Click Preview to see exact matching documents before making any changes.",
+    icon: Play,
+  },
+  {
+    step: "04",
+    title: "Run Now or Schedule",
+    detail: "Apply immediately or let Automation Schedules run enabled rules on a cadence.",
+    icon: Check,
+  },
+];
+
+const RULE_TEMPLATES: GuideUseCaseTemplate<{
+  name: string;
+  filename_pattern: string;
+  content_type: string;
+  priority: string;
+}>[] = [
+  {
+    id: "invoice-pdfs",
+    title: "Auto-Classify Invoice PDFs",
+    badge: "Finance",
+    description:
+      "Match any PDF with 'invoice' in the filename so finance tags and folders apply automatically.",
+    whyItMatters: "Keeps billing and tax PDFs organized on upload without manual sorting.",
+    tags: ["*invoice*", "application/pdf", "priority 50"],
+    payload: {
+      name: "Auto-Classify Invoice PDFs",
+      filename_pattern: "*invoice*",
+      content_type: "application/pdf",
+      priority: "50",
+    },
+  },
+  {
+    id: "contracts-nda",
+    title: "Contracts & Legal NDAs",
+    badge: "Legal",
+    description: "Catch signed agreements, MSAs, and NDAs by filename pattern across uploads.",
+    whyItMatters: "Ensures legal agreements are routed to one controlled folder immediately.",
+    tags: ["*contract*", "priority 60"],
+    payload: {
+      name: "Contracts & Legal NDAs",
+      filename_pattern: "*contract*",
+      content_type: "",
+      priority: "60",
+    },
+  },
+  {
+    id: "weekly-reports",
+    title: "Executive & Status Reports",
+    badge: "Operations",
+    description: "Group recurring weekly or monthly status reports for fast leadership lookup.",
+    whyItMatters: "Makes recurring reporting easy to browse in folders and Saved Views.",
+    tags: ["*report*", "priority 80"],
+    payload: {
+      name: "Executive & Status Reports",
+      filename_pattern: "*report*",
+      content_type: "",
+      priority: "80",
+    },
+  },
+  {
+    id: "csv-exports",
+    title: "CSV & Spreadsheet Datasets",
+    badge: "Data",
+    description: "Match all CSV uploads by extension and MIME type for dataset organization.",
+    whyItMatters: "Separates raw tabular exports from narrative PDFs and docs.",
+    tags: ["*.csv", "text/csv", "priority 100"],
+    payload: {
+      name: "CSV & Spreadsheet Datasets",
+      filename_pattern: "*.csv",
+      content_type: "text/csv",
+      priority: "100",
+    },
+  },
+];
 
 type Choice = { id: string; name: string };
 
@@ -376,12 +474,7 @@ export default function ClassificationRulesPanel() {
 
   return (
     <main className="documents-theme-scope mx-auto w-full max-w-[1500px] space-y-6 p-4 md:p-8">
-      <Link
-        href="/dashboard/documents"
-        className="text-muted-foreground hover:text-primary inline-flex items-center gap-2 text-xs font-bold"
-      >
-        ← Documents Hub
-      </Link>
+      <DocumentsHubBackButton />
       <header className="theme-panel flex flex-wrap items-center justify-between gap-4 p-6">
         <div>
           <p className="text-primary text-[10px] font-black tracking-[0.2em] uppercase">
@@ -397,7 +490,7 @@ export default function ClassificationRulesPanel() {
           type="button"
           onClick={() => void load()}
           disabled={loading}
-          className="theme-pill flex items-center gap-2 px-4 py-2 text-xs font-bold"
+          className="theme-pill flex items-center gap-2 !rounded-xl px-4 py-2 text-xs font-bold"
         >
           {loading ? <AverQelLoader size={14} /> : <RefreshCw size={14} />} Refresh
         </button>
@@ -624,30 +717,39 @@ export default function ClassificationRulesPanel() {
                       <ChevronDown size={13} /> History
                     </button>
                   </div>
-                  {history[rule.id] ? (
-                    <div className="border-glass-border mt-3 space-y-2 border-t pt-3">
-                      {history[rule.id].length ? (
-                        history[rule.id].map((run) => (
-                          <div key={run.id} className="bg-background/30 rounded-lg p-2 text-[10px]">
-                            <div className="flex flex-wrap justify-between gap-2">
-                              <span className="font-bold">
-                                {run.source} · {run.status}
-                              </span>
-                              <span>
-                                {run.matched_count} matched · {run.applied_count} applied ·{" "}
-                                {run.failed_count} failed
-                              </span>
+                  <AnimatePresence initial={false}>
+                    {history[rule.id] ? (
+                      <motion.div
+                        key={`rule-history-${rule.id}`}
+                        initial={{ opacity: 0, height: 0, y: -6 }}
+                        animate={{ opacity: 1, height: "auto", y: 0 }}
+                        exit={{ opacity: 0, height: 0, y: -6 }}
+                        transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                        className="border-glass-border mt-3 space-y-2 overflow-hidden border-t pt-3"
+                      >
+                        {history[rule.id].length ? (
+                          history[rule.id].map((run) => (
+                            <div key={run.id} className="bg-background/30 rounded-lg p-2 text-[10px]">
+                              <div className="flex flex-wrap justify-between gap-2">
+                                <span className="font-bold">
+                                  {run.source} · {run.status}
+                                </span>
+                                <span>
+                                  {run.matched_count} matched · {run.applied_count} applied ·{" "}
+                                  {run.failed_count} failed
+                                </span>
+                              </div>
+                              {run.error_message ? (
+                                <p className="text-danger mt-1">{run.error_message}</p>
+                              ) : null}
                             </div>
-                            {run.error_message ? (
-                              <p className="text-danger mt-1">{run.error_message}</p>
-                            ) : null}
-                          </div>
-                        ))
-                      ) : (
-                        <p className="text-muted-foreground text-[10px]">No runs recorded.</p>
-                      )}
-                    </div>
-                  ) : null}
+                          ))
+                        ) : (
+                          <p className="text-muted-foreground text-[10px]">No runs recorded.</p>
+                        )}
+                      </motion.div>
+                    ) : null}
+                  </AnimatePresence>
                 </article>
               ))
             ) : (
@@ -711,6 +813,28 @@ export default function ClassificationRulesPanel() {
           </p>
         </section>
       ) : null}
+      <OrganizationGuideCard
+        title="How Classification Rules Work & Use Cases"
+        subtitle="Wildcard & MIME-type matching with dry-run preview and priority ordering."
+        pipelineTitle="End-to-End Classification Pipeline"
+        steps={RULE_STEPS}
+        templates={RULE_TEMPLATES}
+        onApplyTemplate={(template) => {
+          setEditingId(null);
+          setForm({
+            ...emptyForm,
+            name: template.payload.name,
+            filename_pattern: template.payload.filename_pattern,
+            content_type: template.payload.content_type,
+            priority: template.payload.priority,
+            tag_id: tags[0]?.id ?? "",
+            folder_id: folders[0]?.id ?? "",
+            enabled: true,
+          });
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          toast.success(`Loaded "${template.title}" template. Pick a tag/folder and create.`);
+        }}
+      />
     </main>
   );
 }

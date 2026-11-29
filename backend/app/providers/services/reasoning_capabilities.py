@@ -756,11 +756,60 @@ def reasoning_capabilities(
     *,
     base_url: str | None = None,
 ) -> dict[str, object]:
-    return resolve_reasoning_profile(
+    result = resolve_reasoning_profile(
         provider_type,
         model_name,
         base_url=base_url,
     ).to_dict()
+    if not model_name:
+        return result
+
+    from app.providers.services.models_catalog import lookup_catalog_model
+
+    catalog_entry = lookup_catalog_model(model_name, provider_type=provider_type)
+    if catalog_entry is None:
+        return result
+
+    if not catalog_entry.reasoning_supported:
+        if not result.get("supports_reasoning"):
+            result["reasoning_capabilities_known"] = True
+        return result
+
+    efforts: list[str] = []
+    can_disable = catalog_entry.reasoning_toggle
+    for raw_effort in catalog_entry.reasoning_effort:
+        canonical = normalize_reasoning_effort_value(raw_effort)
+        if canonical == "none":
+            can_disable = True
+            continue
+        if canonical and canonical not in efforts:
+            efforts.append(canonical)
+    if not efforts and (
+        catalog_entry.reasoning_budget_min is not None
+        or catalog_entry.reasoning_budget_max is not None
+    ):
+        efforts.extend(["high", "max"])
+    supported_efforts = result.get("supported_reasoning_efforts")
+    if not efforts and isinstance(supported_efforts, list | tuple):
+        efforts = [
+            effort for effort in supported_efforts if isinstance(effort, str) and effort != "none"
+        ]
+
+    result["supports_reasoning"] = True
+    result["reasoning_capabilities_known"] = True
+    if can_disable:
+        result["supports_thinking_toggle"] = True
+        raw_off_controls = result.get("request_controls_off")
+        off_controls = (
+            [control for control in raw_off_controls if isinstance(control, str)]
+            if isinstance(raw_off_controls, list | tuple)
+            else []
+        )
+        if not off_controls:
+            result["request_controls_off"] = ["omit_reasoning"]
+    if efforts:
+        result["supported_reasoning_efforts"] = efforts
+    return result
 
 
 def merge_reasoning_capabilities(

@@ -641,21 +641,39 @@ function PreferenceToggle({
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <label className="flex cursor-pointer items-start gap-2 rounded-xl border border-white/10 bg-white/[0.03] p-3">
-      <input
-        type="checkbox"
-        checked={checked}
-        disabled={disabled}
-        onChange={(event) => onChange(event.target.checked)}
-        className="mt-0.5 accent-cyan-400"
-      />
-      <span>
-        <span className="text-foreground/80 block text-[11px] font-semibold">{label}</span>
-        <span className="text-foreground/35 mt-1 block text-[10px] leading-relaxed">
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className={`flex w-full items-start justify-between gap-3 rounded-xl border p-3 text-left transition-colors ${
+        checked
+          ? "border-cyan-500/35 bg-cyan-500/[0.06] dark:border-cyan-400/35 dark:bg-cyan-400/[0.07]"
+          : "border-slate-200 bg-slate-50/70 dark:border-white/10 dark:bg-white/[0.03]"
+      } ${disabled ? "cursor-not-allowed opacity-55" : "cursor-pointer hover:border-slate-300 dark:hover:border-white/20"}`}
+    >
+      <span className="min-w-0 flex-1">
+        <span className="text-foreground/85 block text-[11px] font-semibold">{label}</span>
+        <span className="text-foreground/45 mt-1 block text-[10px] leading-relaxed">
           {description}
         </span>
       </span>
-    </label>
+      <span
+        aria-hidden="true"
+        className={`relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors ${
+          checked
+            ? "border-cyan-500/60 bg-cyan-500/80 dark:border-cyan-400/60 dark:bg-cyan-400/80"
+            : "border-slate-300 bg-slate-200 dark:border-white/20 dark:bg-white/10"
+        }`}
+      >
+        <span
+          className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-xs transition-transform ${
+            checked ? "translate-x-4" : "translate-x-0.5"
+          }`}
+        />
+      </span>
+    </button>
   );
 }
 

@@ -225,7 +225,7 @@ workspace.
   while rendering an Office source first requires LibreOffice conversion.
 - Unit tests mock the Office executables to validate argument construction,
   workspace boundaries, and result handling. The native integration test
-  `backend/platform-tests/office/test_real_office_runtime.py` also converts a
+  `backend/tests/platform/office/native_office_runtime.py` also converts a
   generated DOCX, recalculates a generated XLSX, and renders the resulting PDF
   with installed LibreOffice and Poppler binaries. Conversion fidelity still
   depends on the installed versions and source format.

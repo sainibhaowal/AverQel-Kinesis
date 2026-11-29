@@ -833,6 +833,18 @@ class _ToolsMixin(_ProductivityToolsMixin):
             if APPROVED_FULL_ACCESS_CALL.get() == call_signature(tool_name, arguments)
             else (sandbox_mode or self._conversation_sandbox_mode(conversation_id, auth))
         )
+        # Defense-in-depth: while Plan Mode is active, force OS-level read-only
+        # sandboxing for local shell tools even if the workspace allows writes.
+        if tool_name in {"bash", "powershell"} and getattr(self, "plan_mode", None) is not None:
+            try:
+                if self.plan_mode.active(
+                    tenant_id=auth.tenant_id,
+                    user_id=auth.user_id,
+                    conversation_id=conversation_id,
+                ):
+                    effective_sandbox = "read-only"
+            except Exception:
+                pass
         context = self.build_tool_context(
             auth=auth,
             conversation_id=conversation_id,

@@ -8,7 +8,11 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from mcp.shared.exceptions import McpError
+
+try:
+    from mcp.shared.exceptions import McpError
+except ImportError:  # pragma: no cover - mcp>=1.x renamed McpError to MCPError
+    from mcp.shared.exceptions import MCPError as McpError
 from mcp.types import (
     BlobResourceContents,
     ErrorData,

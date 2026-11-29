@@ -43,6 +43,123 @@ from app.integrations.services.mcp_runtime import MCPToolPolicyDecision
 logger = logging.getLogger(__name__)
 
 
+_PLAN_INSPECTION_TOOLS = frozenset({"bash", "powershell", "ssh_exec"})
+_GH_READ_SUBCOMMANDS = frozenset(
+    {
+        ("pr", "view"),
+        ("pr", "list"),
+        ("pr", "status"),
+        ("pr", "diff"),
+        ("pr", "checks"),
+        ("issue", "view"),
+        ("issue", "list"),
+        ("issue", "status"),
+        ("repo", "view"),
+        ("run", "list"),
+        ("run", "view"),
+        ("auth", "status"),
+    }
+)
+
+
+_PLAN_SHELL_WRAPPERS = frozenset({"env", "command", "time", "nice", "nohup", "builtin"})
+_PLAN_INLINE_SHELLS = frozenset({"bash", "sh", "zsh", "dash", "ksh", "fish", "pwsh", "powershell"})
+_PLAN_INLINE_INTERPRETERS = frozenset(
+    {"python", "python3", "node", "nodejs", "perl", "ruby", "php"}
+)
+
+
+def _strip_shell_wrappers(segment: str) -> list[str]:
+    """Tokenize a shell segment and drop leading env assignments and wrappers."""
+    import shlex
+
+    try:
+        tokens = shlex.split(segment)
+    except ValueError:
+        tokens = segment.split()
+    idx = 0
+    while idx < len(tokens):
+        tok = tokens[idx]
+        low = tok.lower()
+        if (
+            "=" in tok
+            and not tok.startswith("-")
+            and tok.split("=", 1)[0].replace("_", "").isalnum()
+        ):
+            idx += 1
+            continue
+        if low in _PLAN_SHELL_WRAPPERS:
+            idx += 1
+            continue
+        if low == "timeout" and idx + 1 < len(tokens):
+            idx += 2
+            continue
+        break
+    return tokens[idx:]
+
+
+def _plan_mode_command_violation(command: str) -> str | None:
+    """Return a refusal reason if a shell/SSH command is not strictly read-only."""
+    import re
+    from pathlib import Path
+
+    from app.deepspace.services.tools.shell import read_only_violation
+
+    text = str(command or "").strip()
+    if not text:
+        return "empty command"
+
+    # Single-quoted strings are literal; double-quoted strings still expand `$(...)` / backticks.
+    without_single_quotes = re.sub(r"'[^']*'", " ", text)
+    if "$(" in without_single_quotes or "`" in without_single_quotes:
+        return "subshell/command substitution"
+
+    # Strip all quoted strings before checking unquoted redirection/process substitution.
+    unquoted = re.sub(r"'[^']*'|\"(?:\\.|[^\"\\])*\"", " ", text)
+    if "<(" in unquoted or ">(" in unquoted:
+        return "process substitution"
+    cleaned_null_redir = re.sub(r"(?:\d?&?>|>>)\s*/dev/null|\d>&\d", " ", unquoted)
+    if ">" in cleaned_null_redir:
+        return "output redirection"
+
+    # Allow safe read-only GitHub CLI inspection commands (without subshells/chaining).
+    if not any(ch in unquoted for ch in ("<", ">", "`", "$", ";", "&", "|", "\n")):
+        parts = _strip_shell_wrappers(text)
+        if len(parts) >= 3 and Path(parts[0]).name.lower() == "gh":
+            if (parts[1].lower(), parts[2].lower()) in _GH_READ_SUBCOMMANDS:
+                return None
+            return f"gh {parts[1]} {parts[2]}"
+        if (
+            len(parts) >= 2
+            and Path(parts[0]).name.lower() == "gh"
+            and parts[1].lower() in {"status", "--version", "version"}
+        ):
+            return None
+
+    # Validate each chained/piped segment so `git status && rm -rf x` or `env rm -rf x`
+    # or `python3 -c "..."` cannot slip through.
+    segments = [seg.strip() for seg in re.split(r"&&|\|\||[;\n|]", text) if seg.strip()]
+    for segment in segments or [text]:
+        tokens = _strip_shell_wrappers(segment)
+        if not tokens:
+            continue
+        prog = Path(tokens[0]).name.lower()
+        flags = {tok.lower() for tok in tokens[1:]}
+        if prog in {"eval", "exec", "source", "."}:
+            return prog
+        if prog in _PLAN_INLINE_SHELLS and (
+            "-c" in flags or "-command" in flags or "-encodedcommand" in flags
+        ):
+            return f"{prog} inline execution"
+        if prog in _PLAN_INLINE_INTERPRETERS and ("-c" in flags or "-e" in flags or "-r" in flags):
+            return f"{prog} inline code"
+        unwrapped = re.sub(r"(?:\d?&?>|>>)\s*/dev/null|\d>&\d", "", " ".join(tokens)).strip()
+        violation = read_only_violation(unwrapped)
+        if violation:
+            return violation
+    return None
+
+
 class _ToolCallValidationMixin:
     async def _validate_tool_calls(self, state: _TurnState):
         """Validate and apply policy to every normalized provider tool call."""
@@ -611,6 +728,34 @@ class _ToolCallValidationMixin:
                     int(state.mcp_result_chars or 0),
                     int(state.mcp_budget.get("result_chars", 0)),
                 )
+            if (
+                getattr(state, "plan_mode_active", False)
+                and state.tool_name in _PLAN_INSPECTION_TOOLS
+            ):
+                cmd_text = str((state.arguments or {}).get("command") or "")
+                violation = _plan_mode_command_violation(cmd_text)
+                if violation is not None:
+                    state.output = (
+                        f"Plan mode only allows read-only inspection commands; '{violation}' "
+                        "can modify state. Submit your plan with plan_submit and wait for "
+                        "approval (or switch Plan off) before making changes."
+                    )
+                    yield sse(
+                        "tool_error",
+                        {
+                            "tool_name": state.tool_name,
+                            "tool_id": state.call_id,
+                            "step_id": state.step_id,
+                            "error": state.output,
+                            "error_code": "PLAN_MODE_READ_ONLY",
+                            "error_category": "policy",
+                            "recoverable": True,
+                        },
+                    )
+                    state.conversation_messages.append(
+                        {"role": "tool", "tool_call_id": state.call_id, "content": state.output}
+                    )
+                    continue
             state.mcp_budget_error = None
             if state.tool_name in {MCP_SEARCH_TOOLS, MCP_GET_TOOL_SCHEMA, MCP_GET_RESULT}:
                 if state.mcp_result_chars + 256 >= self.mcp_max_result_chars_per_turn:

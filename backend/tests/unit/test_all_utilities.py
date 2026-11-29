@@ -6,6 +6,8 @@ import tempfile
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 
+import pytest
+
 from app.deepspace.utils import (
     Cron,
     RecurrenceRule,
@@ -44,6 +46,8 @@ from app.deepspace.utils import (
 )
 from app.deepspace.utils.time import LocalCalendarTime
 from app.deepspace.utils.timeout import with_deadline
+
+pytestmark = pytest.mark.unit_no_db
 
 print("✓ All imports successful!")
 

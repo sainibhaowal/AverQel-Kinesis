@@ -114,3 +114,4 @@ backend/pytest-of-*
 backend/dist/
 
 backend/.venv/
+opencode-2.4.1

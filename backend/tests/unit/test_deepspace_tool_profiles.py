@@ -196,3 +196,66 @@ def test_durable_summary_is_bounded_and_explicitly_reference_only() -> None:
     assert "reference only" in summary.casefold()
     assert payload["authority"] == "reference_only"
     assert payload["references"] == ["inventory.csv", "archive.xlsx"]
+
+
+def test_history_preserves_attachment_identities_across_turns_and_compaction() -> None:
+    from types import SimpleNamespace
+
+    from app.deepspace.services.chat_service import DeepSpaceChatService
+
+    note = DeepSpaceChatService._format_message_attachment_note(
+        {
+            "attachments": [
+                {
+                    "id": "11111111-1111-4111-8111-111111111111",
+                    "name": "trace.log",
+                    "content_type": "text/plain",
+                },
+                {
+                    "id": "22222222-2222-4222-8222-222222222222",
+                    "name": "screenshot.png",
+                    "content_type": "image/png",
+                },
+            ]
+        }
+    )
+    assert "trace.log (id: 11111111-1111-4111-8111-111111111111, text/plain)" in note
+    assert "screenshot.png (id: 22222222-2222-4222-8222-222222222222, image/png)" in note
+
+    summary, payload = DeepSpaceChatService._structured_history_summary(
+        [{"role": "user", "content": f"Check this please\n{note}"}]
+    )
+    assert "trace.log" in payload["references"]
+    assert "screenshot.png" in payload["references"]
+    assert "trace.log" in summary
+
+    msg = SimpleNamespace(
+        id="m1",
+        role="user",
+        content="Look at this",
+        active_version=None,
+        metadata_json={
+            "attachments": [
+                {
+                    "id": "33333333-3333-4333-8333-333333333333",
+                    "name": "report.json",
+                    "content_type": "application/json",
+                }
+            ]
+        },
+    )
+    service = SimpleNamespace(
+        context_cache=SimpleNamespace(get=lambda **_: None, set=lambda *_, **__: None),
+        chat=SimpleNamespace(get_messages=lambda **_: [msg]),
+        _format_message_attachment_note=DeepSpaceChatService._format_message_attachment_note,
+    )
+    messages = DeepSpaceChatService._messages(
+        service,
+        auth=SimpleNamespace(tenant_id="t", user_id="u"),
+        conversation_id="c",
+    )
+    assert len(messages) == 1
+    assert (
+        "report.json (id: 33333333-3333-4333-8333-333333333333, application/json)"
+        in messages[0]["content"]
+    )

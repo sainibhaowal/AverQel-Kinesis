@@ -954,6 +954,7 @@ class _TurnToolCallsMixin(_ToolCallValidationMixin):
         yield sse(
             "metrics",
             {
+                "contextLimit": state.candidate.context_window,
                 "contextUsedTokens": state.last_context_used_tokens,
                 "contextRemainingTokens": state.last_context_remaining_tokens,
                 "contextUsage": state.last_context_usage,

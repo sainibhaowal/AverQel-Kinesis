@@ -296,6 +296,7 @@ const MessageBubble = memo(
     isRetryActionDisabled,
     isQueued,
     isLast,
+    canEdit = false,
   }: {
     message: DeepSpaceMessage;
     conversationId?: string | null;
@@ -306,6 +307,7 @@ const MessageBubble = memo(
     onSaveEdit: (messageId: string, content: string) => void;
     onActivateVersion: (messageId: string, versionId: string) => void;
     isLast: boolean;
+    canEdit?: boolean;
     isQueued: boolean;
     onResolveApproval?: (
       approvalId: string,
@@ -736,13 +738,15 @@ const MessageBubble = memo(
                   </div>
                 ) : (
                   <>
-                    <button
-                      onClick={() => onStartEdit(message.id)}
-                      className="hover:text-primary flex items-center gap-1.5 transition"
-                    >
-                      <Edit3 size={12} />
-                      EDIT
-                    </button>
+                    {canEdit ? (
+                      <button
+                        onClick={() => onStartEdit(message.id)}
+                        className="hover:text-primary flex items-center gap-1.5 transition"
+                      >
+                        <Edit3 size={12} />
+                        EDIT
+                      </button>
+                    ) : null}
                     <button
                       onClick={handleCopy}
                       aria-label={copied ? "Copied" : "Copy"}
@@ -1792,11 +1796,13 @@ export default function DeepSpaceThread({
 
       {windowedMessages.visibleMessages.map((message, index) => {
         const renderIndex = windowedMessages.startIndex + index;
+        const latestUserIndex = renderSourceMessages.findLastIndex((m) => m.role === "user");
         const bubble = (
           <MessageBubble
             message={message}
             conversationId={conversationId}
             isLast={renderIndex === renderSourceMessages.length - 1}
+            canEdit={renderIndex === latestUserIndex}
             onRegenerate={onRegenerate}
             onStartEdit={onStartEdit}
             onCancelEdit={onCancelEdit}

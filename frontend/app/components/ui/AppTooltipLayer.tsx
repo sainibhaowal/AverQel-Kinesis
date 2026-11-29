@@ -21,6 +21,13 @@ function removeNativeTitleAttribute(element: Element) {
   element.removeAttribute("title");
 }
 
+function processNativeTitles(root: ParentNode) {
+  if (root instanceof Element && root.hasAttribute("title")) {
+    moveNativeTitleToTooltip(root);
+  }
+  root.querySelectorAll("[title]").forEach(moveNativeTitleToTooltip);
+}
+
 function clearManagedTitle(element: Element) {
   const managedLabel = element.getAttribute("data-averqel-tooltip");
   if (element.getAttribute("data-averqel-native-title") !== "true") return;
@@ -116,19 +123,17 @@ function moveNativeTitleToTooltip(element: Element) {
   removeNativeTitleAttribute(element);
 }
 
-function normalizeTitles(root: ParentNode) {
-  if (root instanceof Element) moveNativeTitleToTooltip(root);
-  root.querySelectorAll("[title]").forEach(moveNativeTitleToTooltip);
-}
-
 function findTooltipTrigger(target: EventTarget | null) {
   if (!(target instanceof Element)) return null;
-  const trigger = target.closest(TOOLTIP_SELECTOR);
+  const trigger = target.closest(`${TOOLTIP_SELECTOR}, [title]`);
   if (!trigger) return null;
   if (trigger.closest(".deepspace-attachment-actions") !== null) return null;
   const describedBy = trigger.getAttribute("aria-describedby") ?? "";
   if (describedBy.includes("deepspace-") && describedBy.includes("-tooltip")) return null;
-  return trigger;
+  if (trigger.hasAttribute("title")) {
+    moveNativeTitleToTooltip(trigger);
+  }
+  return trigger.hasAttribute("data-averqel-tooltip") ? trigger : null;
 }
 
 function getTooltipState(anchor: Element, label: string): TooltipState {
@@ -259,10 +264,11 @@ export default function AppTooltipLayer() {
           } else {
             moveNativeTitleToTooltip(mutation.target);
           }
+        } else if (mutation.type === "childList") {
+          mutation.addedNodes.forEach((node) => {
+            if (node instanceof Element) processNativeTitles(node);
+          });
         }
-        mutation.addedNodes.forEach((node) => {
-          if (node instanceof Element) normalizeTitles(node);
-        });
       }
 
       const activeAnchor = activeAnchorRef.current;
@@ -275,7 +281,7 @@ export default function AppTooltipLayer() {
       }
     });
 
-    normalizeTitles(document.documentElement);
+    processNativeTitles(document.documentElement);
     observer.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ["title"],

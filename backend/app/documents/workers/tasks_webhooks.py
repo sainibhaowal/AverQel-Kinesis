@@ -171,22 +171,26 @@ def _record_failure(
 
 
 @celery_app.task(name="documents.dispatch_webhooks")
-def dispatch_document_webhooks(*, tenant_id: str, event: dict[str, Any]) -> int:
+def dispatch_document_webhooks(
+    *, tenant_id: str, event: dict[str, Any], subscription_id: str | None = None
+) -> int:
     """Persist matching deliveries before attempting to enqueue any network work."""
     session: Session = get_session_factory()()
     tenant_uuid = uuid.UUID(tenant_id)
+    target_subscription_uuid = uuid.UUID(subscription_id) if subscription_id else None
     normalized_event = _event_with_identity(event)
     try:
         set_db_tenant_context(session, tenant_uuid)
         event_type = str(normalized_event.get("type") or "")
-        subscriptions = (
-            session.query(DocumentWebhookSubscription)
-            .filter(
-                DocumentWebhookSubscription.tenant_id == tenant_uuid,
-                DocumentWebhookSubscription.active.is_(True),
-            )
-            .all()
+        subscriptions_query = session.query(DocumentWebhookSubscription).filter(
+            DocumentWebhookSubscription.tenant_id == tenant_uuid,
+            DocumentWebhookSubscription.active.is_(True),
         )
+        if target_subscription_uuid is not None:
+            subscriptions_query = subscriptions_query.filter(
+                DocumentWebhookSubscription.id == target_subscription_uuid
+            )
+        subscriptions = subscriptions_query.all()
         queued: list[tuple[uuid.UUID, uuid.UUID]] = []
         for subscription in subscriptions:
             if event_type not in set(subscription.event_types or []):

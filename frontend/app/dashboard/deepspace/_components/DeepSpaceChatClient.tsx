@@ -239,7 +239,7 @@ function customProviderReasoningOptions(provider: ProviderConfig | undefined) {
 // The worker normally emits a durable terminal event within a couple of
 // seconds of a cancellation request. Do not leave the browser in a perpetual
 // active state if that connection or worker has failed after accepting Stop.
-const STOP_RECONCILIATION_GRACE_MS = 8_000;
+const STOP_RECONCILIATION_GRACE_MS = 1_500;
 
 function readPartialJsonStringValue(input: string, key: string): string | null {
   const keyStart = input.indexOf(`"${key}"`);
@@ -584,6 +584,7 @@ export default function DeepSpaceChatClient({
   const modelSwitchRef = useRef<Promise<void> | null>(null);
   const modelSelectionVersionRef = useRef(0);
   const submissionInFlightRef = useRef(false);
+  const enqueueInFlightRef = useRef(false);
   const stopRequestInFlightRef = useRef(false);
 
   const modelFromProvider = useCallback(
@@ -2385,7 +2386,8 @@ export default function DeepSpaceChatClient({
       const requestVersion = ++historyRequestVersionRef.current;
       const isCurrentRequest = () =>
         requestVersion === historyRequestVersionRef.current &&
-        selectedConversationIdRef.current === conversationId;
+        selectedConversationIdRef.current === conversationId &&
+        !unavailableConversationIdsRef.current.has(conversationId);
       if (isCurrentRequest()) {
         queueMicrotask(() => {
           if (isCurrentRequest()) setHistoryLoadErrorId(null);
@@ -2508,7 +2510,10 @@ export default function DeepSpaceChatClient({
     }
     saveMCPActiveContext({ conversation_id: activeConversationId });
     if (activeConversationId) {
-      if (state.currentConversationId !== activeConversationId) {
+      if (unavailableConversationIdsRef.current.has(activeConversationId)) {
+        return;
+      }
+      if (currentConversationIdRef.current !== activeConversationId) {
         activeRequestIdRef.current = null;
         queueReconnectRef.current = null;
         resumedRunRef.current = null;
@@ -2551,7 +2556,6 @@ export default function DeepSpaceChatClient({
     loadConversation,
     loadQueueState,
     loadQueuedTurns,
-    state.currentConversationId,
   ]);
 
   useEffect(() => {
@@ -2625,12 +2629,7 @@ export default function DeepSpaceChatClient({
       const conversationId = selectedConversationIdRef.current;
       if (conversationId && currentConversationIdRef.current !== conversationId) return;
       const effectiveQuery = (nextQuery ?? query).trim();
-      if (
-        (!effectiveQuery && !attachmentFileIds.length) ||
-        creatingNewChat ||
-        submissionInFlightRef.current
-      )
-        return;
+      if ((!effectiveQuery && !attachmentFileIds.length) || creatingNewChat) return;
 
       // A composer message is always a new turn.  In particular, it must
       // never be guessed to be the answer to an older ask_user card: that
@@ -2639,17 +2638,20 @@ export default function DeepSpaceChatClient({
       const answeringUserQuestion = Boolean(resumeUserQuestion);
       // Pausing controls dispatch, not composition. New messages remain
       // available in the composer and are stored as pending queue work until
-      // the user resumes the queue.
+      // the user resumes the queue. Check this before submissionInFlightRef so
+      // queueing works while an active stream is awaiting startScopedStream.
       if ((queueState.paused || state.isStreaming) && !answeringUserQuestion) {
-        submissionInFlightRef.current = true;
+        if (enqueueInFlightRef.current) return;
+        enqueueInFlightRef.current = true;
         try {
           await enqueueTurn(effectiveQuery, false, attachmentFileIds);
         } finally {
-          submissionInFlightRef.current = false;
+          enqueueInFlightRef.current = false;
         }
         return;
       }
 
+      if (submissionInFlightRef.current) return;
       submissionInFlightRef.current = true;
       try {
         await modelSwitchRef.current;
@@ -2889,7 +2891,19 @@ export default function DeepSpaceChatClient({
   const handleSaveEdit = useCallback(
     async (messageId: string, content: string) => {
       const conversationId = getReadyConversationId();
-      if (state.isStreaming || !conversationId) return;
+      if (!conversationId) {
+        toast.error("This conversation is not ready yet.");
+        return;
+      }
+      if (state.isStreaming) {
+        toast.error("Stop the current response before editing and resubmitting.");
+        return;
+      }
+      const trimmed = content.trim();
+      if (!trimmed) {
+        toast.error("Message cannot be empty.");
+        return;
+      }
 
       dispatch({ type: "cancel_edit", messageId });
       // Keep the edited prompt in its original timeline position immediately.
@@ -2900,23 +2914,48 @@ export default function DeepSpaceChatClient({
         type: "update_message",
         messageId,
         data: {
-          content,
-          rawContent: content,
+          content: trimmed,
+          rawContent: trimmed,
           draftContent: null,
           isEditing: false,
         },
       });
+      const currentMessages = messagesRef.current;
+      const userIdx = currentMessages.findIndex((item) => item.id === messageId);
+      const pairedAssistant =
+        userIdx >= 0
+          ? currentMessages.slice(userIdx + 1).find((item) => item.role === "assistant")
+          : undefined;
+      if (pairedAssistant) {
+        dispatch({
+          type: "update_message",
+          messageId: pairedAssistant.id,
+          data: {
+            status: "streaming",
+            content: "",
+            rawContent: "",
+            thinkingContent: "",
+            timeline: [],
+          },
+        });
+      }
       pendingHistorySyncRef.current = true;
 
-      await startScopedStream({
-        endpoint: `/deepspace/chats/${conversationId}/messages/${messageId}/edit-and-regenerate/stream`,
-        body: {
-          client_request_id: crypto.randomUUID(),
-          content,
-          thinking_enabled: thinkingEnabled,
-          reasoning_effort: requestReasoningEffort,
-        },
-      });
+      try {
+        await startScopedStream({
+          endpoint: `/deepspace/chats/${conversationId}/messages/${messageId}/edit-and-regenerate/stream`,
+          body: {
+            client_request_id: crypto.randomUUID(),
+            content: trimmed,
+            thinking_enabled: thinkingEnabled,
+            reasoning_effort: requestReasoningEffort,
+          },
+        });
+      } catch (error) {
+        toast.error(
+          error instanceof Error ? error.message : "Could not save and regenerate this message.",
+        );
+      }
     },
     [
       getReadyConversationId,
@@ -3795,10 +3834,25 @@ export default function DeepSpaceChatClient({
   const userVisibleOutputTokens = latestAssistant?.metrics?.userVisibleOutputTokens ?? 0;
   const conversationVisibleTokens = latestAssistant?.metrics?.conversationVisibleTokens ?? 0;
   const verifiedClientContextLimit = (modelName: string | null): number | null => {
-    const normalized = (modelName ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
-    if (normalized.includes("nemotron3ultra") || normalized.includes("nemotron3super")) {
+    const raw = (modelName ?? "").trim();
+    const stripped = raw.includes("/") ? raw.split("/", 2)[1] : raw;
+    const normalized = stripped.toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (!normalized) return null;
+    if (
+      normalized.includes("nemotron3ultra") ||
+      normalized.includes("nemotron3super") ||
+      normalized.includes("nemotron35super") ||
+      normalized.startsWith("nemotron4")
+    ) {
       return 1_048_576;
     }
+    if (normalized.includes("nemotron35lightning")) {
+      return 262_144;
+    }
+    if (normalized.includes("nemotron3nano") || normalized.includes("nemotronnano") || normalized.includes("nemotron")) {
+      return 256_000;
+    }
+    if (normalized.startsWith("minimaxm3")) return 262_144;
     if (normalized.startsWith("minimaxm2")) return 204_800;
     if (normalized.startsWith("qwen3coder480b") || normalized.startsWith("qwen25coder")) {
       return 256_000;
@@ -3810,6 +3864,19 @@ export default function DeepSpaceChatClient({
     if (normalized.startsWith("deepseekr1") || normalized.startsWith("deepseekv3")) {
       return 64_000;
     }
+    if (normalized.startsWith("gemini25") || normalized.startsWith("gemini3") || normalized.startsWith("gemini4")) {
+      return 1_048_576;
+    }
+    if (normalized.startsWith("gemma3") || normalized.startsWith("gemma4")) return 128_000;
+    if (normalized.startsWith("claude")) return 200_000;
+    if (normalized.startsWith("gpt5") || normalized.startsWith("gpt6")) return 256_000;
+    if (normalized.startsWith("gpt4")) return 128_000;
+    if (normalized.startsWith("o1") || normalized.startsWith("o3") || normalized.startsWith("o4")) {
+      return 200_000;
+    }
+    if (normalized.startsWith("llama4")) return 256_000;
+    if (normalized.startsWith("llama3")) return 128_000;
+    if (normalized.startsWith("kimik2")) return 256_000;
     return null;
   };
   const contextLimit =
@@ -3817,14 +3884,27 @@ export default function DeepSpaceChatClient({
     latestAssistant?.metrics?.contextLimit ??
     state.lastContextLimit ??
     verifiedClientContextLimit(effectiveModelName);
-  const contextRemainingTokens = latestAssistant?.metrics?.contextRemainingTokens ?? null;
-  const safeRemainingTokens = latestAssistant?.metrics?.safeRemainingTokens ?? null;
-  const sessionInputTokens = latestAssistant?.metrics?.sessionInputTokens ?? null;
-  const sessionOutputTokens = latestAssistant?.metrics?.sessionOutputTokens ?? null;
-  const sessionTotalTokens = latestAssistant?.metrics?.sessionTotalTokens ?? null;
-  const requestInputTokens = latestAssistant?.metrics?.requestInputTokens ?? contextUsedTokens;
-  const reservedOutputTokens = latestAssistant?.metrics?.reservedOutputTokens ?? null;
-  const maxOutputTokens = latestAssistant?.metrics?.maxOutputTokens ?? null;
+  const latestMetricsAssistant = [...state.messages]
+    .reverse()
+    .find(
+      (msg) =>
+        msg.role === "assistant" &&
+        (msg.metrics?.contextUsedTokens != null ||
+          msg.metrics?.sessionTotalTokens != null ||
+          msg.metrics?.providerUsage?.usage_source === "provider"),
+    );
+  const metricsSource = latestAssistant?.metrics?.contextUsedTokens != null ||
+    latestAssistant?.metrics?.providerUsage?.usage_source === "provider"
+    ? latestAssistant
+    : latestMetricsAssistant ?? latestAssistant;
+  const contextRemainingTokens = metricsSource?.metrics?.contextRemainingTokens ?? null;
+  const safeRemainingTokens = metricsSource?.metrics?.safeRemainingTokens ?? null;
+  const sessionInputTokens = metricsSource?.metrics?.sessionInputTokens ?? null;
+  const sessionOutputTokens = metricsSource?.metrics?.sessionOutputTokens ?? null;
+  const sessionTotalTokens = metricsSource?.metrics?.sessionTotalTokens ?? null;
+  const requestInputTokens = metricsSource?.metrics?.requestInputTokens ?? contextUsedTokens;
+  const reservedOutputTokens = metricsSource?.metrics?.reservedOutputTokens ?? null;
+  const maxOutputTokens = metricsSource?.metrics?.maxOutputTokens ?? null;
   const sessionOutputBaseline = Math.max(
     0,
     (sessionOutputTokens ?? 0) - (latestAssistant?.metrics?.requestOutputTokens ?? 0),
@@ -3844,8 +3924,24 @@ export default function DeepSpaceChatClient({
           contextLimit - liveContextUsedTokens - (reservedOutputTokens ?? maxOutputTokens ?? 0),
         )
       : safeRemainingTokens;
-  const contextStatus = latestAssistant?.metrics?.contextStatus ?? null;
+  const rawContextStatus = latestAssistant?.metrics?.contextStatus ?? null;
   const contextCompacted = latestAssistant?.metrics?.contextCompacted ?? false;
+  const contextStatus = (() => {
+    if (
+      contextLimit &&
+      contextLimit > 0 &&
+      (!rawContextStatus || rawContextStatus === "unknown")
+    ) {
+      if (contextCompacted) return "compacted";
+      const ratio = (liveContextUsedTokens ?? 0) / contextLimit;
+      if (ratio >= 0.95) return "emergency";
+      if (ratio >= 0.85) return "auto_compact";
+      if (ratio >= 0.75) return "compact_soon";
+      if (ratio >= 0.6) return "watch";
+      return "normal";
+    }
+    return rawContextStatus;
+  })();
   const contextEpoch = latestAssistant?.metrics?.contextEpoch ?? null;
   const contextEpochReason = latestAssistant?.metrics?.contextEpochReason ?? null;
   const contextSourceUpdates = latestAssistant?.metrics?.contextSourceUpdates ?? [];
@@ -3867,6 +3963,51 @@ export default function DeepSpaceChatClient({
   const providerUsageScope = latestAssistant?.metrics?.providerUsageScope ?? null;
   const providerUsageRoundCount = latestAssistant?.metrics?.providerUsageRoundCount ?? null;
   const providerTurnUsage = latestAssistant?.metrics?.providerTurnUsage ?? null;
+  const sessionStats = useMemo(() => {
+    let userMessageCount = 0;
+    let assistantMessageCount = 0;
+    let reasoningTokens = 0;
+    let cacheReadTokens = 0;
+    let cacheWriteTokens = 0;
+    let totalCostUsd = 0;
+    for (const msg of state.messages) {
+      if (msg.role === "user") userMessageCount += 1;
+      if (msg.role === "assistant") {
+        assistantMessageCount += 1;
+        const turn = msg.metrics?.providerTurnUsage;
+        const round = msg.metrics?.providerUsage;
+        reasoningTokens += Number(turn?.reasoning_tokens ?? round?.reasoning_tokens ?? 0) || 0;
+        cacheReadTokens += Number(turn?.cached_input_tokens ?? round?.cached_input_tokens ?? 0) || 0;
+        cacheWriteTokens +=
+          Number(turn?.cache_write_input_tokens ?? round?.cache_write_input_tokens ?? 0) || 0;
+        totalCostUsd += Number(turn?.cost_usd ?? round?.cost_usd ?? 0) || 0;
+      }
+    }
+    const firstMsg = state.messages[0];
+    const lastMsg = state.messages[state.messages.length - 1];
+    return {
+      providerName:
+        selectedModel?.providerName ??
+        latestAssistant?.metrics?.providerType ??
+        null,
+      modelName: effectiveModelName ?? selectedModel?.modelName ?? null,
+      messageCount: state.messages.length,
+      userMessageCount,
+      assistantMessageCount,
+      reasoningTokens,
+      cacheReadTokens,
+      cacheWriteTokens,
+      totalCostUsd,
+      sessionCreatedAt: firstMsg?.createdAt ?? null,
+      lastActivityAt: lastMsg?.createdAt ?? null,
+    };
+  }, [
+    effectiveModelName,
+    latestAssistant?.metrics?.providerType,
+    selectedModel?.modelName,
+    selectedModel?.providerName,
+    state.messages,
+  ]);
   const requestInputTokensSource = latestAssistant?.metrics?.requestInputTokensSource ?? null;
   const requestOutputTokensSource = latestAssistant?.metrics?.requestOutputTokensSource ?? null;
   const tokenCategorySource = latestAssistant?.metrics?.tokenCategorySource ?? null;
@@ -4305,6 +4446,7 @@ export default function DeepSpaceChatClient({
               providerUsageScope={providerUsageScope}
               providerUsageRoundCount={providerUsageRoundCount}
               providerTurnUsage={providerTurnUsage}
+              sessionStats={sessionStats}
               tokenCategorySource={tokenCategorySource}
               runtimePhase={runtimeActivity.phase}
               activeToolName={runtimeActivity.activeToolName}
@@ -4346,6 +4488,23 @@ export default function DeepSpaceChatClient({
                       variant="floating"
                       currentConversationId={state.currentConversationId}
                       onConversationRenamed={onConversationRenamed}
+                      onConversationsDeleted={(deletedIds) => {
+                        for (const id of deletedIds) {
+                          unavailableConversationIdsRef.current.add(id);
+                        }
+                        if (
+                          (selectedConversationIdRef.current &&
+                            deletedIds.includes(selectedConversationIdRef.current)) ||
+                          (activeConversationIdRef.current &&
+                            deletedIds.includes(activeConversationIdRef.current))
+                        ) {
+                          historyRequestVersionRef.current += 1;
+                          queueRequestVersionRef.current += 1;
+                          selectedConversationIdRef.current = null;
+                          activeConversationIdRef.current = null;
+                          currentConversationIdRef.current = null;
+                        }
+                      }}
                       onSelectConversation={(id) => {
                         onSelectNote?.(id);
                         setHistoryOpen(false);

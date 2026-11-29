@@ -243,7 +243,7 @@ def test_provider_model_response_includes_uncached_default_model_profile() -> No
 
     assert len(responses) == 1
     assert responses[0].model_name == provider.default_chat_model
-    assert responses[0].capabilities_json["supported_reasoning_efforts"] == ["low", "high"]
+    assert responses[0].capabilities_json["supported_reasoning_efforts"] == ["low", "medium"]
 
 
 def test_provider_model_response_includes_assigned_model_without_a_cached_catalog_row() -> None:
@@ -264,10 +264,7 @@ def test_provider_model_response_includes_assigned_model_without_a_cached_catalo
     assert len(responses) == 1
     assert responses[0].model_name == "glm-5.2"
     assert responses[0].capabilities_json["supported_reasoning_efforts"] == [
-        "low",
-        "medium",
         "high",
-        "very_high",
         "extreme_high",
     ]
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 from collections.abc import AsyncIterator
@@ -20,6 +21,7 @@ from app.deepspace.services.session_events import (
     ASSISTANT_MESSAGE,
     TURN_END,
 )
+from app.providers.services import ChatGenerateRequest
 from app.query.services.visual_blocks import normalize_visual_markdown
 
 logger = logging.getLogger(__name__)
@@ -420,26 +422,65 @@ class _TurnSettleMixin:
             and not state.defer_task_for_greeting
         ):
             try:
-                state.mem_svc = _pkg_attr("MemoryService", MemoryService)(self.db, self.settings)
-                state.prefs = await state.mem_svc.get_preferences(
-                    tenant_id=str(state.auth.tenant_id), user_id=str(state.auth.user_id)
+                should_trigger_memory, state.has_explicit, _ = MemoryService._salience_pre_gate(
+                    state.prompt
                 )
-                state.candidates = state.mem_svc._candidates_from_prompt(state.prompt)
-                state.has_explicit = any(
-                    bool(item.get("explicit")) for item in (state.candidates or [])
-                )
-                if state.has_explicit or state.prefs.get("automatic_capture_enabled", False):
-                    state.consolidation = await state.mem_svc.consolidate_turn(
-                        tenant_id=str(state.auth.tenant_id),
-                        user_id=str(state.auth.user_id),
-                        conversation_id=str(state.conversation_id),
-                        prompt=state.prompt,
+                if should_trigger_memory:
+                    state.mem_svc = _pkg_attr("MemoryService", MemoryService)(
+                        self.db, self.settings
                     )
-                    if state.consolidation and state.consolidation.get("status") in {
-                        "pending",
-                        "saved",
-                    }:
-                        yield sse("memory_candidate", state.consolidation)
+                    state.prefs = await state.mem_svc.get_preferences(
+                        tenant_id=str(state.auth.tenant_id), user_id=str(state.auth.user_id)
+                    )
+                    if state.has_explicit or state.prefs.get("automatic_capture_enabled", False):
+                        llm_judge = None
+                        if (
+                            getattr(state, "provider", None) is not None
+                            and getattr(state, "candidate", None) is not None
+                            and callable(getattr(state.provider, "stream_generate", None))
+                        ):
+
+                            async def _judge_memory(
+                                judge_messages: list[dict[str, str]],
+                            ) -> str | None:
+                                req = ChatGenerateRequest(
+                                    model=state.candidate.model_name,
+                                    messages=judge_messages,
+                                    temperature=0.0,
+                                    max_tokens=450,
+                                    base_url=state.candidate.base_url or "",
+                                    api_key=state.candidate.api_key,
+                                    stream=True,
+                                )
+
+                                async def _collect() -> str:
+                                    chunks: list[str] = []
+                                    async for ev in state.provider.stream_generate(req):
+                                        if isinstance(ev, dict):
+                                            delta = ev.get("delta") or ev.get("content") or ""
+                                            if isinstance(delta, str) and delta:
+                                                chunks.append(delta)
+                                        elif isinstance(getattr(ev, "delta", None), str):
+                                            chunks.append(ev.delta)
+                                    return "".join(chunks)
+
+                                return await asyncio.wait_for(_collect(), timeout=8.0)
+
+                            llm_judge = _judge_memory
+
+                        state.consolidation = await state.mem_svc.consolidate_turn(
+                            tenant_id=str(state.auth.tenant_id),
+                            user_id=str(state.auth.user_id),
+                            conversation_id=str(state.conversation_id),
+                            prompt=state.prompt,
+                            answer=state.answer,
+                            llm_judge=llm_judge,
+                        )
+                        if state.consolidation and state.consolidation.get("status") in {
+                            "pending",
+                            "saved",
+                        }:
+                            yield sse("memory_candidate", state.consolidation)
             except Exception:  # noqa: BLE001
                 # Memory convenience work must never fail a completed chat response.
                 logger.warning("DeepSpace memory consolidation failed", exc_info=True)
