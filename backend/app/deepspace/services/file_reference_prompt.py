@@ -34,6 +34,10 @@ def file_reference_system_prompt(settings: Any) -> str | None:
         "files as deliverables. This creates a persistent record that appears in the "
         "deliverables panel. Use this for files the user needs to download, review "
         'separately, or share. Example: `present(paths=["report.pdf", "data.csv"])`.\n\n'
+        "Only pass exact workspace-relative paths confirmed by a file tool, a successful "
+        "write result, or the current turn's changed-file list. Never invent or infer a "
+        "filename. If `present` reports refused paths, keep the files it already presented "
+        "and inspect the workspace before retrying only the unresolved paths.\n\n"
         "3. **@file references**: Use `@path/to/file` syntax to explicitly reference "
         "a file. This creates a clickable link and tells the system to include the "
         'file in context. Example: "See `@src/main.py` for the entry point."\n\n'

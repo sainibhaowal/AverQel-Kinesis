@@ -209,3 +209,72 @@ def test_bridge_hides_a_server_switched_off_for_the_conversation() -> None:
     )
 
     assert bindings == {}
+
+
+def test_policy_for_tool_allows_background_catalog_revision_bump_when_tool_still_exists(
+    monkeypatch,
+) -> None:
+    tenant_id = uuid4()
+    user_id = uuid4()
+    conversation_id = uuid4()
+    server = SimpleNamespace(
+        id=uuid4(),
+        tenant_id=tenant_id,
+        user_id=user_id,
+        registry_entry_id=None,
+        name="Gmail",
+        enabled=True,
+        status="connected",
+        catalog_revision=1,
+        created_at=datetime.now(UTC),
+        config={
+            "mcp_catalog_last_sync_at": datetime.now(UTC).isoformat(),
+            "mcp_tools_cache": [{"name": "GMAIL_FETCH_EMAILS", "inputSchema": {}}],
+        },
+    )
+    policy = SimpleNamespace(
+        server_id=server.id,
+        tenant_id=tenant_id,
+        user_id=user_id,
+        default_enabled=True,
+        conversation_overrides={},
+    )
+    bridge = DeepSpaceMCPBridge(
+        _Db(server, policy),
+        SimpleNamespace(mcp_catalog_max_age_seconds=3600),
+    )
+    bindings = bridge.tools_for_conversation(
+        auth=SimpleNamespace(tenant_id=tenant_id, user_id=user_id),
+        conversation_id=conversation_id,
+    )
+    binding = next(iter(bindings.values()))
+
+    # Simulate a background catalog refresh incrementing catalog_revision mid-turn
+    server.catalog_revision = 2
+    monkeypatch.setattr(
+        "app.deepspace.services.mcp_bridge.evaluate_mcp_tool_policy",
+        lambda **kwargs: SimpleNamespace(
+            allowed=kwargs["expected_catalog_revision"] is None,
+            risk_level="read",
+            reason=None,
+            requires_approval=False,
+        ),
+    )
+    bridge.db.calls = 0
+    decision = bridge.policy_for_tool(
+        auth=SimpleNamespace(tenant_id=tenant_id, user_id=user_id),
+        conversation_id=conversation_id,
+        binding=binding,
+    )
+    assert decision.allowed is True
+
+    # If the tool is actually removed from the refreshed catalog, it must be blocked
+    server.config["mcp_tools_cache"] = [{"name": "OTHER_TOOL", "inputSchema": {}}]
+    bridge.db.calls = 0
+    removed_decision = bridge.policy_for_tool(
+        auth=SimpleNamespace(tenant_id=tenant_id, user_id=user_id),
+        conversation_id=conversation_id,
+        binding=binding,
+    )
+    assert removed_decision.allowed is False
+    assert "no longer available" in (removed_decision.reason or "")

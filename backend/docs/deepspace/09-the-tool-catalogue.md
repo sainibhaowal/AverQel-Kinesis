@@ -112,7 +112,7 @@ overruns fails with the code `TOOL_TIMEOUT`.
 | `stat` | read | Gets metadata for a workspace path. Replaces `fs_stat`. | `path` |
 | `workspace_diff` | read | Shows what changed in the workspace, as a unified diff of the changed files together with their paths. | `max_bytes`, `path` |
 | `read_image` | read | Reads a PNG, JPEG, WebP, or GIF image from the workspace and returns it to a vision-capable model. | `max_bytes`, `path` |
-| `present` | write | Presents one to four workspace-relative files as the deliverables of the turn. A path outside the workspace, or a file that does not exist, refuses the whole call. | `paths` |
+| `present` | write | Presents existing workspace-relative files as turn deliverables. Valid paths are kept if other paths are missing or invalid; refused paths are reported separately. | `paths` |
 
 ### Shell and terminals
 

@@ -16,9 +16,11 @@ import asyncio
 import contextlib
 import json
 import logging
+import os
 import re
+import shutil
 import uuid
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
 from fastapi import (
@@ -123,6 +125,26 @@ class TerminalPreferencesRequest(BaseModel):
     default_shell: str | None = Field(default=None, pattern=r"^(bash|pwsh|cmd)$")
     rows: int = Field(default=40, ge=10, le=200)
     columns: int = Field(default=160, ge=20, le=400)
+
+
+class WorkspaceCopyRequest(BaseModel):
+    """One workspace entry to copy into a workspace directory."""
+
+    source_path: str = Field(min_length=1, max_length=1024)
+    destination_directory: str = Field(default="", max_length=1024)
+
+
+class WorkspaceRenameRequest(BaseModel):
+    """One workspace entry and its new sibling name."""
+
+    path: str = Field(min_length=1, max_length=1024)
+    new_name: str = Field(min_length=1, max_length=255)
+
+
+class WorkspaceDeleteRequest(BaseModel):
+    """One workspace entry to remove."""
+
+    path: str = Field(min_length=1, max_length=1024)
 
 
 def _terminal_preferences_store(request: Request):
@@ -268,6 +290,115 @@ def _resolve_within(root: Path, relative: str) -> Path:
     return candidate
 
 
+def _workspace_mutation_path(root: Path, relative: str, *, allow_root: bool = False) -> Path:
+    """Resolve a workspace-relative mutation path without following symlinks."""
+    normalized = str(relative or "").replace("\\", "/")
+    if not normalized:
+        if allow_root:
+            return root.resolve()
+        raise HTTPException(status_code=400, detail="A workspace entry path is required.")
+    if "\x00" in normalized:
+        raise HTTPException(status_code=400, detail="That workspace path is not valid.")
+    parsed = PurePosixPath(normalized)
+    windows_path = PureWindowsPath(normalized)
+    if (
+        parsed.is_absolute()
+        or windows_path.drive
+        or windows_path.is_absolute()
+        or any(part in {".", ".."} for part in parsed.parts)
+    ):
+        raise HTTPException(status_code=400, detail="That workspace path is not valid.")
+
+    workspace_root = root.resolve()
+    candidate = workspace_root.joinpath(*parsed.parts)
+    current = workspace_root
+    for part in parsed.parts:
+        current = current / part
+        if current.is_symlink():
+            raise HTTPException(
+                status_code=400, detail="Workspace actions do not follow symbolic links."
+            )
+    try:
+        candidate.resolve(strict=True).relative_to(workspace_root)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="That workspace entry does not exist.") from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail="That path is outside the workspace.") from exc
+    return candidate
+
+
+def _reject_tree_symlinks(path: Path) -> None:
+    """Refuse copying a directory tree containing symbolic links."""
+    for current, directories, files in os.walk(path, followlinks=False):
+        for name in [*directories, *files]:
+            if (Path(current) / name).is_symlink():
+                raise HTTPException(
+                    status_code=400,
+                    detail="Folders containing symbolic links cannot be copied from the workspace panel.",
+                )
+
+
+def _available_copy_target(source: Path, destination_directory: Path) -> Path:
+    """Choose a non-overwriting sibling name for a pasted workspace entry."""
+    suffix = source.suffix if source.is_file() else ""
+    stem = source.name[: -len(suffix)] if suffix else source.name
+    for number in range(1, 10_000):
+        label = "copy" if number == 1 else f"copy {number}"
+        candidate = destination_directory / f"{stem} ({label}){suffix}"
+        if not candidate.exists():
+            return candidate
+    raise HTTPException(status_code=409, detail="Could not find an available name for this copy.")
+
+
+def _copy_workspace_entry(source: Path, destination_directory: Path) -> Path:
+    """Copy one file or folder to a unique destination without following links."""
+    if not source.is_file() and not source.is_dir():
+        raise HTTPException(status_code=400, detail="Only files and folders can be copied.")
+    if not destination_directory.is_dir():
+        raise HTTPException(status_code=400, detail="The paste destination must be a folder.")
+    if source.is_dir() and destination_directory.is_relative_to(source):
+        raise HTTPException(status_code=400, detail="A folder cannot be copied into itself.")
+    if source.is_dir():
+        _reject_tree_symlinks(source)
+
+    destination = _available_copy_target(source, destination_directory)
+    try:
+        if source.is_dir():
+            shutil.copytree(source, destination, symlinks=False)
+        else:
+            # Exclusive creation prevents a concurrent paste from overwriting data.
+            with source.open("rb") as source_file, destination.open("xb") as destination_file:
+                shutil.copyfileobj(source_file, destination_file)
+            shutil.copystat(source, destination, follow_symlinks=False)
+    except FileExistsError as exc:
+        raise HTTPException(
+            status_code=409, detail="A file with that copy name already exists."
+        ) from exc
+    except OSError as exc:
+        if destination.is_dir():
+            shutil.rmtree(destination, ignore_errors=True)
+        elif destination.exists():
+            destination.unlink(missing_ok=True)
+        raise HTTPException(
+            status_code=409, detail="The workspace entry could not be copied."
+        ) from exc
+    return destination
+
+
+def _require_valid_workspace_name(name: str) -> str:
+    """Validate one new file or folder name without allowing path components."""
+    normalized = name.strip()
+    if (
+        not normalized
+        or normalized in {".", ".."}
+        or "/" in normalized
+        or "\\" in normalized
+        or "\x00" in normalized
+    ):
+        raise HTTPException(status_code=400, detail="Enter a valid file or folder name.")
+    return normalized
+
+
 #: The largest workflow document one write may store, in characters.
 MAX_WORKFLOW_DOCUMENT_CHARS = 200_000
 
@@ -325,8 +456,8 @@ def _require_workspace_write(
 ) -> None:
     """Refuse a workspace write when the conversation may only read.
 
-    A conversation in read-only mode may run a workflow but may not install
-    one, so the editor's writes follow the same boundary the tool calls do.
+    A conversation in read-only mode may read workspace files but may not
+    change them, so panel writes follow the same boundary as workspace tools.
 
     Raises:
         HTTPException: When the conversation runs in read-only mode.
@@ -340,7 +471,7 @@ def _require_workspace_write(
     if mode == "read-only":
         raise HTTPException(
             status_code=403,
-            detail="This conversation is in read-only mode, so workflows cannot be saved.",
+            detail="This conversation is in read-only mode, so workspace files cannot be changed.",
         )
 
 
@@ -868,6 +999,127 @@ def list_workspace_tree(
     return {"entries": entries, "root": str(root.resolve())}
 
 
+@router.post(
+    "/{conversation_id}/workspace/copy",
+    dependencies=[Depends(require_permissions("queries:run"))],
+)
+def copy_workspace_entry(
+    conversation_id: uuid.UUID,
+    payload: WorkspaceCopyRequest,
+    auth: AuthContext = Depends(get_auth_context),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    """Copy one file or directory into a workspace directory without overwriting."""
+    _require_workspace_write(settings, auth, conversation_id, db)
+    root = _conversation_workspace(settings, auth, conversation_id, db)
+    source = _workspace_mutation_path(root, payload.source_path)
+    destination_directory = _workspace_mutation_path(
+        root, payload.destination_directory, allow_root=True
+    )
+    destination = _copy_workspace_entry(source, destination_directory)
+    return {
+        "source_path": str(source.relative_to(root.resolve())),
+        "path": str(destination.relative_to(root.resolve())),
+        "kind": "directory" if destination.is_dir() else "file",
+    }
+
+
+@router.patch(
+    "/{conversation_id}/workspace/entry",
+    dependencies=[Depends(require_permissions("queries:run"))],
+)
+async def rename_workspace_entry(
+    conversation_id: uuid.UUID,
+    payload: WorkspaceRenameRequest,
+    auth: AuthContext = Depends(get_auth_context),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    """Rename one file or folder while keeping it inside the workspace."""
+    _require_workspace_write(settings, auth, conversation_id, db)
+    root = _conversation_workspace(settings, auth, conversation_id, db)
+    source = _workspace_mutation_path(root, payload.path)
+    name = _require_valid_workspace_name(payload.new_name)
+    destination = source.with_name(name)
+    if destination == source:
+        return {"path": str(source.relative_to(root.resolve()))}
+    if destination.exists():
+        raise HTTPException(status_code=409, detail="An entry with that name already exists.")
+
+    if source.is_dir():
+        try:
+            destination = source.rename(destination)
+        except OSError as exc:
+            raise HTTPException(status_code=409, detail="The folder could not be renamed.") from exc
+    elif source.is_file():
+        mode = SandboxModeService(db).effective_mode(
+            tenant_id=auth.tenant_id,
+            user_id=auth.user_id,
+            conversation_id=conversation_id,
+            deployment_default=str(
+                getattr(settings, "deepspace_permission_mode", "workspace-write")
+            ),
+        )
+        from app.deepspace.services.filesystem import DeepSpaceFileSystemService
+
+        filesystem = DeepSpaceFileSystemService(
+            workspace_root=root.resolve(),
+            sandbox_mode=mode,
+        )
+        try:
+            result = await filesystem.edit(
+                str(source.relative_to(root.resolve())),
+                "rename",
+                new_path=str(destination.relative_to(root.resolve())),
+            )
+        except Exception as exc:
+            from app.deepspace.services.filesystem import FileSystemRefusalError
+
+            if isinstance(exc, FileSystemRefusalError):
+                raise HTTPException(status_code=409, detail=exc.message) from exc
+            raise
+        return {"path": result.new_path or str(destination.relative_to(root.resolve()))}
+    else:
+        raise HTTPException(status_code=404, detail="That workspace entry no longer exists.")
+    return {"path": str(destination.relative_to(root.resolve()))}
+
+
+@router.delete(
+    "/{conversation_id}/workspace/entry",
+    dependencies=[Depends(require_permissions("queries:run"))],
+)
+async def delete_workspace_entry(
+    conversation_id: uuid.UUID,
+    payload: WorkspaceDeleteRequest,
+    auth: AuthContext = Depends(get_auth_context),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    """Delete one file or folder from the conversation's workspace."""
+    _require_workspace_write(settings, auth, conversation_id, db)
+    root = _conversation_workspace(settings, auth, conversation_id, db)
+    target = _workspace_mutation_path(root, payload.path)
+    mode = SandboxModeService(db).effective_mode(
+        tenant_id=auth.tenant_id,
+        user_id=auth.user_id,
+        conversation_id=conversation_id,
+        deployment_default=str(getattr(settings, "deepspace_permission_mode", "workspace-write")),
+    )
+    from app.deepspace.services.filesystem import DeepSpaceFileSystemService, FileSystemRefusalError
+
+    filesystem = DeepSpaceFileSystemService(
+        workspace_root=root.resolve(),
+        sandbox_mode=mode,
+    )
+    try:
+        result = await filesystem.delete(str(target.relative_to(root.resolve())), recursive=True)
+    except FileSystemRefusalError as exc:
+        status = 404 if exc.code == "NOT_FOUND" else 409
+        raise HTTPException(status_code=status, detail=exc.message) from exc
+    return result
+
+
 def _resolve_workspace_file(
     settings: Settings,
     auth: AuthContext,
@@ -1264,6 +1516,64 @@ def list_terminal_sessions(
             }
             for session in sessions
         ]
+    }
+
+
+@router.get(
+    "/{conversation_id}/terminals/persisted",
+    dependencies=[Depends(require_permissions("queries:run"))],
+)
+def list_persisted_terminal_sessions(
+    conversation_id: uuid.UUID,
+    auth: AuthContext = Depends(get_auth_context),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    """List persisted daemonized PTY sessions across restarts."""
+    _require_terminal_enabled(settings)
+    from app.deepspace.services.pty_daemon import list_persisted_pty_sessions
+
+    sessions = list_persisted_pty_sessions(
+        tenant_id=str(auth.tenant_id),
+        user_id=str(auth.user_id),
+        conversation_id=str(conversation_id),
+        settings=settings,
+    )
+    return {"sessions": sessions}
+
+
+@router.post(
+    "/{conversation_id}/terminals/{session_id}/restore",
+    dependencies=[Depends(require_permissions("queries:run"))],
+)
+async def restore_persisted_terminal_session(
+    conversation_id: uuid.UUID,
+    session_id: str,
+    auth: AuthContext = Depends(get_auth_context),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    """Restore a persisted PTY session with its recorded scrollback."""
+    _require_terminal_enabled(settings)
+    manager = terminal_manager()
+    try:
+        session, scrollback = await manager.restore_persisted(
+            session_id,
+            tenant_id=auth.tenant_id,
+            user_id=auth.user_id,
+            conversation_id=conversation_id,
+            settings=settings,
+        )
+    except TerminalNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    return {
+        "session": {
+            "session_id": session.id,
+            "shell": session.shell,
+            "pty": session.pty,
+            "cwd": str(session.cwd),
+            "created_at": session.created_at.isoformat(),
+            "idle_seconds": round(session.idle_seconds(), 3),
+        },
+        "scrollback": scrollback,
     }
 
 

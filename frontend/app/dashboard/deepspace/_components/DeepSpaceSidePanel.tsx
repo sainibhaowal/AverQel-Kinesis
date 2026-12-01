@@ -15,6 +15,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Copy,
+  ClipboardPaste,
   Download,
   ExternalLink,
   FileCode,
@@ -37,9 +38,13 @@ import {
   Maximize2,
   Minimize2,
   LayoutGrid,
+  Radio,
+  Pencil,
+  Trash2,
 } from "lucide-react";
 
 import DeepSpaceJobsPanel from "./DeepSpaceJobsPanel";
+import DeepSpaceMCPEventsPanel from "./DeepSpaceMCPEventsPanel";
 import DeepSpaceTrajectoryView from "./DeepSpaceTrajectoryView";
 import DeepSpaceStartCards from "./DeepSpaceStartCards";
 import { fetchWithAuth } from "@/lib/api";
@@ -48,12 +53,15 @@ import { readConversationWorkspace } from "../_lib/workspace-api";
 import type { Workspace } from "../_lib/workspace-api";
 import {
   closeTerminal,
+  copyWorkspaceEntry,
+  deleteWorkspaceEntry,
   downloadWorkspaceFile,
   listTerminals,
   listTerminalShells,
   listWorkspaceTree,
   openTerminal,
   readWorkspaceFileForPreview,
+  renameWorkspaceEntry,
 } from "../_lib/workspace-panel-api";
 import type {
   TerminalSession,
@@ -102,7 +110,8 @@ export type DeepSpaceSidePanelTab =
   | "jobs"
   | "workflows"
   | "trajectory"
-  | "deliverables";
+  | "deliverables"
+  | "mcp_events";
 
 /** One open tab instance inside the side panel. */
 export interface OpenTab {
@@ -170,6 +179,7 @@ const TAB_LABELS: Record<DeepSpaceSidePanelTab, string> = {
   workflows: "Workflows",
   trajectory: "Trajectory",
   deliverables: "Deliverables",
+  mcp_events: "MCP Events",
 };
 
 let nextTabInstance = 0;
@@ -1288,6 +1298,7 @@ function SidePanel({
                   onOpenFile={(path) => void openPathInReview(path, false)}
                 />
               ) : null}
+              {paneTab.type === "mcp_events" ? <DeepSpaceMCPEventsPanel key={paneTab.id} /> : null}
               {paneTab.type === "preview" && paneTab.preview ? (
                 <PreviewPanelTab
                   key={`${paneTab.id}:${paneTab.preview.id}`}
@@ -1387,6 +1398,7 @@ function TabBar({
     workflows: GitBranch,
     trajectory: History,
     deliverables: Package,
+    mcp_events: Radio,
     file: FileCode,
     preview: FileCode,
   };
@@ -1399,6 +1411,7 @@ function TabBar({
     "workflows",
     "trajectory",
     "deliverables",
+    "mcp_events",
   ];
 
   return (
@@ -3006,15 +3019,19 @@ function FilesTab({ conversationId, workspace, onFileOpen }: FilesTabProps) {
   const [directories, setDirectories] = useState<Record<string, DirectoryListing>>({});
   const [expandedPaths, setExpandedPaths] = useState<Set<string>>(new Set());
   const [fileError, setFileError] = useState<string | null>(null);
+  const [actionStatus, setActionStatus] = useState<string | null>(null);
   const [loadingPath, setLoadingPath] = useState<string | null>(null);
   const [refreshToken, setRefreshToken] = useState(0);
   const [activeWorkspace, setActiveWorkspace] = useState<Workspace | null>(workspace ?? null);
+  const [copiedEntry, setCopiedEntry] = useState<WorkspaceEntry | null>(null);
+  const [mutatingPath, setMutatingPath] = useState<string | null>(null);
 
   useEffect(() => {
     if (workspace) {
       setActiveWorkspace(workspace);
       setDirectories({});
       setExpandedPaths(new Set());
+      setCopiedEntry(null);
       setFileError(null);
       setRefreshToken((prev) => prev + 1);
     }
@@ -3113,6 +3130,128 @@ function FilesTab({ conversationId, workspace, onFileOpen }: FilesTabProps) {
     }
   };
 
+  const copyEntry = (entry: WorkspaceEntry) => {
+    setCopiedEntry(entry);
+    setFileError(null);
+    setActionStatus(`${entry.name} is ready to paste.`);
+  };
+
+  const pasteEntry = async (destinationDirectory: string) => {
+    if (!conversationId || !copiedEntry || mutatingPath) return;
+    setMutatingPath(copiedEntry.path);
+    setFileError(null);
+    setActionStatus(null);
+    try {
+      const result = await copyWorkspaceEntry(
+        conversationId,
+        copiedEntry.path,
+        destinationDirectory,
+      );
+      setRefreshToken((token) => token + 1);
+      setActionStatus(`Created ${result.path}`);
+    } catch (cause) {
+      setFileError(errorMessage(cause, "The workspace entry could not be pasted."));
+    } finally {
+      setMutatingPath(null);
+    }
+  };
+
+  const renameEntry = async (entry: WorkspaceEntry) => {
+    if (!conversationId || mutatingPath) return;
+    const newName = window.prompt("Enter a new name", entry.name)?.trim();
+    if (!newName || newName === entry.name) return;
+    setMutatingPath(entry.path);
+    setFileError(null);
+    setActionStatus(null);
+    try {
+      const newPath = await renameWorkspaceEntry(conversationId, entry.path, newName);
+      if (copiedEntry?.path === entry.path) {
+        setCopiedEntry({ ...copiedEntry, name: newName, path: newPath });
+      } else if (copiedEntry?.path.startsWith(`${entry.path}/`)) {
+        setCopiedEntry({
+          ...copiedEntry,
+          path: `${newPath}${copiedEntry.path.slice(entry.path.length)}`,
+        });
+      }
+      setRefreshToken((token) => token + 1);
+      setActionStatus(`Renamed to ${newPath}`);
+    } catch (cause) {
+      setFileError(errorMessage(cause, "The workspace entry could not be renamed."));
+    } finally {
+      setMutatingPath(null);
+    }
+  };
+
+  const deleteEntry = async (entry: WorkspaceEntry) => {
+    if (!conversationId || mutatingPath) return;
+    const description = entry.kind === "directory" ? "folder and everything inside it" : "file";
+    if (!window.confirm(`Delete ${description} “${entry.name}”? This cannot be undone.`)) return;
+    setMutatingPath(entry.path);
+    setFileError(null);
+    setActionStatus(null);
+    try {
+      await deleteWorkspaceEntry(conversationId, entry.path);
+      if (copiedEntry?.path === entry.path || copiedEntry?.path.startsWith(`${entry.path}/`)) {
+        setCopiedEntry(null);
+      }
+      setRefreshToken((token) => token + 1);
+      setActionStatus(`Deleted ${entry.name}`);
+    } catch (cause) {
+      setFileError(errorMessage(cause, "The workspace entry could not be deleted."));
+    } finally {
+      setMutatingPath(null);
+    }
+  };
+
+  const entryActions = (entry: WorkspaceEntry) => {
+    const parent = entry.path.includes("/") ? entry.path.slice(0, entry.path.lastIndexOf("/")) : "";
+    const pasteDestination = entry.kind === "directory" ? entry.path : parent;
+    return (
+      <div className="flex shrink-0 items-center gap-0.5 pr-1">
+        <button
+          type="button"
+          aria-label={`Copy ${entry.name}`}
+          title={`Copy ${entry.name}`}
+          disabled={mutatingPath !== null}
+          onClick={() => copyEntry(entry)}
+          className="text-muted-foreground hover:bg-surface-2 hover:text-foreground rounded p-1 disabled:opacity-40"
+        >
+          <Copy size={12} />
+        </button>
+        <button
+          type="button"
+          aria-label={`Paste into ${entry.kind === "directory" ? entry.name : "parent folder of " + entry.name}`}
+          title={`Paste into ${entry.kind === "directory" ? entry.name : "parent folder"}`}
+          disabled={!copiedEntry || mutatingPath !== null}
+          onClick={() => void pasteEntry(pasteDestination)}
+          className="text-muted-foreground hover:bg-surface-2 hover:text-foreground rounded p-1 disabled:opacity-40"
+        >
+          <ClipboardPaste size={12} />
+        </button>
+        <button
+          type="button"
+          aria-label={`Rename ${entry.name}`}
+          title={`Rename ${entry.name}`}
+          disabled={mutatingPath !== null}
+          onClick={() => void renameEntry(entry)}
+          className="text-muted-foreground hover:bg-surface-2 hover:text-foreground rounded p-1 disabled:opacity-40"
+        >
+          <Pencil size={12} />
+        </button>
+        <button
+          type="button"
+          aria-label={`Delete ${entry.name}`}
+          title={`Delete ${entry.name}`}
+          disabled={mutatingPath !== null}
+          onClick={() => void deleteEntry(entry)}
+          className="text-muted-foreground rounded p-1 hover:bg-rose-500/15 hover:text-rose-400 disabled:opacity-40"
+        >
+          <Trash2 size={12} />
+        </button>
+      </div>
+    );
+  };
+
   const renderEntries = (listed: WorkspaceEntry[], depth: number) =>
     listed.map((entry) => {
       if (entry.kind === "directory") {
@@ -3121,20 +3260,23 @@ function FilesTab({ conversationId, workspace, onFileOpen }: FilesTabProps) {
         const childrenReady = Boolean(children) && children?.token === refreshToken;
         return (
           <li key={entry.path}>
-            <button
-              type="button"
-              aria-expanded={isExpanded}
-              onClick={() => toggleDirectory(entry)}
-              style={{ paddingLeft: `${depth * 12 + 6}px` }}
-              className="text-foreground/80 hover:bg-surface-1 flex w-full items-center gap-1.5 rounded-md py-1.5 pr-2 text-left text-[11px] transition"
-            >
-              <ChevronRight
-                size={12}
-                className={`text-muted-foreground shrink-0 transition-transform ${isExpanded ? "rotate-90" : ""}`}
-              />
-              <Folder size={13} className="text-primary shrink-0" />
-              <span className="truncate">{entry.name}</span>
-            </button>
+            <div className="group hover:bg-surface-1 flex items-center rounded-md">
+              <button
+                type="button"
+                aria-expanded={isExpanded}
+                onClick={() => toggleDirectory(entry)}
+                style={{ paddingLeft: `${depth * 12 + 6}px` }}
+                className="text-foreground/80 flex min-w-0 flex-1 items-center gap-1.5 py-1.5 pr-1 text-left text-[11px] transition"
+              >
+                <ChevronRight
+                  size={12}
+                  className={`text-muted-foreground shrink-0 transition-transform ${isExpanded ? "rotate-90" : ""}`}
+                />
+                <Folder size={13} className="text-primary shrink-0" />
+                <span className="truncate">{entry.name}</span>
+              </button>
+              {entryActions(entry)}
+            </div>
             {isExpanded ? (
               childrenReady ? (
                 children && children.entries.length > 0 ? (
@@ -3158,16 +3300,19 @@ function FilesTab({ conversationId, workspace, onFileOpen }: FilesTabProps) {
       }
       return (
         <li key={entry.path}>
-          <button
-            type="button"
-            onClick={() => void openFile(entry)}
-            disabled={loadingPath !== null}
-            style={{ paddingLeft: `${depth * 12 + 20}px` }}
-            className="text-foreground/70 hover:bg-surface-1 hover:text-foreground flex w-full items-center gap-1.5 rounded-md py-1.5 pr-2 text-left text-[11px] transition"
-          >
-            <FileText size={13} className="text-muted-foreground shrink-0" />
-            <span className="truncate">{entry.name}</span>
-          </button>
+          <div className="group hover:bg-surface-1 flex items-center rounded-md">
+            <button
+              type="button"
+              onClick={() => void openFile(entry)}
+              disabled={loadingPath !== null}
+              style={{ paddingLeft: `${depth * 12 + 20}px` }}
+              className="text-foreground/70 hover:text-foreground flex min-w-0 flex-1 items-center gap-1.5 py-1.5 pr-1 text-left text-[11px] transition"
+            >
+              <FileText size={13} className="text-muted-foreground shrink-0" />
+              <span className="truncate">{entry.name}</span>
+            </button>
+            {entryActions(entry)}
+          </div>
         </li>
       );
     });
@@ -3193,6 +3338,25 @@ function FilesTab({ conversationId, workspace, onFileOpen }: FilesTabProps) {
           ) : null}
           <span className="text-foreground font-semibold">{namePart || "Workspace"}</span>
         </span>
+        {copiedEntry ? (
+          <span
+            className="text-muted-foreground max-w-24 truncate text-[9px]"
+            title={`Copied: ${copiedEntry.path}`}
+          >
+            Copied: {copiedEntry.name}
+          </span>
+        ) : null}
+        <button
+          type="button"
+          aria-label="Paste into workspace root"
+          title="Paste into workspace root"
+          disabled={!copiedEntry || mutatingPath !== null}
+          onClick={() => void pasteEntry("")}
+          className="text-muted-foreground hover:bg-surface-1 hover:text-foreground flex shrink-0 items-center gap-1 rounded-md p-1 text-[10px] disabled:opacity-40"
+        >
+          <ClipboardPaste size={12} />
+          <span>Paste</span>
+        </button>
         <button
           type="button"
           aria-label="Refresh the workspace files"
@@ -3241,6 +3405,14 @@ function FilesTab({ conversationId, workspace, onFileOpen }: FilesTabProps) {
       {fileError ? (
         <p role="alert" className="border-t border-rose-500/20 px-3 py-2 text-xs text-rose-400">
           {fileError}
+        </p>
+      ) : null}
+      {actionStatus ? (
+        <p
+          role="status"
+          className="border-border-subtle text-muted-foreground border-t px-3 py-1.5 text-[10px]"
+        >
+          {actionStatus}
         </p>
       ) : null}
       {!loadingPath && !fileError ? (

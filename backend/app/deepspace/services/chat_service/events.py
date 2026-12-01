@@ -365,11 +365,35 @@ class _EventsMixin:
                 continue
             tool_name = str(step.get("toolName") or step.get("tool_name") or "").strip().lower()
             tool_input = step.get("toolInput") or step.get("tool_input")
+            tool_output = step.get("toolOutput") or step.get("tool_output")
             if isinstance(tool_input, dict):
                 if tool_name == "present":
-                    raw_paths = tool_input.get("paths")
-                    if isinstance(raw_paths, list):
-                        presented_paths.extend(str(p) for p in raw_paths if p)
+                    # The input may contain rejected paths. Trust the tool's
+                    # accepted-path result when one was recorded.
+                    accepted: list[str] | None = None
+                    if isinstance(tool_output, str) and tool_output.lstrip().startswith("{"):
+                        try:
+                            import json
+
+                            parsed_present = json.loads(tool_output)
+                        except ValueError:
+                            parsed_present = None
+                        if isinstance(parsed_present, dict):
+                            raw_accepted = parsed_present.get("presented_paths")
+                            if isinstance(raw_accepted, list):
+                                accepted = [str(path) for path in raw_accepted if path]
+                            elif isinstance(parsed_present.get("deliverables"), list):
+                                accepted = [
+                                    str(item["path"])
+                                    for item in parsed_present["deliverables"]
+                                    if isinstance(item, dict) and item.get("path")
+                                ]
+                    if accepted is not None:
+                        presented_paths.extend(accepted)
+                    elif not tool_output:
+                        raw_paths = tool_input.get("paths")
+                        if isinstance(raw_paths, list):
+                            presented_paths.extend(str(p) for p in raw_paths if p)
                 elif tool_name in file_tool_names:
                     for key in ("path", "file_path", "target_file", "output_path", "destination"):
                         raw_path = tool_input.get(key)
@@ -380,7 +404,6 @@ class _EventsMixin:
                         if isinstance(raw_list, list):
                             touched_paths.extend(str(item) for item in raw_list if item)
 
-            tool_output = step.get("toolOutput") or step.get("tool_output")
             if isinstance(tool_output, str) and tool_output.lstrip().startswith("{"):
                 try:
                     import json

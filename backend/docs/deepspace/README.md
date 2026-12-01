@@ -95,6 +95,8 @@ for** section names those boundaries and the checks that provide evidence.
 | 69 | [SSH Helper Runtime](69-ssh-helper-runtime.md) | Remote sandbox, stream security, helper protocol, remote filesystem/terminal. |
 | 70 | [Spill Policy](70-spill-policy.md) | Thresholds, retention, object storage, spill read/session tools. |
 | 71 | [Reasoning Capability Discovery](71-reasoning-capability-discovery.md) | Per-model metadata, durable cache, provider defaults, and native effort serialization. |
+| 72 | [Auto-Formatter, MCP Events, Worktrees & Voice](72-formatter-mcp-events-worktree-voice.md) | Post-edit formatting, live MCP events, git worktree isolation, and voice dictation. |
+| 73 | [Media Gen, Multi-File Patch, Persistent PTYs & Figma](73-media-patch-pty-figma-renderers.md) | Image/video generation, `apply_patch`, daemonized PTYs, inline renderers, and Figma plugin. |
 
 ## Where to start
 

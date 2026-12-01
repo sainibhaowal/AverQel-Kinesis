@@ -557,7 +557,8 @@ def test_the_session_environment_omits_the_deployment_secrets(
     assert all(not name.startswith("AKS_") for name in env)
     assert env["HOME"] == str(workspace)
     assert env["TMPDIR"].startswith(str(workspace))
-    assert env["PS1"] == r"\u@\h:$(pwd)\$ "
+    assert env["PS1"] == r"\[\e[01;32m\]\u@\h\[\e[00m\]:\[\e[01;34m\]$(pwd)\[\e[00m\]\$ "
+    assert env["COLORTERM"] == "truecolor"
     assert env["DEEPSPACE_SHELL"] == "1"
     assert env["DEEPSPACE_SANDBOX"] == "1"
 

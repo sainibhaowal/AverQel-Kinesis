@@ -85,6 +85,8 @@ next-env.d.ts
 !/applications/desktop/assets/**
 # Generated from canonical frontend brand files by the desktop packaging script.
 /applications/desktop/assets/brand/
+# Staged from the root Apache license before desktop packaging and installer tests.
+/applications/desktop/assets/LICENSE
 /applications/linux/
 /runtime/
 /Runtime/

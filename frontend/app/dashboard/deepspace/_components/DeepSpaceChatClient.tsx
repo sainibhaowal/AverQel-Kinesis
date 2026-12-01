@@ -2551,12 +2551,7 @@ export default function DeepSpaceChatClient({
         });
       });
     }
-  }, [
-    activeConversationId,
-    loadConversation,
-    loadQueueState,
-    loadQueuedTurns,
-  ]);
+  }, [activeConversationId, loadConversation, loadQueueState, loadQueuedTurns]);
 
   useEffect(() => {
     if (
@@ -3786,7 +3781,30 @@ export default function DeepSpaceChatClient({
   const selectedConversationLoadFailed = Boolean(
     isConversationSwitching && historyLoadErrorId === activeConversationId,
   );
-  const contextUsedTokens = latestAssistant?.metrics?.contextUsedTokens ?? null;
+  const latestMetricsAssistant = [...state.messages]
+    .reverse()
+    .find(
+      (msg) =>
+        msg.role === "assistant" &&
+        (msg.metrics?.contextUsedTokens != null ||
+          msg.metrics?.requestInputTokens != null ||
+          msg.metrics?.sessionTotalTokens != null ||
+          msg.metrics?.providerUsage?.usage_source === "provider"),
+    );
+  const metricsSource =
+    latestAssistant?.metrics?.contextUsedTokens != null ||
+    latestAssistant?.metrics?.requestInputTokens != null ||
+    latestAssistant?.metrics?.providerUsage?.usage_source === "provider"
+      ? latestAssistant
+      : (latestMetricsAssistant ?? latestAssistant);
+  const rawContextUsed = metricsSource?.metrics?.contextUsedTokens ?? null;
+  const fallbackRequestInput = metricsSource?.metrics?.requestInputTokens ?? null;
+  const contextUsedTokens =
+    rawContextUsed !== null && rawContextUsed > 0
+      ? rawContextUsed
+      : fallbackRequestInput !== null && fallbackRequestInput > 0
+        ? fallbackRequestInput
+        : rawContextUsed;
   // Show the request budget live: while typing, include the unsent prompt; while
   // streaming, include the assistant tokens arriving in the current turn. The
   // persisted backend metric remains the exact serialized request estimate.
@@ -3849,7 +3867,11 @@ export default function DeepSpaceChatClient({
     if (normalized.includes("nemotron35lightning")) {
       return 262_144;
     }
-    if (normalized.includes("nemotron3nano") || normalized.includes("nemotronnano") || normalized.includes("nemotron")) {
+    if (
+      normalized.includes("nemotron3nano") ||
+      normalized.includes("nemotronnano") ||
+      normalized.includes("nemotron")
+    ) {
       return 256_000;
     }
     if (normalized.startsWith("minimaxm3")) return 262_144;
@@ -3864,7 +3886,11 @@ export default function DeepSpaceChatClient({
     if (normalized.startsWith("deepseekr1") || normalized.startsWith("deepseekv3")) {
       return 64_000;
     }
-    if (normalized.startsWith("gemini25") || normalized.startsWith("gemini3") || normalized.startsWith("gemini4")) {
+    if (
+      normalized.startsWith("gemini25") ||
+      normalized.startsWith("gemini3") ||
+      normalized.startsWith("gemini4")
+    ) {
       return 1_048_576;
     }
     if (normalized.startsWith("gemma3") || normalized.startsWith("gemma4")) return 128_000;
@@ -3884,19 +3910,6 @@ export default function DeepSpaceChatClient({
     latestAssistant?.metrics?.contextLimit ??
     state.lastContextLimit ??
     verifiedClientContextLimit(effectiveModelName);
-  const latestMetricsAssistant = [...state.messages]
-    .reverse()
-    .find(
-      (msg) =>
-        msg.role === "assistant" &&
-        (msg.metrics?.contextUsedTokens != null ||
-          msg.metrics?.sessionTotalTokens != null ||
-          msg.metrics?.providerUsage?.usage_source === "provider"),
-    );
-  const metricsSource = latestAssistant?.metrics?.contextUsedTokens != null ||
-    latestAssistant?.metrics?.providerUsage?.usage_source === "provider"
-    ? latestAssistant
-    : latestMetricsAssistant ?? latestAssistant;
   const contextRemainingTokens = metricsSource?.metrics?.contextRemainingTokens ?? null;
   const safeRemainingTokens = metricsSource?.metrics?.safeRemainingTokens ?? null;
   const sessionInputTokens = metricsSource?.metrics?.sessionInputTokens ?? null;
@@ -3927,11 +3940,7 @@ export default function DeepSpaceChatClient({
   const rawContextStatus = latestAssistant?.metrics?.contextStatus ?? null;
   const contextCompacted = latestAssistant?.metrics?.contextCompacted ?? false;
   const contextStatus = (() => {
-    if (
-      contextLimit &&
-      contextLimit > 0 &&
-      (!rawContextStatus || rawContextStatus === "unknown")
-    ) {
+    if (contextLimit && contextLimit > 0 && (!rawContextStatus || rawContextStatus === "unknown")) {
       if (contextCompacted) return "compacted";
       const ratio = (liveContextUsedTokens ?? 0) / contextLimit;
       if (ratio >= 0.95) return "emergency";
@@ -3977,7 +3986,8 @@ export default function DeepSpaceChatClient({
         const turn = msg.metrics?.providerTurnUsage;
         const round = msg.metrics?.providerUsage;
         reasoningTokens += Number(turn?.reasoning_tokens ?? round?.reasoning_tokens ?? 0) || 0;
-        cacheReadTokens += Number(turn?.cached_input_tokens ?? round?.cached_input_tokens ?? 0) || 0;
+        cacheReadTokens +=
+          Number(turn?.cached_input_tokens ?? round?.cached_input_tokens ?? 0) || 0;
         cacheWriteTokens +=
           Number(turn?.cache_write_input_tokens ?? round?.cache_write_input_tokens ?? 0) || 0;
         totalCostUsd += Number(turn?.cost_usd ?? round?.cost_usd ?? 0) || 0;
@@ -3986,10 +3996,7 @@ export default function DeepSpaceChatClient({
     const firstMsg = state.messages[0];
     const lastMsg = state.messages[state.messages.length - 1];
     return {
-      providerName:
-        selectedModel?.providerName ??
-        latestAssistant?.metrics?.providerType ??
-        null,
+      providerName: selectedModel?.providerName ?? latestAssistant?.metrics?.providerType ?? null,
       modelName: effectiveModelName ?? selectedModel?.modelName ?? null,
       messageCount: state.messages.length,
       userMessageCount,

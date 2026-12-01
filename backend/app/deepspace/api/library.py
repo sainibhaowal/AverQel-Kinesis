@@ -952,28 +952,31 @@ async def create_library_upload(
     parent_id = _parse_optional_uuid(payload.parent_folder_id, "parent_folder_id")
     if parent_id:
         _owned_folder(db=db, auth=auth, conversation_id=conversation_id, folder_id=parent_id)
-    duplicate_query = select(DeepSpaceWorkspaceFile.id).where(
+    upload_name = payload.name
+    existing_names_query = select(DeepSpaceWorkspaceFile.name).where(
         DeepSpaceWorkspaceFile.tenant_id == auth.tenant_id,
         DeepSpaceWorkspaceFile.user_id == auth.user_id,
         DeepSpaceWorkspaceFile.conversation_id == conversation_id,
-        DeepSpaceWorkspaceFile.name == payload.name,
     )
-    duplicate_query = duplicate_query.where(
+    existing_names_query = existing_names_query.where(
         DeepSpaceWorkspaceFile.parent_folder_id.is_(None)
         if parent_id is None
         else DeepSpaceWorkspaceFile.parent_folder_id == parent_id
     )
-    if db.execute(duplicate_query).scalar_one_or_none() is not None:
-        raise ApiError(
-            code="IDEMPOTENCY_CONFLICT",
-            message="A file with that name already exists in this workspace.",
-            status_code=409,
-        )
+    existing_names = set(db.execute(existing_names_query).scalars().all())
+    if upload_name in existing_names:
+        stem, dot, ext = upload_name.rpartition(".")
+        base_stem = stem if dot else upload_name
+        suffix = f".{ext}" if dot else ""
+        counter = 2
+        while f"{base_stem} ({counter}){suffix}" in existing_names:
+            counter += 1
+        upload_name = f"{base_stem} ({counter}){suffix}"
     content_type = payload.content_type
     # Browsers commonly report unknown/legacy files as octet-stream. Prefer a
     # deterministic extension mapping so valid Office, data, and media files
     # retain their real type and can be extracted/previewed correctly.
-    inferred_content_type = _content_type_for_name(payload.name)
+    inferred_content_type = _content_type_for_name(upload_name)
     if content_type == "application/octet-stream" or content_type not in _LIBRARY_CONTENT_TYPES:
         if inferred_content_type != "text/plain" or content_type not in _LIBRARY_CONTENT_TYPES:
             content_type = inferred_content_type
@@ -1017,7 +1020,7 @@ async def create_library_upload(
         user_id=auth.user_id,
         conversation_id=conversation_id,
         parent_folder_id=parent_id,
-        filename=payload.name,
+        filename=upload_name,
         content_type=content_type,
         expected_size=payload.size_bytes,
         chunk_size=_LIBRARY_UPLOAD_CHUNK_SIZE,

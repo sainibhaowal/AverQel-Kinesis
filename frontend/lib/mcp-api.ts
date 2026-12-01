@@ -536,3 +536,31 @@ export function deleteComposioSettings(): Promise<ComposioSettingsResponse> {
     method: "DELETE",
   });
 }
+
+export interface MCPLiveEventItem {
+  id: string;
+  server: string;
+  event: string;
+  description: string | null;
+  args: Record<string, unknown> | null;
+  data: unknown;
+  created_at: string;
+}
+
+export function listLiveMCPEvents(
+  server?: string,
+  limit = 50,
+): Promise<{ events: MCPLiveEventItem[]; count: number }> {
+  const params = new URLSearchParams({ limit: String(limit) });
+  if (server) params.set("server", server);
+  return request<{ events: MCPLiveEventItem[]; count: number }>(`/mcp/events?${params.toString()}`);
+}
+
+export function clearLiveMCPEvents(server?: string): Promise<{ cleared: number }> {
+  const params = new URLSearchParams();
+  if (server) params.set("server", server);
+  const qs = params.toString();
+  return request<{ cleared: number }>(`/mcp/events${qs ? `?${qs}` : ""}`, {
+    method: "DELETE",
+  });
+}

@@ -105,6 +105,7 @@ describe("DeepSpaceSidePanel", () => {
         return jsonResponse({
           entries: [
             { name: "src", path: "src", kind: "directory", size_bytes: 0 },
+            { name: "docs", path: "docs", kind: "directory", size_bytes: 0 },
             { name: "README.md", path: "README.md", kind: "file", size_bytes: 42 },
           ],
         });
@@ -205,6 +206,84 @@ describe("DeepSpaceSidePanel", () => {
         ([url]) => url === "/deepspace/chats/conv-1/workspace/file?path=README.md",
       ),
     ).toBe(true);
+  });
+
+  it("keeps copy, paste, rename, and delete actions available on workspace entries", async () => {
+    fetchWithAuthMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === "/deepspace/chats/conv-1/workspace/copy" && init?.method === "POST") {
+        return jsonResponse({ path: "README (copy).md", kind: "file" });
+      }
+      if (url === "/deepspace/chats/conv-1/workspace/entry" && init?.method === "PATCH") {
+        return jsonResponse({ path: "NOTES.md" });
+      }
+      if (url === "/deepspace/chats/conv-1/workspace/entry" && init?.method === "DELETE") {
+        return jsonResponse({ deleted: "file", path: "README.md" });
+      }
+      if (url.startsWith("/deepspace/chats/conv-1/workspace/tree")) {
+        return jsonResponse({
+          entries: [
+            { name: "src", path: "src", kind: "directory", size_bytes: 0 },
+            { name: "docs", path: "docs", kind: "directory", size_bytes: 0 },
+            { name: "README.md", path: "README.md", kind: "file", size_bytes: 42 },
+          ],
+        });
+      }
+      if (url === "/deepspace/chats/conv-1/workspace") {
+        return jsonResponse({ workspace: null });
+      }
+      return jsonResponse({});
+    });
+    vi.spyOn(window, "prompt").mockReturnValue("NOTES.md");
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+
+    renderPanel({ conversationId: "conv-1", open: true, onClose: vi.fn() });
+    await screen.findByRole("button", { name: "README.md" });
+
+    fireEvent.click(screen.getByRole("button", { name: "Copy README.md" }));
+    expect(await screen.findByText("README.md is ready to paste.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Paste into workspace root" }));
+    await waitFor(() =>
+      expect(fetchWithAuthMock).toHaveBeenCalledWith(
+        "/deepspace/chats/conv-1/workspace/copy",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({ source_path: "README.md", destination_directory: "" }),
+        }),
+      ),
+    );
+
+    fireEvent.click(await screen.findByRole("button", { name: "Copy src" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Paste into docs" }));
+    await waitFor(() =>
+      expect(fetchWithAuthMock).toHaveBeenCalledWith(
+        "/deepspace/chats/conv-1/workspace/copy",
+        expect.objectContaining({
+          method: "POST",
+          body: JSON.stringify({ source_path: "src", destination_directory: "docs" }),
+        }),
+      ),
+    );
+
+    await screen.findByRole("button", { name: "Rename README.md" });
+    fireEvent.click(screen.getByRole("button", { name: "Rename README.md" }));
+    await waitFor(() =>
+      expect(fetchWithAuthMock).toHaveBeenCalledWith(
+        "/deepspace/chats/conv-1/workspace/entry",
+        expect.objectContaining({
+          method: "PATCH",
+          body: JSON.stringify({ path: "README.md", new_name: "NOTES.md" }),
+        }),
+      ),
+    );
+
+    await screen.findByRole("button", { name: "Delete README.md" });
+    fireEvent.click(screen.getByRole("button", { name: "Delete README.md" }));
+    await waitFor(() =>
+      expect(fetchWithAuthMock).toHaveBeenCalledWith(
+        "/deepspace/chats/conv-1/workspace/entry",
+        expect.objectContaining({ method: "DELETE", body: JSON.stringify({ path: "README.md" }) }),
+      ),
+    );
   });
 
   it("lists the terminal sessions and attaches a real interactive stream", async () => {

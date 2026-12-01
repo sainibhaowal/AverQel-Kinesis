@@ -35,6 +35,7 @@ from app.deepspace.services.filesystem import (
     FileSystemRefusalError,
     get_filesystem_service,
 )
+from app.deepspace.services.formatter import format_file_if_enabled
 from app.deepspace.services.tool_registry import ToolArguments
 from app.deepspace.services.tools._base import (
     NativeToolSpec,
@@ -468,6 +469,37 @@ def _observe_written_file(fs: Any, context: ToolContext, path: str, version: str
         )
 
 
+async def _finalize_written_file(
+    fs: Any,
+    context: ToolContext,
+    *,
+    absolute_path: Path,
+    relative_path: str,
+    before: str,
+    response: dict[str, Any],
+    initial_version: str | None,
+) -> dict[str, Any]:
+    """Run post-edit auto-formatting, update version/stats if changed, and attach diff."""
+    workspace_root = getattr(fs, "root", None) or context.workspace_root
+    outcome = await format_file_if_enabled(absolute_path, workspace_root=workspace_root)
+    version = initial_version
+    if outcome.changed and absolute_path.is_file():
+        raw = absolute_path.read_bytes()
+        version = hashlib.sha256(raw).hexdigest()
+        text = raw.decode("utf-8", errors="replace")
+        response["size_bytes"] = len(raw)
+        response["line_count"] = len(text.splitlines())
+        response["version"] = version
+    response["formatted"] = outcome.formatted
+    if outcome.formatter is not None:
+        response["formatter"] = outcome.formatter
+    _observe_written_file(fs, context, relative_path, version)
+    after = _read_text_for_diff(absolute_path)
+    if after is not None:
+        response["diff"] = _diff_metadata(relative_path, before, after)
+    return response
+
+
 async def _fs_write(arguments: dict[str, Any], context: ToolContext) -> dict[str, Any]:
     """Create, overwrite, or append to a workspace text file."""
     fs = get_filesystem_service(context)
@@ -485,7 +517,6 @@ async def _fs_write(arguments: dict[str, Any], context: ToolContext) -> dict[str
                 str(arguments.get("mode") or "overwrite"),
             ),
         )
-        _observe_written_file(fs, context, result.path, result.version)
         response = {
             "status": "ok",
             "path": result.path,
@@ -495,10 +526,15 @@ async def _fs_write(arguments: dict[str, Any], context: ToolContext) -> dict[str
             "line_count": result.line_count,
             "version": result.version,
         }
-        after = _read_text_for_diff(resolved.absolute)
-        if after is not None:
-            response["diff"] = _diff_metadata(result.path, before, after)
-        return response
+        return await _finalize_written_file(
+            fs,
+            context,
+            absolute_path=resolved.absolute,
+            relative_path=result.path,
+            before=before,
+            response=response,
+            initial_version=result.version,
+        )
     except FileSystemRefusalError as e:
         return _filesystem_mutation_refusal(e)
 
@@ -570,11 +606,15 @@ async def _fs_edit(arguments: dict[str, Any], context: ToolContext) -> dict[str,
             response["new_path"] = result.new_path
             response["renamed_from"] = result.path
             return response
-        _observe_written_file(fs, context, result.path, result.version)
-        after = _read_text_for_diff(resolved.absolute)
-        if after is not None:
-            response["diff"] = _diff_metadata(result.path, before, after)
-        return response
+        return await _finalize_written_file(
+            fs,
+            context,
+            absolute_path=resolved.absolute,
+            relative_path=result.path,
+            before=before,
+            response=response,
+            initial_version=result.version,
+        )
     except FileSystemRefusalError as e:
         return _filesystem_mutation_refusal(e)
 
@@ -607,7 +647,6 @@ async def _fs_str_replace(arguments: dict[str, Any], context: ToolContext) -> di
             replace_all=bool(arguments.get("replace_all")),
             expected_version=arguments.get("expected_version"),
         )
-        _observe_written_file(fs, context, result.path, result.version)
         response = {
             "status": "ok",
             "path": result.path,
@@ -616,10 +655,15 @@ async def _fs_str_replace(arguments: dict[str, Any], context: ToolContext) -> di
             "line_count": result.line_count,
             "version": result.version,
         }
-        after = _read_text_for_diff(resolved.absolute)
-        if after is not None:
-            response["diff"] = _diff_metadata(result.path, before, after)
-        return response
+        return await _finalize_written_file(
+            fs,
+            context,
+            absolute_path=resolved.absolute,
+            relative_path=result.path,
+            before=before,
+            response=response,
+            initial_version=result.version,
+        )
     except FileSystemRefusalError as e:
         if e.code == "AMBIGUOUS":
             return {

@@ -38,7 +38,7 @@ function openReasoningMenu(model: {
       onStop={vi.fn()}
     />,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Choose reasoning effort" }));
+  fireEvent.click(screen.getByRole("button", { name: /^Reasoning effort:/ }));
   return onReasoningEffortChange;
 }
 
@@ -56,8 +56,9 @@ describe("custom provider reasoning options", () => {
 
     openReasoningMenu({ reasoningCapabilitiesKnown: false });
 
-    expect(screen.getByRole("button", { name: "Choose reasoning effort" })).toHaveTextContent(
-      "Think Auto",
+    expect(screen.getByRole("button", { name: /^Reasoning effort:/ })).toHaveAttribute(
+      "aria-label",
+      "Reasoning effort: Auto",
     );
     expect(screen.getByRole("button", { name: "Provider default" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Low" })).not.toBeInTheDocument();
@@ -108,8 +109,9 @@ describe("custom provider reasoning options", () => {
 
     openReasoningMenu(model);
 
-    expect(screen.getByRole("button", { name: "Choose reasoning effort" })).toHaveTextContent(
-      "Think On · Default",
+    expect(screen.getByRole("button", { name: /^Reasoning effort:/ })).toHaveAttribute(
+      "aria-label",
+      "Reasoning effort: On · Default",
     );
     expect(
       screen.getByRole("button", { name: "Provider default (always on)" }),

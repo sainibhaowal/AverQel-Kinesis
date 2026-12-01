@@ -61,7 +61,6 @@ export default function RootLayout({
     >
       <head>
         <meta httpEquiv="Content-Security-Policy" content={contentSecurityPolicy} />
-        <link rel="preload" as="image" href="/brand/AntiAtom_Icon.svg" type="image/svg+xml" />
       </head>
       <body className="antialiased" suppressHydrationWarning>
         <div id="averqel-electron-titlebar-spacer" aria-hidden="true" style={{ display: "none" }} />

@@ -297,6 +297,20 @@ def _request_catalog_refresh(server: MCPServer, tenant_id: uuid.UUID) -> None:
         logger.warning("Unable to schedule MCP catalog refresh for %s", server.id, exc_info=True)
 
 
+def _refresh_catalog_inline(server: MCPServer, tenant_id: uuid.UUID) -> None:
+    """Synchronously populate an empty catalog in a worker thread for immediate readiness."""
+    try:
+        from concurrent.futures import ThreadPoolExecutor
+
+        from app.integrations.workers.tasks_mcp import refresh_server_catalog
+
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            future = pool.submit(refresh_server_catalog, str(server.id), str(tenant_id))
+            future.result(timeout=12)
+    except Exception:  # noqa: BLE001
+        logger.warning("Inline MCP catalog refresh failed for %s", server.id, exc_info=True)
+
+
 def _safe_function_name(value: str) -> str:
     normalized = re.sub(r"[^a-zA-Z0-9_-]+", "_", value).strip("_") or "tool"
     return normalized[:48]
@@ -393,8 +407,21 @@ class DeepSpaceMCPBridge:
             if not provider_available:
                 continue
 
-            config = server.config if isinstance(server.config, dict) else {}
+            raw_config = getattr(server, "config", None)
+            config = raw_config if isinstance(raw_config, dict) else {}
             cached_tools = config.get("mcp_tools_cache")
+            if not isinstance(cached_tools, list):
+                _refresh_catalog_inline(server, auth.tenant_id)
+                refreshed = self.db.execute(
+                    select(MCPServer)
+                    .execution_options(populate_existing=True)
+                    .where(MCPServer.id == server.id, MCPServer.tenant_id == auth.tenant_id)
+                ).scalar_one_or_none()
+                if refreshed is not None:
+                    server = refreshed
+                    raw_config = getattr(server, "config", None)
+                    config = raw_config if isinstance(raw_config, dict) else {}
+                    cached_tools = config.get("mcp_tools_cache")
             if not isinstance(cached_tools, list):
                 continue
             if not mcp_catalog_is_fresh(server, max_age_seconds=max_age):
@@ -461,6 +488,19 @@ class DeepSpaceMCPBridge:
             return MCPToolPolicyDecision(False, reason="MCP connection database check failed.")
         if server is None:
             return MCPToolPolicyDecision(False, reason="MCP connection is no longer available.")
+        raw_config = getattr(server, "config", None)
+        config = raw_config if isinstance(raw_config, dict) else {}
+        cached_tools = config.get("mcp_tools_cache")
+        if isinstance(cached_tools, list):
+            available_names = {
+                str(item.get("name") or "").strip()
+                for item in cached_tools
+                if isinstance(item, dict)
+            }
+            if binding.raw_name not in available_names:
+                return MCPToolPolicyDecision(
+                    False, reason="MCP tool catalog changed; tool is no longer available."
+                )
         decision = evaluate_mcp_tool_policy(
             db=self.db,
             server=server,
@@ -469,9 +509,10 @@ class DeepSpaceMCPBridge:
             user_id=auth.user_id,
             conversation_id=conversation_id,
             tool=binding.catalog,
-            expected_catalog_revision=binding.catalog_revision,
             # Catalog freshness is handled with stale-while-revalidate during
-            # discovery.  Do not reject a connected tool between refreshes.
+            # discovery.  Do not reject a connected tool between refreshes as
+            # long as the tool still exists in the refreshed catalog.
+            expected_catalog_revision=None,
             max_age_seconds=None,
         )
         if (

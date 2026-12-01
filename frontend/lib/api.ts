@@ -456,6 +456,7 @@ export async function fetchWithAuth(
   options: RequestInit & {
     _isRetry?: boolean;
     _skipAuthRefresh?: boolean;
+    _suppressGlobalErrorToast?: boolean;
     _serviceBusyRetryCount?: number;
     timeoutMs?: number;
     silentTimeout?: boolean;
@@ -465,6 +466,7 @@ export async function fetchWithAuth(
   const {
     _isRetry,
     _skipAuthRefresh,
+    _suppressGlobalErrorToast = false,
     _serviceBusyRetryCount = 0,
     timeoutMs,
     silentTimeout,
@@ -537,7 +539,12 @@ export async function fetchWithAuth(
   ) {
     const refreshedToken = await refreshAccessToken(tenantId);
     if (refreshedToken) {
-      return fetchWithAuth(endpoint, { ...requestInit, timeoutMs, _isRetry: true });
+      return fetchWithAuth(endpoint, {
+        ...requestInit,
+        timeoutMs,
+        _isRetry: true,
+        _suppressGlobalErrorToast,
+      });
     }
 
     return response;
@@ -580,6 +587,7 @@ export async function fetchWithAuth(
           _serviceBusyRetryCount: _serviceBusyRetryCount + 1,
           timeoutMs,
           silentTimeout,
+          _suppressGlobalErrorToast,
         });
       }
     }
@@ -597,16 +605,20 @@ export async function fetchWithAuth(
           const resetMs = parseInt(resetUnix, 10) * 1000 - Date.now();
           if (resetMs > 0) {
             const seconds = Math.ceil(resetMs / 1000);
-            toast.error(`Too many requests. Please wait ${seconds} seconds.`, {
-              id: "rate-limit-toast", // use fixed ID to prevent spamming
-              duration: resetMs > 4000 ? resetMs : 4000,
-            });
+            if (!_suppressGlobalErrorToast) {
+              toast.error(`Too many requests. Please wait ${seconds} seconds.`, {
+                id: "rate-limit-toast", // use fixed ID to prevent spamming
+                duration: resetMs > 4000 ? resetMs : 4000,
+              });
+            }
             // Recursively update countdown if duration is long? We'll let toast handle static for now,
             // or we could use toast.promise/custom component for a live countdown. A static toast is robust.
             return response;
           }
         }
-        toast.error("Too many requests. Please try again later.", { id: "rate-limit-toast" });
+        if (!_suppressGlobalErrorToast) {
+          toast.error("Too many requests. Please try again later.", { id: "rate-limit-toast" });
+        }
         return response;
       }
 
@@ -622,10 +634,10 @@ export async function fetchWithAuth(
         return response;
       }
 
-      toast.error(errorMessage);
+      if (!_suppressGlobalErrorToast) toast.error(errorMessage);
     } catch {
       // Fallback if not JSON
-      toast.error(`Unexpected Error (${response.status})`);
+      if (!_suppressGlobalErrorToast) toast.error(`Unexpected Error (${response.status})`);
     }
   }
 

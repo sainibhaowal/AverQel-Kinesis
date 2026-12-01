@@ -134,6 +134,7 @@ class SubagentArguments(ToolArguments):
         | None
     ) = None
     backend_config: dict[str, Any] | None = None
+    workspace: Literal["inherit", "worktree"] = "inherit"
 
 
 class SubagentForkArguments(SubagentArguments):
@@ -973,6 +974,27 @@ async def _start_child(
     )
 
     # Build run spec for out-of-process provider
+    resolved_cwd = backend_config.get("cwd") or (
+        context.workspace_root.as_posix() if context.workspace_root else "."
+    )
+    if arguments.get("workspace") == "worktree" and context.workspace_root is not None:
+        try:
+            from app.deepspace.services.worktree import create_worktree
+
+            wt = create_worktree(
+                context.workspace_root,
+                name=f"subagent-{str(child.id)[:8]}",
+                settings=context.settings,
+            )
+            resolved_cwd = wt.directory
+            child.descriptor = {
+                **dict(child.descriptor or {}),
+                "worktreeDirectory": wt.directory,
+                "worktreeBranch": wt.branch,
+            }
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Failed to create subagent git worktree: %s", exc)
+
     run_spec = SubagentRunSpec(
         task=str(arguments["task"]),
         persona=arguments.get("persona"),
@@ -982,8 +1004,7 @@ async def _start_child(
         provider=None if backend_name == "kinesis-sdk" else arguments.get("provider"),
         tool_allow=arguments.get("tool_allow"),
         tool_deny=arguments.get("tool_deny"),
-        cwd=backend_config.get("cwd")
-        or (context.workspace_root.as_posix() if context.workspace_root else "."),
+        cwd=resolved_cwd,
         env=backend_config.get("env") or {},
         depth=depth,
         parent_run_id=context.run_id,
@@ -1452,6 +1473,10 @@ DELEGATION_TOOLS: list[NativeToolSpec] = [
                 max_items=64,
             ),
             "skill_deny": array_property("The skills the child may not see.", max_items=64),
+            "workspace": string_property(
+                "Workspace isolation mode: 'inherit' uses the parent workspace; 'worktree' creates an isolated git worktree.",
+                enum=["inherit", "worktree"],
+            ),
         },
         required=["description", "task"],
         arguments_model=SubagentArguments,

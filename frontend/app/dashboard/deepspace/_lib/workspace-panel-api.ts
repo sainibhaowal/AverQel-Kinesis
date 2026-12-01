@@ -218,6 +218,50 @@ export async function listWorkspaceEntries(
   return result.entries;
 }
 
+/** Copy a workspace file or folder into a workspace directory without overwriting. */
+export async function copyWorkspaceEntry(
+  chatId: string,
+  sourcePath: string,
+  destinationDirectory: string,
+): Promise<{ path: string; kind: WorkspaceEntry["kind"] }> {
+  const payload = await requestJson(`${chatBase(chatId)}/workspace/copy`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      source_path: sourcePath,
+      destination_directory: destinationDirectory,
+    }),
+  });
+  const record = isRecord(payload) ? payload : {};
+  return {
+    path: asString(record.path),
+    kind: record.kind === "directory" ? "directory" : "file",
+  };
+}
+
+/** Rename a workspace file or folder without moving it outside its parent. */
+export async function renameWorkspaceEntry(
+  chatId: string,
+  path: string,
+  newName: string,
+): Promise<string> {
+  const payload = await requestJson(`${chatBase(chatId)}/workspace/entry`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path, new_name: newName }),
+  });
+  return isRecord(payload) ? asString(payload.path) : "";
+}
+
+/** Delete a workspace file or folder. Callers must confirm before invoking. */
+export async function deleteWorkspaceEntry(chatId: string, path: string): Promise<void> {
+  await requestJson(`${chatBase(chatId)}/workspace/entry`, {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ path }),
+  });
+}
+
 /**
  * Read the text content of one workspace file.
  *
@@ -567,4 +611,35 @@ export async function closeTerminal(
   );
   const record = isRecord(payload) ? payload : {};
   return { closed: record.closed === true };
+}
+
+export interface PersistedTerminalSession {
+  session_id: string;
+  shell: string;
+  pty: boolean;
+  cwd: string;
+  pid: number;
+  pid_alive?: boolean;
+  created_at: string;
+}
+
+export async function listPersistedTerminals(chatId: string): Promise<PersistedTerminalSession[]> {
+  const payload = await requestJson(`${chatBase(chatId)}/terminals/persisted`);
+  const record = isRecord(payload) ? payload : {};
+  return Array.isArray(record.sessions) ? (record.sessions as PersistedTerminalSession[]) : [];
+}
+
+export async function restorePersistedTerminal(
+  chatId: string,
+  sessionId: string,
+): Promise<{ session: TerminalSession; scrollback: string }> {
+  const payload = await requestJson(
+    `${chatBase(chatId)}/terminals/${encodeURIComponent(sessionId)}/restore`,
+    { method: "POST" },
+  );
+  const record = isRecord(payload) ? payload : {};
+  return {
+    session: record.session as TerminalSession,
+    scrollback: typeof record.scrollback === "string" ? record.scrollback : "",
+  };
 }

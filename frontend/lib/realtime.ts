@@ -48,6 +48,7 @@ export function useRealtimeEvents(
       return;
     }
     let socket: WebSocket | null = null;
+    let connectTimer: number | null = null;
     let reconnectTimer: number | null = null;
     let stopped = false;
     let retryDelay = 500;
@@ -114,10 +115,17 @@ export function useRealtimeEvents(
       };
     };
 
-    connect();
+    // Let React Strict Mode cancel its development-only throwaway effect
+    // before opening a socket. Otherwise that aborted handshake appears as
+    // ERR_CONNECTION_RESET even though the replayed effect connects normally.
+    connectTimer = window.setTimeout(() => {
+      connectTimer = null;
+      connect();
+    }, 0);
     return () => {
       stopped = true;
       setConnectionState("disconnected");
+      if (connectTimer !== null) window.clearTimeout(connectTimer);
       if (reconnectTimer !== null) window.clearTimeout(reconnectTimer);
       if (socket) {
         if (socket.readyState === WebSocket.CONNECTING) {

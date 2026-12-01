@@ -8,17 +8,17 @@ rules for using them.
 The Kinesis desktop product assets are:
 
 - `frontend/public/brand/AntiAtom_Icon.svg` : the canonical Kinesis application icon; and
-- the visible `Kinesis` wordmark rendered by the shared UI components.
+- the visible `Kinesis` wordmark rendered by the shared UI components; and
 - `frontend/public/AverQel Logo/deepspace-telemetry-parabola.svg` : the Qel Connect feature mark.
 
 The landing page, web workspace, documentation shell, Electron title bar, and
 desktop installer metadata use the Kinesis icon and wordmark. Electron's
-platform-specific PNG, ICO, and ICNS files are generated from the supplied
-brand geometry for operating-system packaging. DeepSpace navigation uses its dedicated
-RGB orbital logo at
-`frontend/public/DeepSpace Logo/DeepSpace_OrangeGreenBlue_LogoOnly_Final.svg`
-next to the visible “DeepSpace” label. The repository banner is maintained
-separately under `docs/brand/`.
+platform-specific PNG, ICO, and ICNS files are generated from the canonical
+icon SVG for operating-system packaging. DeepSpace navigation uses its
+dedicated RGB orbital logo at
+`frontend/public/DeepSpace Logo/DeepSpace_Logo_Only_NoBlack_Exact.svg` next to
+the visible “DeepSpace” label. The repository banner is maintained separately
+under `docs/brand/`.
 
 Qel Connect is the user-facing name for the shared project-space product
 formerly exposed as Collections. Use the telemetry parabola mark beside that
@@ -32,7 +32,8 @@ capsule aperture rotates clockwise while the internal star remains fixed.
 The login surface uses the same Kinesis icon and wordmark as the rest of the
 product so the desktop and web entry points remain visually consistent.
 
-The desktop product name is `Kinesis`. Keep the capitalization exactly as shown.
+The desktop product name is `AverQel Kinesis`. Keep the capitalization exactly
+as shown.
 
 ## Use the official assets only for the official project
 

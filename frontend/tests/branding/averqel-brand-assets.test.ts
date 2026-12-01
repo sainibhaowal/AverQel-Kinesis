@@ -16,6 +16,7 @@ it("keeps the AntiAtom mark as the shared icon asset", () => {
   expect(icon).toContain('viewBox="0 0 500 500"');
   expect(logoComponent).toContain('src="/brand/AntiAtom_Icon.svg"');
   expect(layout).toContain('icon: "/brand/AntiAtom_Icon.svg"');
+  expect(layout).not.toContain('rel="preload" as="image" href="/brand/AntiAtom_Icon.svg"');
 });
 
 it("keeps AverQel above the Kinesis word throughout shared brand components", () => {

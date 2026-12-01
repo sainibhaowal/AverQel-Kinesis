@@ -1,6 +1,13 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
+
+const voiceApi = vi.hoisted(() => ({
+  getVoiceStatus: vi.fn(),
+  transcribeVoiceAudio: vi.fn(),
+}));
+
+vi.mock("@/app/dashboard/deepspace/_lib/voice-api", () => voiceApi);
 
 import DeepSpaceComposer from "@/app/dashboard/deepspace/_components/DeepSpaceComposer";
 
@@ -99,5 +106,25 @@ describe("DeepSpace composer input behavior", () => {
     fireEvent.keyDown(textarea, { key: "ArrowUp" });
 
     expect(textarea).toHaveValue("conversation B prompt");
+  });
+
+  it("does not start microphone capture when no transcription provider is configured", async () => {
+    voiceApi.getVoiceStatus.mockResolvedValue({
+      available: false,
+      provider: null,
+      model: null,
+    });
+    const getUserMedia = vi.fn();
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: { getUserMedia },
+    });
+
+    render(<StatefulComposer promptHistory={[]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Voice dictation" }));
+
+    await waitFor(() => expect(voiceApi.getVoiceStatus).toHaveBeenCalledOnce());
+    expect(getUserMedia).not.toHaveBeenCalled();
+    expect(voiceApi.transcribeVoiceAudio).not.toHaveBeenCalled();
   });
 });

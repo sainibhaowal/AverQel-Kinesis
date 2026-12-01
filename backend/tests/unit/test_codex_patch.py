@@ -292,6 +292,47 @@ class TestParsePatch:
         assert result.ok is False
         assert result.error == "No file operations found in patch"
 
+    def test_standard_unified_diff_update(self) -> None:
+        patch = """--- a/example.py
++++ b/example.py
+@@ -1,2 +1,2 @@
+ first
+-old_value
++new_value
+"""
+        result = parse_patch(patch)
+        assert result.ok is True
+        assert len(result.files) == 1
+        assert result.files[0].action == PatchAction.UPDATE
+        assert result.files[0].path == "example.py"
+        applied = apply_patch_to_file("first\nold_value\n", result.files[0])
+        assert applied.ok is True
+        assert applied.content == "first\nnew_value\n"
+
+    def test_standard_unified_diff_add_file(self) -> None:
+        patch = """--- /dev/null
++++ b/new_file.txt
+@@ -0,0 +1,2 @@
++first line
++second line
+"""
+        result = parse_patch(patch)
+        assert result.ok is True
+        assert result.files[0].action == PatchAction.ADD
+        assert result.files[0].path == "new_file.txt"
+        assert result.files[0].content == "first line\nsecond line\n"
+
+    def test_standard_unified_diff_rejects_bad_hunk_counts(self) -> None:
+        patch = """--- a/example.py
++++ b/example.py
+@@ -1,3 +1,2 @@
+-old
++new
+"""
+        result = parse_patch(patch)
+        assert result.ok is False
+        assert "ended before its declared line counts" in (result.error or "")
+
     def test_invalid_line_in_hunk(self) -> None:
         # Lines not starting with +, -, or space are ignored
         patch = """*** Begin Patch

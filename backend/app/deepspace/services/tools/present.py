@@ -5,11 +5,10 @@ open a file the agent only mentioned in prose.  The ``present`` tool lets the
 agent declare the files it has already written as the deliverables of the
 turn, so the conversation can offer them to the user.
 
-The tool declares; it does not copy.  A file stays where it is in the
-workspace, and the declaration is recorded in the deliverable store next to
-the turn that made it.  A path that leaves the workspace, or a file that does
-not exist, refuses the call: a deliverable the user cannot open is worse
-than no deliverable at all.
+The tool declares; it does not copy. A file stays where it is in the
+workspace, and the declaration is recorded next to the turn that made it.
+Each path is validated independently so a bad path cannot discard valid
+deliverables from the same call.
 """
 
 from __future__ import annotations
@@ -94,26 +93,43 @@ async def _present(arguments: dict[str, Any], context: ToolContext) -> dict[str,
             )
             continue
         deliverables.append({"path": resolved.relative, "size_bytes": size_bytes})
-    if refused:
+    if not deliverables:
         return {
             "status": "error",
-            "message": (
-                "Every path must name an existing file inside the project workspace. "
-                "Nothing was presented."
-            ),
+            "message": "No deliverables were presented because none of the paths resolved to an existing workspace file.",
+            "presented_paths": [],
             "refused": refused,
+            "recovery_hint": (
+                "Inspect the current workspace or the files created in this turn, then retry "
+                "with exact existing workspace-relative paths. Do not invent filenames."
+            ),
         }
     turn = deliverable_store().current_turn(context.conversation_id)
     for item in deliverables:
         declare_deliverable(context.conversation_id, turn, str(item["path"]))
-    return {"status": "ok", "deliverables": deliverables}
+    partial = bool(refused)
+    result: dict[str, Any] = {
+        "status": "partial" if partial else "ok",
+        "complete": not partial,
+        "deliverables": deliverables,
+        "presented_paths": [str(item["path"]) for item in deliverables],
+    }
+    if partial:
+        result["refused"] = refused
+        result["recovery_hint"] = (
+            "The valid files above were presented. Inspect actual workspace paths to resolve "
+            "only the refused entries; do not retry already-presented files or invent filenames."
+        )
+    return result
 
 
 PRESENT_DESCRIPTION = (
     "Present files you have already written as the deliverables of this turn, so the "
-    "user can open them. Name one to four workspace-relative paths of files that "
-    "exist. A path outside the workspace, or a file that does not exist, refuses the "
-    "whole call. Present the files the user asked for, not every file you touched."
+    "user can open them. Name workspace-relative paths of files that exist. Each path is "
+    "validated independently: existing files are presented, while missing, directory, "
+    "or out-of-workspace paths are reported as refused. If none are valid, inspect the "
+    "workspace and retry using exact paths; never guess filenames. Present the files the "
+    "user asked for, not every file you touched."
 )
 
 PRESENT_TOOLS: list[NativeToolSpec] = [

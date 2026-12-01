@@ -17,7 +17,7 @@ repos:
       # intentionally large brand images are exempt from the generic file cap.
       - id: check-added-large-files
         args: [--maxkb=100]
-        exclude: ^(tests|docs|examples|frontend/public/DeepSpace Logo/DeepSpace_Logo_Only_NoBlack_Exact\.svg|frontend/public/brand/AverQel_Exact_Logo\.svg)$
+        exclude: ^(tests|docs|examples|frontend/public/DeepSpace Logo/DeepSpace_Logo_Only_NoBlack_Exact\.svg|frontend/public/brand/AverQel_Exact_Logo\.svg|assets/AverQel_Text_Embedded\.svg|assets/brand/averqel-readme-banner\.svg|assets/KineSis Logo/antiatom-icon-1024px\.png|assets/KineSis Logo/antiatom-icon-1024pxI\.png)$
       - id: check-ast
         exclude: ^(tests|docs|examples)/
       - id: check-builtin-literals
@@ -74,24 +74,56 @@ repos:
         files: ^backend/
         pass_filenames: false
 
+      - id: backend-bandit
+        name: backend bandit
+        entry: bash -c "cd backend && ./.venv/bin/bandit -r app -q --severity-level medium --confidence-level high"
+        language: system
+        stages: [pre-commit]
+        types: [python]
+        files: ^backend/app/
+        pass_filenames: false
+
+      - id: frontend-lint
+        name: frontend pnpm lint
+        entry: bash -c "pnpm --dir frontend lint"
+        language: system
+        stages: [pre-commit]
+        types: [file]
+        files: ^frontend/
+        pass_filenames: false
+
+      - id: frontend-typecheck
+        name: frontend tsc --noEmit
+        entry: bash -c "pnpm --dir frontend exec tsc --noEmit"
+        language: system
+        stages: [pre-commit]
+        types: [file]
+        files: ^frontend/.*\.(ts|tsx)$
+        pass_filenames: false
+
+      - id: frontend-prettier
+        name: frontend prettier --check
+        entry: bash -c 'cd frontend && ./node_modules/.bin/prettier --check "${@/#frontend\//}"' --
+        language: system
+        stages: [pre-commit]
+        types_or: [ts, tsx, javascript, jsx, json, css, scss, markdown]
+        files: ^frontend/
+
   # --- locally reproducible pull-request CI before every push ----------------
   - repo: local
     hooks:
+      - id: backend-unit-tests
+        name: backend pytest unit_no_db
+        entry: bash -c "cd backend && ./.venv/bin/pytest -q -m unit_no_db --dist=loadgroup"
+        language: system
+        stages: [pre-push]
+        always_run: true
+        pass_filenames: false
+
       - id: local-pr-ci
         name: local PR pre-push gate
         entry: bash .github/scripts/run-local-pr-ci.sh --fast --skip-pre-commit
         language: system
         stages: [pre-push]
         always_run: true
-        pass_filenames: false
-
-  - repo: local
-    hooks:
-      - id: frontend-lint
-        name: frontend pnpm lint
-        entry: bash -c "cd frontend && pnpm lint"
-        language: system
-        stages: [pre-commit]
-        types: [file]
-        files: ^frontend/
         pass_filenames: false

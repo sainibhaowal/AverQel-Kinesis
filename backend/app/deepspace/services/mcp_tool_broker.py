@@ -393,10 +393,7 @@ class MCPToolBroker:
     def bound_result(self, result: Mapping[str, Any] | Any, *, max_chars: int | None = None) -> Any:
         """Bound model-facing MCP output without changing audit/raw execution data."""
         result_limit = self.max_result_chars if max_chars is None else max(128, int(max_chars))
-        try:
-            encoded = json.dumps(result, ensure_ascii=False, separators=(",", ":"), default=str)
-        except (TypeError, ValueError):
-            encoded = json.dumps({"result": str(result)}, ensure_ascii=False, separators=(",", ":"))
+        encoded = _encode_compact(result)
         if len(encoded) <= result_limit:
             return result
         bounded: dict[str, Any] = {
@@ -407,13 +404,78 @@ class MCPToolBroker:
             "result_limit_chars": result_limit,
             "more_available": True,
         }
-        preview_budget = max(0, result_limit - len(json.dumps(bounded)) - 8)
-        bounded["result_preview"] = encoded[:preview_budget].rstrip()
+        preview_budget = max(0, result_limit - len(_encode_compact(bounded)) - 8)
+        compacted_value, _ = compact_json_payload(result, max_chars=preview_budget)
+        compacted_encoded = _encode_compact(compacted_value)
+        actual_len = len(_encode_compact({**bounded, "result_preview": compacted_encoded}))
+        if actual_len > result_limit and preview_budget > 0:
+            tighter_budget = max(0, len(compacted_encoded) - (actual_len - result_limit) - 64)
+            compacted_value, _ = compact_json_payload(result, max_chars=tighter_budget)
+            compacted_encoded = _encode_compact(compacted_value)
+        bounded["result_preview"] = (
+            compacted_encoded
+            if len(_encode_compact({**bounded, "result_preview": compacted_encoded}))
+            <= result_limit
+            else encoded[:preview_budget].rstrip()
+        )
         # Keep the envelope itself inside the configured hard boundary even
         # when unusually large metadata values are supplied.
-        while len(json.dumps(bounded, ensure_ascii=False, separators=(",", ":"))) > result_limit:
+        while len(_encode_compact(bounded)) > result_limit:
             preview = str(bounded["result_preview"])
             if not preview:
                 break
             bounded["result_preview"] = preview[: -max(1, min(256, len(preview) // 8))]
         return bounded
+
+
+def _encode_compact(value: Any) -> str:
+    try:
+        return json.dumps(value, ensure_ascii=False, separators=(",", ":"), default=str)
+    except (TypeError, ValueError):
+        return json.dumps({"result": str(value)}, ensure_ascii=False, separators=(",", ":"))
+
+
+def _compact_strings(node: Any, str_limit: int) -> Any:
+    if isinstance(node, str):
+        if len(node) <= str_limit:
+            return node
+        keep = max(16, str_limit - 14)
+        return f"{node[:keep]}… [truncated]"
+    if isinstance(node, list):
+        return [_compact_strings(item, str_limit) for item in node]
+    if isinstance(node, Mapping):
+        return {str(k): _compact_strings(v, str_limit) for k, v in node.items()}
+    return node
+
+
+def _trim_lists(node: Any, max_items: int) -> Any:
+    if isinstance(node, list):
+        if len(node) <= max_items:
+            return [_trim_lists(item, max_items) for item in node]
+        kept = [_trim_lists(item, max_items) for item in node[:max_items]]
+        kept.append({"_omitted_items": len(node) - max_items})
+        return kept
+    if isinstance(node, Mapping):
+        return {str(k): _trim_lists(v, max_items) for k, v in node.items()}
+    return node
+
+
+def compact_json_payload(value: Any, *, max_chars: int) -> tuple[Any, bool]:
+    """Structurally compact oversized JSON payloads while keeping list metadata intact."""
+    if max_chars <= 0:
+        return {}, True
+    if len(_encode_compact(value)) <= max_chars:
+        return value, False
+
+    compacted = value
+    for str_limit in (1_600, 600, 240, 120):
+        compacted = _compact_strings(value, str_limit)
+        if len(_encode_compact(compacted)) <= max_chars:
+            return compacted, True
+
+    for max_items in (60, 30, 15, 8, 4, 2, 1):
+        trimmed = _trim_lists(compacted, max_items)
+        if len(_encode_compact(trimmed)) <= max_chars:
+            return trimmed, True
+
+    return compacted, True

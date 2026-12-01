@@ -259,6 +259,16 @@ stat = fs.stat("src/main.py")
 
 ---
 
+## Post-Edit Auto-Formatter & Multi-File `apply_patch`
+
+### Post-Edit Auto-Formatter
+Every workspace file write or edit (`fs_write`, `fs_edit`, `fs_str_replace`, `write`, `edit`, and `apply_patch`) automatically runs the matching project formatter (`ruff format` / `black` for Python, project-local or global `prettier` for JS/TS/JSON/CSS/MD/YAML, `gofmt` for Go, `rustfmt` for Rust, `shfmt` for shell scripts) when `deepspace_auto_format_enabled` is `true` (default). Formatting is best-effort and never fails a write when a formatter binary is absent; when formatting changes bytes on disk, the returned SHA-256 `version` and `diff` metadata are updated automatically.
+
+### Multi-File `apply_patch`
+DeepSpace exposes the `apply_patch` native tool for applying Codex/OpenCode multi-file patches (`*** Begin Patch` ... `*** End Patch`) in a single call. It supports `*** Add File:`, `*** Delete File:`, and `*** Update File:` (including `*** Move to:`), pre-validates every path against the workspace root before mutating disk, runs post-edit auto-formatting, and returns per-file diffs.
+
+---
+
 ## Related Documentation
 
 | Topic | Document |

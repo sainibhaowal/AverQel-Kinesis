@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import pytest
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
 from sqlalchemy.exc import OperationalError
 
@@ -32,6 +32,28 @@ def test_api_error_schema_shape() -> None:
 def test_api_error_rejects_unknown_code() -> None:
     with pytest.raises(ValueError, match="Unknown API error code"):
         ApiError(code="UNKNOWN_CODE", message="x", status_code=400)
+
+
+def test_http_exception_preserves_structured_detail_message() -> None:
+    app = FastAPI()
+    register_exception_handlers(app)
+
+    @app.get("/provider-unavailable")
+    def provider_unavailable() -> None:
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "error_code": "VOICE_PROVIDER_UNAVAILABLE",
+                "message": "Add a speech-to-text provider in provider settings.",
+            },
+        )
+
+    response = TestClient(app, raise_server_exceptions=False).get("/provider-unavailable")
+    payload = response.json()
+
+    assert response.status_code == 503
+    assert payload["error"]["message"] == "Add a speech-to-text provider in provider settings."
+    assert payload["error"]["details"]["error_code"] == "VOICE_PROVIDER_UNAVAILABLE"
 
 
 def test_transient_database_lock_error_returns_retryable_service_overload() -> None:

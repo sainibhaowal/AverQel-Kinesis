@@ -9,6 +9,7 @@ const browseDirectoryMock = vi.hoisted(() => vi.fn());
 vi.mock("@/app/dashboard/deepspace/_lib/workspace-api", () => ({
   browseDirectory: (...args: unknown[]) => browseDirectoryMock(...args),
   createDirectory: vi.fn(),
+  listWorktrees: vi.fn().mockResolvedValue([]),
 }));
 
 const WORKSPACES: Workspace[] = [

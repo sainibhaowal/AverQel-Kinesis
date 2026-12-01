@@ -29,7 +29,7 @@ The `changed_file_projection` scans the session log for these write tool calls:
 
 The `declared_deliverable_projection` reads the in-process `DeepSpaceDeliverableStore`:
 
-1. Turns record declared deliverables via the native `present` tool
+1. Turns record declared deliverables via the native `present` tool; each path is validated independently, so valid files survive alongside refused paths
 2. The store holds the workspace-relative path, conversation, turn, and declaration time per deliverable
 3. The projection returns all declared items for the conversation
 
@@ -81,7 +81,7 @@ The **Deliverables** tab in the side panel shows two sections:
 ## What to watch for
 
 - **Log dependency**: Changed files come from the typed log; if logging is disabled or events are pruned, the projection is incomplete
-- **In-process store**: Size and turn-change metadata live in memory; durable `present` tool events allow declared paths to be reconstructed after a process boundary
+- **In-process store**: Size and turn-change metadata live in memory; durable `present` tool results record only accepted paths for reconstruction after a process boundary
 - **Path resolution**: Paths are relative to the conversation's workspace root; absolute paths are not tracked
 - **Encryption**: When `deepspace_session_log_encryption=true`, the projection cannot read tool arguments from SQL; it falls back to event metadata
 - **Large outputs**: The projection reports paths and counts, not file bytes or MIME metadata. It does not inline tool-result contents.

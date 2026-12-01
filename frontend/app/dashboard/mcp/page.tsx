@@ -14,7 +14,6 @@ import {
   Key,
   Terminal,
   X,
-  CheckCircle2,
   AlertCircle,
   Cpu,
   Server,
@@ -27,25 +26,28 @@ import {
 } from "lucide-react";
 
 import {
+  connectComposioToolkit,
   connectMarketplaceEntry,
   mcpStdioLaunchConfirmation,
   createCustomMCPServer,
   deleteMCPServer,
   getMarketplace,
   getMarketplaceFacets,
+  listComposioToolkits,
   listMCPServers,
   localMCPLaunchConfirmation,
   refreshMCPServer,
   startComposioConnect,
   startMCPServerOAuth,
   toggleMCPServer,
+  type MCPComposioToolkit,
   type MCPConnection,
   type MCPMarketplaceFacets,
   type MCPMarketplaceEntry,
   type MarketplaceQuery,
 } from "@/lib/mcp-api";
 
-import MCPMarketplaceCard from "./_components/MCPMarketplaceCard";
+import MCPMarketplaceCard, { MCPLogo } from "./_components/MCPMarketplaceCard";
 import MCPHealthStatus from "./_components/MCPHealthStatus";
 import MCPFilterSelect from "./_components/MCPFilterSelect";
 import MCPToggleSwitch from "./_components/MCPToggleSwitch";
@@ -67,7 +69,7 @@ const FALLBACK_CATEGORIES = [
   "Marketing",
 ];
 
-export type MCPCategoryView = "all" | "remote" | "local" | "custom" | "installed";
+export type MCPCategoryView = "all" | "composio" | "remote" | "local" | "custom" | "installed";
 
 export interface PresetTemplate {
   id: string;
@@ -165,6 +167,11 @@ export default function MCPDashboard() {
   const [modalInitialPreset, setModalInitialPreset] = useState<PresetTemplate | null>(null);
   const [selectedDetailEntry, setSelectedDetailEntry] = useState<MCPMarketplaceEntry | null>(null);
   const [connectingEntryId, setConnectingEntryId] = useState<string | null>(null);
+  const [composioItems, setComposioItems] = useState<MCPComposioToolkit[]>([]);
+  const [composioNextCursor, setComposioNextCursor] = useState<string | null>(null);
+  const [composioLoading, setComposioLoading] = useState(false);
+  const [composioError, setComposioError] = useState<string | null>(null);
+  const [connectingSlug, setConnectingSlug] = useState<string | null>(null);
   const [composioWarning, setComposioWarning] = useState<{
     entry: MCPMarketplaceEntry;
     server?: MCPConnection | null;
@@ -224,6 +231,42 @@ export default function MCPDashboard() {
   useEffect(() => {
     queueMicrotask(() => setClientReady(true));
   }, []);
+
+  const loadComposio = useCallback(async (cursor?: string) => {
+    setComposioLoading(true);
+    setComposioError(null);
+    try {
+      const pageData = await listComposioToolkits(48, cursor);
+      setComposioItems((prev) =>
+        cursor ? [...prev, ...(pageData.items || [])] : pageData.items || [],
+      );
+      setComposioNextCursor(pageData.next_cursor ?? null);
+    } catch (reason) {
+      setComposioError(reason instanceof Error ? reason.message : "Could not load Composio apps.");
+    } finally {
+      setComposioLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (tab === "composio" && composioItems.length === 0 && !composioLoading && !composioError) {
+      queueMicrotask(() => {
+        void loadComposio();
+      });
+    }
+  }, [tab, composioItems.length, composioLoading, composioError, loadComposio]);
+
+  const filteredComposioItems = useMemo(() => {
+    const needle = q.trim().toLowerCase();
+    if (!needle) return composioItems;
+    return composioItems.filter(
+      (item) =>
+        item.name.toLowerCase().includes(needle) ||
+        item.slug.toLowerCase().includes(needle) ||
+        (item.description || "").toLowerCase().includes(needle) ||
+        item.categories.some((c) => c.toLowerCase().includes(needle)),
+    );
+  }, [composioItems, q]);
 
   useEffect(() => {
     const status = searchParams.get("mcp_status");
@@ -395,6 +438,12 @@ export default function MCPDashboard() {
         icon: PlugZap,
       },
       {
+        id: "composio" as const,
+        label: "Composio Apps",
+        icon: Sparkles,
+        badge: composioItems.length > 0 ? composioItems.length : undefined,
+      },
+      {
         id: "remote" as const,
         label: "Remote MCP",
         icon: Globe,
@@ -417,7 +466,7 @@ export default function MCPDashboard() {
         badge: installed.length,
       },
     ],
-    [customServers.length, installed.length],
+    [composioItems.length, customServers.length, installed.length],
   );
 
   const categories = facets.categories.length ? facets.categories : FALLBACK_CATEGORIES;
@@ -676,6 +725,140 @@ export default function MCPDashboard() {
       )}
 
       {/* VIEW: Self-Added / Custom MCP Servers */}
+      {tab === "composio" && (
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                Composio App Toolkits
+              </h2>
+              <p className="text-xs text-slate-600 dark:text-white/60">
+                1-click connect to Composio apps using your encrypted API key.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadComposio()}
+              disabled={composioLoading}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 transition hover:bg-slate-100 disabled:opacity-50 dark:border-white/15 dark:bg-white/5 dark:text-white dark:hover:bg-white/10"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${composioLoading ? "animate-spin" : ""}`} />
+              Refresh Apps
+            </button>
+          </div>
+
+          {composioError ? (
+            <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-xs text-red-700 dark:text-red-200">
+              {composioError}
+            </div>
+          ) : null}
+
+          {composioLoading && composioItems.length === 0 ? (
+            <div className="flex items-center justify-center py-12">
+              <AverQelLoader size={24} className="animate-spin text-emerald-500" />
+            </div>
+          ) : filteredComposioItems.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 p-8 text-center text-xs text-slate-500 dark:border-white/15 dark:text-white/50">
+              No Composio apps matched your search.
+            </div>
+          ) : (
+            <>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {filteredComposioItems.map((tk) => (
+                  <div
+                    key={tk.slug}
+                    className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs transition hover:border-emerald-500/50 dark:border-white/10 dark:bg-white/[0.03]"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-white/80 p-1.5 dark:border-white/10 dark:bg-white/5">
+                            <MCPLogo
+                              entry={{
+                                name: tk.name,
+                                provider_slug: tk.slug,
+                                trusted_logo_key: tk.slug,
+                                logo_url:
+                                  tk.logo_url || `https://logos.composio.dev/api/${tk.slug}`,
+                              }}
+                              size={28}
+                            />
+                          </div>
+                          <h3 className="truncate text-sm font-bold text-slate-900 dark:text-white">
+                            {tk.name}
+                          </h3>
+                        </div>
+                        <span className="shrink-0 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                          {tk.tool_count} tools
+                        </span>
+                      </div>
+                      {tk.categories.length > 0 ? (
+                        <div className="flex flex-wrap gap-1">
+                          {tk.categories.slice(0, 3).map((cat) => (
+                            <span
+                              key={cat}
+                              className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600 dark:bg-white/10 dark:text-white/70"
+                            >
+                              {cat}
+                            </span>
+                          ))}
+                        </div>
+                      ) : null}
+                      {tk.description ? (
+                        <p className="line-clamp-2 text-xs text-slate-600 dark:text-white/60">
+                          {tk.description}
+                        </p>
+                      ) : null}
+                    </div>
+                    <button
+                      type="button"
+                      disabled={connectingSlug === tk.slug}
+                      onClick={async () => {
+                        setConnectingSlug(tk.slug);
+                        try {
+                          const res = await connectComposioToolkit(tk.slug);
+                          if (res.authorization_url) {
+                            window.open(res.authorization_url, "_blank", "noopener,noreferrer");
+                          }
+                          setCallbackMessage(`Connected ${tk.name} via Composio.`);
+                          await load();
+                        } catch (err) {
+                          setError(
+                            err instanceof Error ? err.message : `Could not connect ${tk.name}.`,
+                          );
+                        } finally {
+                          setConnectingSlug(null);
+                        }
+                      }}
+                      className="mt-4 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white transition hover:bg-emerald-700 disabled:opacity-50 dark:bg-emerald-500 dark:text-slate-950 dark:hover:bg-emerald-400"
+                    >
+                      {connectingSlug === tk.slug ? (
+                        <AverQelLoader size={13} className="animate-spin" />
+                      ) : (
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      )}
+                      Connect
+                    </button>
+                  </div>
+                ))}
+              </div>
+              {composioNextCursor ? (
+                <div className="flex justify-center pt-2">
+                  <button
+                    type="button"
+                    disabled={composioLoading}
+                    onClick={() => void loadComposio(composioNextCursor)}
+                    className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-800 transition hover:bg-slate-100 disabled:opacity-50 dark:border-white/15 dark:bg-white/5 dark:text-white dark:hover:bg-white/10"
+                  >
+                    {composioLoading ? "Loading…" : "Load more apps"}
+                  </button>
+                </div>
+              ) : null}
+            </>
+          )}
+        </section>
+      )}
+
       {tab === "custom" && (
         <section className="space-y-8">
           {/* Quick-add preset template strip */}

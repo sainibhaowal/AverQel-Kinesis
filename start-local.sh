@@ -110,6 +110,7 @@ echo "• Runs as a local desktop process"
     # 1. Start backend in background
     echo "[1/2] Starting Python FastAPI Backend..."
     (
+        export AVERQEL_DESKTOP_LOCAL_RUNTIME="${AVERQEL_DESKTOP_LOCAL_RUNTIME:-1}"
         cd "$DIR/backend"
         if [ -d "$DIR/backend/.venv" ]; then
             source "$DIR/backend/.venv/bin/activate"

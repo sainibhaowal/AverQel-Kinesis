@@ -372,6 +372,8 @@ def _merge_pair(call: dict[str, Any], result: dict[str, Any] | None) -> dict[str
         "tool_name": call.get("tool_name") or "",
         "status": status,
         "error": payload.get("error"),
+        "presented_paths": payload.get("presented_paths"),
+        "result_status": payload.get("result_status"),
         "duration_ms": int(duration) if isinstance(duration, int | float) else None,
         "wall_ms": _elapsed_ms(call_at, result_at),
         "arguments": dict(call.get("payload") or {}).get("arguments") or {},
@@ -1123,8 +1125,14 @@ def declared_deliverable_projection(
         for paired in _paired_tool_rows(rows):
             if paired["tool_name"] != "present" or paired["status"] != "completed":
                 continue
-            arguments = paired.get("arguments") or {}
-            paths = arguments.get("paths") if isinstance(arguments, dict) else None
+            accepted_paths = paired.get("presented_paths")
+            paths: Any
+            if isinstance(accepted_paths, list):
+                paths = accepted_paths
+            else:
+                # Older event records predate explicit accepted-path metadata.
+                arguments = paired.get("arguments") or {}
+                paths = arguments.get("paths") if isinstance(arguments, dict) else None
             if not isinstance(paths, list):
                 continue
             called_at = paired.get("called_at")

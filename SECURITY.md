@@ -5,11 +5,11 @@ credentials, and release integrity as security boundaries.
 
 ## Supported releases
 
-| Version line | Security support |
-| --- | --- |
-| Protected `main` | Active fixes and coordinated security updates |
-| Latest published AverQel release | Active fixes and security updates |
-| Older releases | Upgrade first; no backports are promised |
+| Version line                     | Security support                              |
+| -------------------------------- | --------------------------------------------- |
+| Protected `main`                 | Active fixes and coordinated security updates |
+| Latest published AverQel release | Active fixes and security updates             |
+| Older releases                   | Upgrade first; no backports are promised      |
 
 Security support applies to the published desktop app and the documented
 source build. Modified source or unsupported third-party integrations may
@@ -54,7 +54,11 @@ Stop testing and report immediately if you encounter real user data.
 
 - Build secrets belong in GitHub Actions secrets, not source control. Runtime
   provider secrets belong in the app's encrypted local storage.
-- Production releases are built from an exact protected `main` commit.
+- The desktop release workflow validates stable tag format, signing
+  credentials, and built artifacts. It does not verify that a release tag
+  points to a protected `main` commit. Release-tag provenance must be enforced
+  through repository controls; that external tag protection was not verified
+  by this repository review.
 - Desktop assets are checksummed and verified before public publication.
 - OAuth tokens are encrypted, user-scoped, and excluded from browser and log
   payloads.

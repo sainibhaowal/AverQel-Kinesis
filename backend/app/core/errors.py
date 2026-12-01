@@ -326,7 +326,15 @@ def register_exception_handlers(app: FastAPI) -> None:
     @app.exception_handler(HTTPException)
     async def http_exception_handler(request: Request, exc: HTTPException) -> JSONResponse:
         code = _map_http_exception_code(exc.status_code)
-        detail = exc.detail if isinstance(exc.detail, str) and exc.detail.strip() else "HTTP error."
+        raw_detail: Any = exc.detail
+        detail_payload: dict[str, Any] = raw_detail if isinstance(raw_detail, dict) else {}
+        detail = (
+            raw_detail
+            if isinstance(raw_detail, str) and raw_detail.strip()
+            else str(detail_payload.get("message") or "HTTP error.")
+        )
+        detail_code = detail_payload.get("error_code")
+        details = {"error_code": detail_code} if isinstance(detail_code, str) else {}
 
         logger.info(
             "Handled HTTPException.",
@@ -341,6 +349,7 @@ def register_exception_handlers(app: FastAPI) -> None:
             code=code,
             message=detail,
             status_code=exc.status_code,
+            details=details,
             request=request,
         )
 

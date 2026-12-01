@@ -221,6 +221,7 @@ _FALLBACK_NATIVE_TOOL_NAMES: tuple[str, ...] = (
     "list_mcp_resources",
     "list_mcp_resource_templates",
     "read_mcp_resource",
+    "list_mcp_events",
     "terminal_list",
     "terminal_read",
     "workspace_diff",
@@ -228,6 +229,13 @@ _FALLBACK_NATIVE_TOOL_NAMES: tuple[str, ...] = (
     "subagent_fork",
     "web_fetch",
     "workflow_run",
+    "worktree_create",
+    "worktree_list",
+    "worktree_remove",
+    "apply_patch",
+    "generate_image",
+    "generate_video",
+    "media_models",
 )
 
 #: The native tools whose execution mode is read, used when the native tool
@@ -269,9 +277,12 @@ _FALLBACK_NATIVE_READ_TOOL_NAMES: tuple[str, ...] = (
     "list_mcp_resources",
     "list_mcp_resource_templates",
     "read_mcp_resource",
+    "list_mcp_events",
     "terminal_list",
     "terminal_read",
     "workspace_diff",
+    "worktree_list",
+    "media_models",
     "web_fetch",
 )
 

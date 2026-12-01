@@ -169,7 +169,7 @@ describe("DeepSpaceComposer active-turn controls", () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole("button", { name: "Choose reasoning effort" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Reasoning effort:/ }));
 
     const mediumOption = screen.getByRole("button", { name: "Medium" });
     const menu = mediumOption.parentElement;
@@ -465,7 +465,6 @@ describe("DeepSpaceComposer active-turn controls", () => {
     for (const name of [
       "Attach files from your device",
       "Paste from the clipboard",
-      "Take a photo",
       "Attach an existing Library file",
     ]) {
       const attachmentAction = screen.getByRole("button", { name });

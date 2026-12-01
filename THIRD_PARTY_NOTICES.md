@@ -1,130 +1,146 @@
 # Third-Party Notices and Open-Source Attributions
 
-AverQel Kinesis is licensed under the [Apache License, Version 2.0](LICENSE). It integrates, builds upon, and interoperates with third-party open-source software libraries, frameworks, and protocols.
+AverQel Kinesis is licensed under the [Apache License, Version 2.0](LICENSE).
+Third-party components remain subject to their own license terms and notices.
+This file inventories direct dependency roots declared by the checked-in
+runtime manifests. It is not a complete software bill of materials: transitive
+dependencies, platform libraries, bundled model files, and every upstream
+copyright/license text are not reproduced here. The JavaScript lockfiles
+record resolved JavaScript dependencies. Python direct versions are pinned in
+the requirements files, but the repository has no Python lockfile for the full
+transitive resolution. Upstream package distributions provide the authoritative
+license notices.
 
-This document provides transparent, accurate, and comprehensive legal attribution to all upstream creators, maintainers, and copyright holders whose technologies empower this software. Each project remains governed by its respective open-source license; nothing in this document or in AverQel Kinesis alters or supersedes those terms.
+## Privacy and network behavior
 
----
+AverQel Kinesis is a local desktop application, but it is not an air-gapped
+application. It can make network requests to model providers, MCP services, and
+other integrations that the user or operator configures. Those services handle
+the requests under their own terms.
 
-## 1. Ethical Standards, Anti-Piracy and Privacy Policy
+OpenTelemetry export is disabled by default. The backend's `otel_enabled` and
+`deepspace_telemetry_enabled` settings default to `false`. When enabled,
+instrumented request spans are sent to the `otel_exporter_otlp_endpoint`
+setting, which defaults to `http://otel-collector:4317`; operators can override
+the endpoint and headers. DeepSpace session spans and configured event
+summaries use their separately configured OTLP endpoints, and console export
+can also be enabled. The checked-in defaults do not point telemetry to an
+AverQel-maintained endpoint. Review
+[`backend/docs/deepspace/28-session-telemetry.md`](backend/docs/deepspace/28-session-telemetry.md)
+before enabling export.
 
-* **Zero Piracy and Original Integrity**: AverQel Kinesis contains no cracked, pirated, or unauthorized proprietary code, assets, or weights. All code within this repository is either originally authored by AverQel contributors or integrated from verified, permissive open-source upstream projects.
-* **No Unauthorized Scraping or Secret Exfiltration**: The platform does not incorporate private, leaked, or confidential corporate intellectual property.
-* **Local-First Privacy Guarantee**: AverQel Kinesis operates on an air-gapped, zero-telemetry local paradigm. No user code, session conversations, goal trees, or terminal streams are collected, monitored, or transmitted to AverQel contributors or any external tracking servers.
-* **User-Authorized Model Access**: Foundation model APIs (OpenAI, Anthropic, Google, Ollama) are connected solely through official SDK interfaces using the user's own explicitly supplied API keys or local runtimes.
+## Direct dependency inventory
 
----
+These are direct package roots, not every resolved transitive component. See
+the manifests and lockfiles or pinned requirements files for versions and
+optional/platform-specific markers. Each package's own license and copyright
+notices remain authoritative.
 
-## 2. Desktop Shell and Frontend Runtimes
+### Frontend runtime dependencies
 
-| Package / Technology | Upstream Creator / Organization | Repository | License |
-| :--- | :--- | :--- | :--- |
-| **Electron** | OpenJS Foundation / GitHub | https://github.com/electron/electron | MIT |
-| **Next.js** | Vercel, Inc. and contributors | https://github.com/vercel/next.js | MIT |
-| **React & React-DOM** | Meta Platforms, Inc. and contributors | https://github.com/facebook/react | MIT |
-| **Tailwind CSS** | Tailwind Labs, Inc. | https://github.com/tailwindlabs/tailwindcss | MIT |
-| **XTerm.js** | Microsoft Corporation and contributors | https://github.com/xtermjs/xterm.js | MIT |
-| **Lucide Icons** | Lucide Project Contributors | https://github.com/lucide-icons/lucide | ISC |
-| **Shiki** | Pine Wu and Shiki Contributors | https://github.com/shikijs/shiki | MIT |
-| **Mermaid** | Knut Sveidqvist and Mermaid Contributors | https://github.com/mermaid-js/mermaid | MIT |
-| **PostCSS** | Andrey Sitnik and PostCSS Contributors | https://github.com/postcss/postcss | MIT |
+Declared in [`frontend/package.json`](frontend/package.json), with exact
+resolution in [`frontend/pnpm-lock.yaml`](frontend/pnpm-lock.yaml):
 
----
+`@blocknote/code-block`, `@blocknote/core`, `@blocknote/mantine`,
+`@blocknote/react`, `@codemirror/lang-cpp`, `@codemirror/lang-css`,
+`@codemirror/lang-go`, `@codemirror/lang-java`,
+`@codemirror/lang-javascript`, `@codemirror/lang-json`,
+`@codemirror/lang-markdown`, `@codemirror/lang-python`,
+`@codemirror/lang-rust`, `@codemirror/lang-sql`, `@codemirror/lang-xml`,
+`@codemirror/lang-yaml`, `@codemirror/state`, `@codemirror/view`,
+`@tailwindcss/typography`, `@tiptap/extension-image`,
+`@tiptap/extension-link`, `@tiptap/extension-table`,
+`@tiptap/extension-table-cell`, `@tiptap/extension-table-header`,
+`@tiptap/extension-table-row`, `@tiptap/extension-text-align`,
+`@tiptap/extension-underline`, `@tiptap/pm`, `@tiptap/react`, `@types/katex`,
+`@types/react-katex`,
+`@tiptap/starter-kit`, `@uiw/react-codemirror`, `@xterm/addon-fit`,
+`@xterm/xterm`, `docx`, `exceljs`, `framer-motion`, `html2canvas`, `jspdf`,
+`katex`, `lucide-react`, `marked`, `mermaid`, `next`, `qrcode`, `react`,
+`react-dom`, `react-hot-toast`, `react-katex`, `react-markdown`,
+`rehype-katex`, `remark-gfm`, `remark-math`, `vega`, and `vega-lite`.
 
-## 3. DeepSpace Core Engine and Machine Learning Substrate
+### Desktop shell and packaging dependencies
 
-| Package / Library | Upstream Creator / Organization | Repository | License |
-| :--- | :--- | :--- | :--- |
-| **Model Context Protocol (MCP)** | Anthropic PBC | https://github.com/modelcontextprotocol/python-sdk | MIT |
-| **FastAPI** | Sebastián Ramírez (tiangolo) | https://github.com/tiangolo/fastapi | MIT |
-| **Starlette** | Encode OSS and contributors | https://github.com/encode/starlette | BSD-3-Clause |
-| **Uvicorn** | Encode OSS and contributors | https://github.com/encode/uvicorn | BSD-3-Clause |
-| **Pydantic** | Samuel Colvin and Pydantic Services Inc. | https://github.com/pydantic/pydantic | MIT |
-| **SQLAlchemy** | Mike Bayer and SQLAlchemy contributors | https://github.com/sqlalchemy/sqlalchemy | MIT |
-| **Alembic** | Mike Bayer and Alembic contributors | https://github.com/sqlalchemy/alembic | MIT |
-| **FakeRedis** | Daniel Nephin, Bruce Merry, and contributors | https://github.com/cunla/fakeredis-py | BSD-3-Clause |
-| **Celery** | Ask Solem and Celery contributors | https://github.com/celery/celery | BSD-3-Clause |
-| **PyTorch** | Linux Foundation / PyTorch contributors | https://github.com/pytorch/pytorch | BSD-3-Clause |
-| **SentenceTransformers** | UKP Lab, TU Darmstadt (Nils Reimers) | https://github.com/UKPLab/sentence-transformers | Apache-2.0 |
-| **Hugging Face Transformers** | Hugging Face, Inc. and contributors | https://github.com/huggingface/transformers | Apache-2.0 |
-| **sqlite-vec** | Alex Garcia | https://github.com/asg017/sqlite-vec | MIT / Apache-2.0 |
-| **DuckDB** | DuckDB Foundation | https://github.com/duckdb/duckdb | MIT |
-| **Polars** | Ritchie Vink and Polars contributors | https://github.com/pola-rs/polars | MIT |
-| **ONNX Runtime** | Microsoft Corporation | https://github.com/microsoft/onnxruntime | MIT |
-| **PaddleOCR** | Baidu, Inc. / PaddlePaddle Authors | https://github.com/PaddlePaddle/PaddleOCR | Apache-2.0 |
-| **PyPDFium2** | Mara-D and pypdfium2-team | https://github.com/pypdfium2-team/pypdfium2 | Apache-2.0 / BSD-3-Clause |
-| **Composio** | ComposioHQ and contributors | https://github.com/ComposioHQ/composio | Apache-2.0 |
-| **HTTPX** | Encode OSS and contributors | https://github.com/encode/httpx | BSD-3-Clause |
-| **Tenacity** | Julien Danjou and contributors | https://github.com/jd/tenacity | Apache-2.0 |
-| **OpenTelemetry Python** | OpenTelemetry Authors | https://github.com/open-telemetry/opentelemetry-python | Apache-2.0 |
+Declared in [`applications/desktop/package.json`](applications/desktop/package.json),
+with exact resolution in
+[`applications/desktop/pnpm-lock.yaml`](applications/desktop/pnpm-lock.yaml):
 
----
+`electron` and `electron-builder`.
 
-## 4. Full Texts of Upstream Open-Source Licenses
+### Backend runtime dependencies
 
-### The MIT License
-```text
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+Declared and version-pinned in
+[`backend/requirements.txt`](backend/requirements.txt). Platform markers select
+some packages or versions by operating system and architecture:
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+`fastapi`, `starlette`, `uvicorn`, `playwright`, `pydantic`,
+`pydantic-settings`, `jsonschema`, `SQLAlchemy`, `alembic`, `Mako`, `psycopg`,
+`redis`, `celery`, `click`, `composio`, `python-json-logger`, `APScheduler`,
+`croniter`, `python-multipart`, `PyJWT`, `argon2-cffi`, `cryptography`,
+`uuid6`, `boto3`, `botocore`, `s3transfer`, `pypdf`, `python-docx`, `lxml`,
+`defusedxml`, `python-pptx`, `openpyxl`, `duckdb`, `polars`, `pillow`,
+`pytesseract`, `paddlepaddle`, `paddleocr`, `pypdfium2`, `pgvector`,
+`tenacity`, `prometheus-client`, `psutil`, `msgpack`, `pyasn1`, `Authlib`,
+`opentelemetry-api`, `opentelemetry-sdk`,
+`opentelemetry-exporter-otlp-proto-grpc`, `pyotp`, `httpx`, `httpcore`,
+`anyio`, `oauthlib`, `urllib3`, `idna`, `soupsieve`, `mcp`, `semver`,
+`sentence-transformers`, `transformers`, `huggingface-hub`, `torch`,
+`tokenizers`, `onnxruntime`, `python-magic`, `langdetect`, `aiohttp`,
+`pywebpush`, `protobuf`, `fpdf2`, `beautifulsoup4`,
+`google-api-python-client`, `google-auth-oauthlib`,
+`google-auth-httplib2`, `httplib2`, `PyGithub`, `websockets`, `pywinpty`,
+`fakeredis`, and `sqlite-vec`.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
+### Build and test dependency roots
 
-### The BSD 3-Clause License
-```text
-Redistribution and use in source and binary forms, with or without
-modification, are permitted provided that the following conditions are met:
+The frontend's build and test dependencies are declared in
+[`frontend/package.json`](frontend/package.json) and resolved in
+[`frontend/pnpm-lock.yaml`](frontend/pnpm-lock.yaml):
 
-1. Redistributions of source code must retain the above copyright notice, this
-   list of conditions and the following disclaimer.
+`@playwright/test`, `@tailwindcss/postcss`, `@testing-library/jest-dom`,
+`@testing-library/react`, `@types/jsdom`, `@types/node`, `@types/qrcode`,
+`@types/react`, `@types/react-dom`, `@vitest/coverage-v8`,
+`babel-plugin-react-compiler`, `eslint`, `eslint-config-next`, `jsdom`,
+`prettier`, `prettier-plugin-tailwindcss`, `tailwindcss`, `typescript`,
+`vite`, `vite-tsconfig-paths`, and `vitest`.
 
-2. Redistributions in binary form must reproduce the above copyright notice,
-   this list of conditions and the following disclaimer in the documentation
-   and/or other materials provided with the distribution.
+Backend test/development tools are declared in
+[`backend/requirements-dev.txt`](backend/requirements-dev.txt):
+`pytest`, `pytest-asyncio`, `pytest-cov`, `pytest-xdist`, `mypy`,
+`types-PyYAML`, `ruff`, `black`, `bandit`, `pip-audit`, `safety`,
+`setuptools`, `wheel`, `reportlab`, and `asyncssh`. The backend freezer is
+declared in [`backend/requirements-build.txt`](backend/requirements-build.txt):
+`pyinstaller`.
 
-3. Neither the name of the copyright holder nor the names of its contributors
-   may be used to endorse or promote products derived from this software without
-   specific prior written permission.
+## Selected upstream license references
 
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
-AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
-IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
-DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
-FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
-DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
-SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
-CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
-OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-```
+The following examples identify major upstream projects used by the app; this
+table is intentionally not a substitute for the direct inventory above or the
+individual package notices.
 
-### The ISC License
-```text
-Permission to use, copy, modify, and/or distribute this software for any
-purpose with or without fee is hereby granted, provided that the above
-copyright notice and this permission notice appear in all copies.
+| Project               | Origin or maintainer                                                                     | License reference                   | Upstream                                                                              |
+| --------------------- | ---------------------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------- |
+| Electron              | OpenJS Foundation and contributors                                                       | MIT                                 | [electron/electron](https://github.com/electron/electron)                             |
+| Next.js               | Vercel and contributors                                                                  | MIT                                 | [vercel/next.js](https://github.com/vercel/next.js)                                   |
+| React                 | Meta and contributors                                                                    | MIT                                 | [facebook/react](https://github.com/facebook/react)                                   |
+| FastAPI               | Sebastián Ramírez and contributors                                                       | MIT                                 | [fastapi/fastapi](https://github.com/fastapi/fastapi)                                 |
+| SQLAlchemy            | SQLAlchemy contributors                                                                  | MIT                                 | [sqlalchemy/sqlalchemy](https://github.com/sqlalchemy/sqlalchemy)                     |
+| PyTorch               | PyTorch contributors                                                                     | BSD-3-Clause and additional notices | [pytorch/pytorch](https://github.com/pytorch/pytorch)                                 |
+| Sentence Transformers | UKP Lab and contributors                                                                 | Apache-2.0                          | [UKPLab/sentence-transformers](https://github.com/UKPLab/sentence-transformers)       |
+| MCP Python SDK        | MCP project; originated at Anthropic and contributed to the Linux Foundation-hosted AAIF | MIT                                 | [modelcontextprotocol/python-sdk](https://github.com/modelcontextprotocol/python-sdk) |
 
-THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
-OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-```
+For the license of a particular resolved package, consult that package's
+metadata and included license files at the version selected by the relevant
+lockfile or pinned requirements file. The desktop installer includes this
+notice file at the application resource root; it does not replace notices
+required by individual third-party packages.
 
-### The Apache License, Version 2.0
-Full license terms are provided in the repository [LICENSE](LICENSE) file or online at http://www.apache.org/licenses/LICENSE-2.0.
+## Trademarks
+
+Third-party names identify their respective products and projects. Their use
+here is descriptive and does not imply endorsement, sponsorship, or
+affiliation. MCP's project contribution to the Agentic AI Foundation does not
+by itself establish ownership of the MCP trademark; see
+[`TRADEMARKS.md`](TRADEMARKS.md) for the attribution limits and current source
+references.

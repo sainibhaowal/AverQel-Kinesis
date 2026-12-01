@@ -13,6 +13,7 @@ import hashlib
 import mimetypes
 import os
 import shutil
+import tempfile
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -407,6 +408,15 @@ class DeepSpaceFileSystemService:
             existing = target.read_text(encoding="utf-8") if existed else ""
             combined = existing + content
             await self._atomic_write_text(target, combined)
+        elif mode == "create":
+            try:
+                await self._atomic_create_text(target, content)
+            except FileExistsError as exc:
+                raise FileSystemRefusalError(
+                    "EXISTS",
+                    "The file already exists; create did not overwrite it.",
+                    resolved.relative,
+                ) from exc
         else:
             await self._atomic_write_text(target, content)
 
@@ -445,6 +455,41 @@ class DeepSpaceFileSystemService:
                 temp.unlink(missing_ok=True)
             except OSError:
                 pass
+
+    async def _atomic_create_text(self, path: Path, content: str) -> None:
+        """Atomically create a new text file without replacing a concurrent file."""
+
+        def create() -> None:
+            temp_name: str | None = None
+            try:
+                with tempfile.NamedTemporaryFile(
+                    mode="w",
+                    encoding="utf-8",
+                    dir=path.parent,
+                    prefix=".create.",
+                    delete=False,
+                ) as handle:
+                    temp_name = handle.name
+                    handle.write(content)
+                    handle.flush()
+                    os.fsync(handle.fileno())
+                # Linking is atomic and fails if another writer created the
+                # destination after the earlier existence check.
+                os.link(temp_name, path)
+                if os.name != "nt":
+                    directory_fd = os.open(path.parent, os.O_RDONLY)
+                    try:
+                        os.fsync(directory_fd)
+                    finally:
+                        os.close(directory_fd)
+            finally:
+                if temp_name:
+                    try:
+                        os.unlink(temp_name)
+                    except OSError:
+                        pass
+
+        await asyncio.to_thread(create)
 
     # ------------------------------------------------------------------------
     # Public API: Edit operations
