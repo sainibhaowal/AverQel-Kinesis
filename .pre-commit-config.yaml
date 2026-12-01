@@ -114,7 +114,7 @@ repos:
     hooks:
       - id: backend-unit-tests
         name: backend pytest unit_no_db
-        entry: bash -c "cd backend && ./.venv/bin/pytest -q -m unit_no_db --dist=loadgroup"
+        entry: bash -c "cd backend && PYTEST_XDIST_AUTO_NUM_WORKERS=4 ./.venv/bin/pytest -q -m unit_no_db --dist=loadgroup -n 4"
         language: system
         stages: [pre-push]
         always_run: true
