@@ -164,97 +164,97 @@ export default function ScheduleGuideSection({
             className="overflow-hidden"
           >
             <div className="border-glass-border mt-6 space-y-6 border-t pt-6">
-          {enabledRuleCount === 0 ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs">
-              <div className="flex items-center gap-2.5">
-                <FolderKanban size={16} className="shrink-0 text-amber-500" />
-                <p className="text-foreground">
-                  <strong>No enabled classification rules yet.</strong> Schedules run your
-                  classification rules — create at least one rule so scheduled runs have actions to
-                  apply.
-                </p>
-              </div>
-              <Link
-                href="/dashboard/documents/organization/classification-rules"
-                className="theme-pill shrink-0 !rounded-xl px-3.5 py-1.5 text-[11px] font-black uppercase"
-              >
-                Open Classification Rules
-              </Link>
-            </div>
-          ) : null}
-
-          <div>
-            <p className="text-primary mb-3 text-[10px] font-black tracking-[0.18em] uppercase">
-              End-to-End Automation Pipeline
-            </p>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {PIPELINE_STEPS.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <div
-                    key={item.step}
-                    className="border-glass-border bg-background/40 rounded-xl border p-4"
+              {enabledRuleCount === 0 ? (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs">
+                  <div className="flex items-center gap-2.5">
+                    <FolderKanban size={16} className="shrink-0 text-amber-500" />
+                    <p className="text-foreground">
+                      <strong>No enabled classification rules yet.</strong> Schedules run your
+                      classification rules — create at least one rule so scheduled runs have actions
+                      to apply.
+                    </p>
+                  </div>
+                  <Link
+                    href="/dashboard/documents/organization/classification-rules"
+                    className="theme-pill shrink-0 !rounded-xl px-3.5 py-1.5 text-[11px] font-black uppercase"
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="text-primary text-[10px] font-black tracking-widest uppercase">
-                        Step {item.step}
-                      </span>
-                      <Icon size={15} className="text-primary" />
-                    </div>
-                    <h3 className="text-foreground mt-2 text-xs font-black">{item.title}</h3>
-                    <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
-                      {item.detail}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          <div>
-            <p className="text-primary mb-3 text-[10px] font-black tracking-[0.18em] uppercase">
-              Use Case Templates — Click &ldquo;Use Example&rdquo; to Pre-Fill Form Above
-            </p>
-            <div className="grid gap-4 md:grid-cols-2">
-              {SCHEDULE_USE_CASE_TEMPLATES.map((template) => (
-                <div
-                  key={template.id}
-                  className="border-glass-border bg-background/40 flex flex-col justify-between gap-4 rounded-xl border p-4"
-                >
-                  <div className="space-y-2">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-2">
-                        <CalendarClock size={15} className="text-primary" />
-                        <h3 className="text-foreground text-xs font-black">{template.title}</h3>
-                      </div>
-                      <span className="border-glass-border text-muted-foreground shrink-0 rounded-lg border px-2.5 py-0.5 text-[10px] font-bold">
-                        {template.badge}
-                      </span>
-                    </div>
-                    <p className="text-muted-foreground text-xs leading-relaxed">
-                      {template.description}
-                    </p>
-                    <p className="text-foreground/80 text-xs">
-                      <span className="font-bold">Why:</span> {template.whyItMatters}
-                    </p>
-                  </div>
-
-                  <div className="border-glass-border/60 flex items-center justify-between gap-3 border-t pt-3">
-                    <span className="bg-primary/10 text-primary rounded-md px-2 py-0.5 text-[10px] font-bold">
-                      {template.cadence} · {template.timezone}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onApplyTemplate(template)}
-                      className="theme-pill hover:border-primary/40 shrink-0 !rounded-xl px-3.5 py-1.5 text-[11px] font-black uppercase"
-                    >
-                      Use Example
-                    </button>
-                  </div>
+                    Open Classification Rules
+                  </Link>
                 </div>
-              ))}
-            </div>
-          </div>
+              ) : null}
+
+              <div>
+                <p className="text-primary mb-3 text-[10px] font-black tracking-[0.18em] uppercase">
+                  End-to-End Automation Pipeline
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {PIPELINE_STEPS.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <div
+                        key={item.step}
+                        className="border-glass-border bg-background/40 rounded-xl border p-4"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-primary text-[10px] font-black tracking-widest uppercase">
+                            Step {item.step}
+                          </span>
+                          <Icon size={15} className="text-primary" />
+                        </div>
+                        <h3 className="text-foreground mt-2 text-xs font-black">{item.title}</h3>
+                        <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
+                          {item.detail}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <p className="text-primary mb-3 text-[10px] font-black tracking-[0.18em] uppercase">
+                  Use Case Templates — Click &ldquo;Use Example&rdquo; to Pre-Fill Form Above
+                </p>
+                <div className="grid gap-4 md:grid-cols-2">
+                  {SCHEDULE_USE_CASE_TEMPLATES.map((template) => (
+                    <div
+                      key={template.id}
+                      className="border-glass-border bg-background/40 flex flex-col justify-between gap-4 rounded-xl border p-4"
+                    >
+                      <div className="space-y-2">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-2">
+                            <CalendarClock size={15} className="text-primary" />
+                            <h3 className="text-foreground text-xs font-black">{template.title}</h3>
+                          </div>
+                          <span className="border-glass-border text-muted-foreground shrink-0 rounded-lg border px-2.5 py-0.5 text-[10px] font-bold">
+                            {template.badge}
+                          </span>
+                        </div>
+                        <p className="text-muted-foreground text-xs leading-relaxed">
+                          {template.description}
+                        </p>
+                        <p className="text-foreground/80 text-xs">
+                          <span className="font-bold">Why:</span> {template.whyItMatters}
+                        </p>
+                      </div>
+
+                      <div className="border-glass-border/60 flex items-center justify-between gap-3 border-t pt-3">
+                        <span className="bg-primary/10 text-primary rounded-md px-2 py-0.5 text-[10px] font-bold">
+                          {template.cadence} · {template.timezone}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => onApplyTemplate(template)}
+                          className="theme-pill hover:border-primary/40 shrink-0 !rounded-xl px-3.5 py-1.5 text-[11px] font-black uppercase"
+                        >
+                          Use Example
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           </motion.div>
         ) : null}

@@ -729,7 +729,10 @@ export default function ClassificationRulesPanel() {
                       >
                         {history[rule.id].length ? (
                           history[rule.id].map((run) => (
-                            <div key={run.id} className="bg-background/30 rounded-lg p-2 text-[10px]">
+                            <div
+                              key={run.id}
+                              className="bg-background/30 rounded-lg p-2 text-[10px]"
+                            >
                               <div className="flex flex-wrap justify-between gap-2">
                                 <span className="font-bold">
                                   {run.source} · {run.status}

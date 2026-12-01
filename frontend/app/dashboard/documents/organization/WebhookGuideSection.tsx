@@ -155,137 +155,138 @@ export default function WebhookGuideSection({
           >
             <div className="border-glass-border mt-6 space-y-6 border-t pt-6">
               {/* 4-Step Pipeline */}
-          <div>
-            <p className="text-primary mb-3 text-[10px] font-black tracking-[0.18em] uppercase">
-              End-to-End Delivery Pipeline
-            </p>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {PIPELINE_STEPS.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <div
-                    key={item.step}
-                    className="border-glass-border bg-background/40 rounded-xl border p-4"
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-primary text-[10px] font-black tracking-widest uppercase">
-                        Step {item.step}
-                      </span>
-                      <Icon size={15} className="text-primary" />
-                    </div>
-                    <h3 className="text-foreground mt-2 text-xs font-black">{item.title}</h3>
-                    <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
-                      {item.detail}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* 4 Use-Case Cards */}
-          <div>
-            <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-              <p className="text-primary text-[10px] font-black tracking-[0.18em] uppercase">
-                Use Case Templates — Click &ldquo;Use Example&rdquo; to Pre-Fill Form Above
-              </p>
-              <span className="text-muted-foreground text-xs">
-                HTTPS required in production · HTTP allowed in local/dev
-              </span>
-            </div>
-            <div className="grid gap-4 md:grid-cols-2">
-              {WEBHOOK_USE_CASE_TEMPLATES.map((template) => (
-                <div
-                  key={template.id}
-                  className="border-glass-border bg-background/40 flex flex-col justify-between gap-4 rounded-xl border p-4"
-                >
-                  <div className="space-y-2.5">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-2">
-                        {template.id === "ops-alerts" ? (
-                          <ShieldAlert size={15} className="text-amber-500" />
-                        ) : template.id === "automation" ? (
-                          <Workflow size={15} className="text-primary" />
-                        ) : template.id === "erp-audit" ? (
-                          <BellRing size={15} className="text-blue-500" />
-                        ) : (
-                          <CheckCircle2 size={15} className="text-emerald-500" />
-                        )}
-                        <h3 className="text-foreground text-xs font-black">{template.title}</h3>
+              <div>
+                <p className="text-primary mb-3 text-[10px] font-black tracking-[0.18em] uppercase">
+                  End-to-End Delivery Pipeline
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {PIPELINE_STEPS.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <div
+                        key={item.step}
+                        className="border-glass-border bg-background/40 rounded-xl border p-4"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="text-primary text-[10px] font-black tracking-widest uppercase">
+                            Step {item.step}
+                          </span>
+                          <Icon size={15} className="text-primary" />
+                        </div>
+                        <h3 className="text-foreground mt-2 text-xs font-black">{item.title}</h3>
+                        <p className="text-muted-foreground mt-1 text-xs leading-relaxed">
+                          {item.detail}
+                        </p>
                       </div>
-                      <span className="border-glass-border text-muted-foreground shrink-0 rounded-lg border px-2.5 py-0.5 text-[10px] font-bold">
-                        {template.badge}
-                      </span>
-                    </div>
-                    <p className="text-muted-foreground text-xs leading-relaxed">
-                      {template.description}
-                    </p>
-                    <p className="text-foreground/80 text-xs">
-                      <span className="font-bold">Why:</span> {template.whyItMatters}
-                    </p>
-                    <code className="bg-background/70 border-glass-border text-foreground/85 block truncate rounded-lg border px-3 py-2 text-[11px]">
-                      {template.endpointUrl}
-                    </code>
-                  </div>
-
-                  <div className="border-glass-border/60 flex items-center justify-between gap-3 border-t pt-3">
-                    <div className="flex min-w-0 flex-wrap gap-1.5">
-                      {template.eventTypes.map((evt) => (
-                        <span
-                          key={evt}
-                          className="bg-primary/10 text-primary rounded-md px-2 py-0.5 text-[10px] font-bold"
-                        >
-                          {evt}
-                        </span>
-                      ))}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => onApplyTemplate(template)}
-                      className="theme-pill hover:border-primary/40 shrink-0 !rounded-xl px-3.5 py-1.5 text-[11px] font-black uppercase"
-                    >
-                      Use Example
-                    </button>
-                  </div>
+                    );
+                  })}
                 </div>
-              ))}
-            </div>
-          </div>
+              </div>
 
-          {/* Payload & Security */}
-          <div className="grid gap-4 lg:grid-cols-2">
-            <div className="border-glass-border bg-background/40 rounded-xl border p-4">
-              <p className="text-primary mb-2.5 text-[10px] font-black tracking-[0.18em] uppercase">
-                Example Signed JSON Payload
-              </p>
-              <pre className="bg-background/70 border-glass-border text-foreground/90 overflow-x-auto rounded-lg border p-3 text-[11px] leading-relaxed">
-                {SAMPLE_PAYLOAD}
-              </pre>
-            </div>
-            <div className="border-glass-border bg-background/40 rounded-xl border p-4">
-              <p className="text-primary mb-2.5 text-[10px] font-black tracking-[0.18em] uppercase">
-                Production Security Checklist
-              </p>
-              <ul className="text-muted-foreground space-y-2.5 text-xs leading-relaxed">
-                <li>
-                  <strong className="text-foreground">1. Verify HMAC signature:</strong> Compute{" "}
-                  <code>sha256=HMAC(secret, timestamp + &quot;.&quot; + raw_body)</code>.
-                </li>
-                <li>
-                  <strong className="text-foreground">2. Deduplicate by event_id:</strong> Retries
-                  keep the same <code>event_id</code> for idempotent handling.
-                </li>
-                <li>
-                  <strong className="text-foreground">3. Auto-circuit-breaker:</strong> Pauses
-                  automatically after 10 consecutive failures with a visible reason.
-                </li>
-                <li>
-                  <strong className="text-foreground">4. Test safely:</strong> Click{" "}
-                  <strong>Test</strong> on any configured webhook to queue a targeted test delivery.
-                </li>
-              </ul>
-            </div>
-          </div>
+              {/* 4 Use-Case Cards */}
+              <div>
+                <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+                  <p className="text-primary text-[10px] font-black tracking-[0.18em] uppercase">
+                    Use Case Templates — Click &ldquo;Use Example&rdquo; to Pre-Fill Form Above
+                  </p>
+                  <span className="text-muted-foreground text-xs">
+                    HTTPS required in production · HTTP allowed in local/dev
+                  </span>
+                </div>
+                <div className="grid gap-4 md:grid-cols-2">
+                  {WEBHOOK_USE_CASE_TEMPLATES.map((template) => (
+                    <div
+                      key={template.id}
+                      className="border-glass-border bg-background/40 flex flex-col justify-between gap-4 rounded-xl border p-4"
+                    >
+                      <div className="space-y-2.5">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-2">
+                            {template.id === "ops-alerts" ? (
+                              <ShieldAlert size={15} className="text-amber-500" />
+                            ) : template.id === "automation" ? (
+                              <Workflow size={15} className="text-primary" />
+                            ) : template.id === "erp-audit" ? (
+                              <BellRing size={15} className="text-blue-500" />
+                            ) : (
+                              <CheckCircle2 size={15} className="text-emerald-500" />
+                            )}
+                            <h3 className="text-foreground text-xs font-black">{template.title}</h3>
+                          </div>
+                          <span className="border-glass-border text-muted-foreground shrink-0 rounded-lg border px-2.5 py-0.5 text-[10px] font-bold">
+                            {template.badge}
+                          </span>
+                        </div>
+                        <p className="text-muted-foreground text-xs leading-relaxed">
+                          {template.description}
+                        </p>
+                        <p className="text-foreground/80 text-xs">
+                          <span className="font-bold">Why:</span> {template.whyItMatters}
+                        </p>
+                        <code className="bg-background/70 border-glass-border text-foreground/85 block truncate rounded-lg border px-3 py-2 text-[11px]">
+                          {template.endpointUrl}
+                        </code>
+                      </div>
+
+                      <div className="border-glass-border/60 flex items-center justify-between gap-3 border-t pt-3">
+                        <div className="flex min-w-0 flex-wrap gap-1.5">
+                          {template.eventTypes.map((evt) => (
+                            <span
+                              key={evt}
+                              className="bg-primary/10 text-primary rounded-md px-2 py-0.5 text-[10px] font-bold"
+                            >
+                              {evt}
+                            </span>
+                          ))}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => onApplyTemplate(template)}
+                          className="theme-pill hover:border-primary/40 shrink-0 !rounded-xl px-3.5 py-1.5 text-[11px] font-black uppercase"
+                        >
+                          Use Example
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Payload & Security */}
+              <div className="grid gap-4 lg:grid-cols-2">
+                <div className="border-glass-border bg-background/40 rounded-xl border p-4">
+                  <p className="text-primary mb-2.5 text-[10px] font-black tracking-[0.18em] uppercase">
+                    Example Signed JSON Payload
+                  </p>
+                  <pre className="bg-background/70 border-glass-border text-foreground/90 overflow-x-auto rounded-lg border p-3 text-[11px] leading-relaxed">
+                    {SAMPLE_PAYLOAD}
+                  </pre>
+                </div>
+                <div className="border-glass-border bg-background/40 rounded-xl border p-4">
+                  <p className="text-primary mb-2.5 text-[10px] font-black tracking-[0.18em] uppercase">
+                    Production Security Checklist
+                  </p>
+                  <ul className="text-muted-foreground space-y-2.5 text-xs leading-relaxed">
+                    <li>
+                      <strong className="text-foreground">1. Verify HMAC signature:</strong> Compute{" "}
+                      <code>sha256=HMAC(secret, timestamp + &quot;.&quot; + raw_body)</code>.
+                    </li>
+                    <li>
+                      <strong className="text-foreground">2. Deduplicate by event_id:</strong>{" "}
+                      Retries keep the same <code>event_id</code> for idempotent handling.
+                    </li>
+                    <li>
+                      <strong className="text-foreground">3. Auto-circuit-breaker:</strong> Pauses
+                      automatically after 10 consecutive failures with a visible reason.
+                    </li>
+                    <li>
+                      <strong className="text-foreground">4. Test safely:</strong> Click{" "}
+                      <strong>Test</strong> on any configured webhook to queue a targeted test
+                      delivery.
+                    </li>
+                  </ul>
+                </div>
+              </div>
             </div>
           </motion.div>
         ) : null}
