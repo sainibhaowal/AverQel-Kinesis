@@ -63,8 +63,10 @@ the working directory.
   `documentation-impact` after it.
 - Run the checks that cover the changed paths. Use the current commands in
   `CONTRIBUTING.md`, `README.md`, and `backend/docs/platform/03-testing.md`.
-  This checkout has no general pull-request CI workflow. The desktop-artifact
-  workflow is not test CI; run the local gates and report that distinction.
+  `.github/workflows/ci.yml` is the general pull-request CI workflow for PRs
+  targeting `main`; the desktop-artifact workflow is separate and handles
+  packaging and releases. Run applicable local gates and distinguish local
+  results from hosted CI results.
 - Before a user-authorized push, use the `quality-gates` skill and run the full
   pre-commit and workflow validation required by the standard. After pushing,
   inspect GitHub Actions for that exact commit and address any checks that ran.

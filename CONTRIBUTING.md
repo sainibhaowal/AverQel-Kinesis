@@ -49,9 +49,10 @@ documentation review, safe test isolation, and pre-push checks.
 
 By submitting a contribution, you confirm that you have the right to submit
 it and agree that it may be distributed under the [Apache License 2.0](LICENSE).
-Do not submit code, documentation, media, or dependencies copied from a source
-whose license is incompatible with Apache-2.0. Preserve required third-party
-notices and identify material license changes in the pull request.
+For code, documentation, media, and dependencies, verify that the source and
+license permit the intended use and redistribution. Preserve required
+attribution and notices, document new dependencies or material license changes
+in the pull request, and ask maintainers when compatibility is unclear.
 
 ## Development rules
 
@@ -147,11 +148,13 @@ ordinary pull request merge.
 
 After a merge, a maintainer may run **Actions → Source semantic release** on
 `main`. Use `preview` to inspect the next version; use `publish` to create a
-source-only GitHub Release with a `source-vMAJOR.MINOR.PATCH` tag and GitHub's
-generated ZIP/tarball. Conventional Commit subjects determine the version bump.
-This does not build desktop installers. The separate signed desktop release
-continues to use stable `vMAJOR.MINOR.PATCH` tags and its required signing
-secrets; see [.github/RELEASE_SECURITY.md](.github/RELEASE_SECURITY.md).
+source-only GitHub Release with a `v0.3.PATCH` tag and GitHub's generated
+ZIP/tarball. The first source release establishes `v0.3.0`; later
+release-worthy Conventional Commits increment only the patch number, including
+features and breaking changes. This project keeps source releases on the
+`v0.3.x` line. Docs-only and maintenance-only changes do not create a release.
+These tags do not build desktop installers. See
+[.github/RELEASE_SECURITY.md](.github/RELEASE_SECURITY.md).
 
 ## Commit style
 

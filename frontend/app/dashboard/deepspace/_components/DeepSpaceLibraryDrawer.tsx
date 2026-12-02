@@ -222,8 +222,11 @@ export default function DeepSpaceLibraryDrawer({
     });
   };
 
+  const refreshInFlightRef = useRef(false);
+
   const refresh = useCallback(async () => {
-    if (!conversationId) return;
+    if (!conversationId || refreshInFlightRef.current) return;
+    refreshInFlightRef.current = true;
     setLoading(true);
     try {
       const query = currentFolderId
@@ -232,7 +235,8 @@ export default function DeepSpaceLibraryDrawer({
       const response = (await fetchWithAuth(
         `/deepspace/library/${conversationId}/entries${query}`,
         {
-          timeoutMs: 8_000,
+          timeoutMs: 25_000,
+          _suppressGlobalErrorToast: true,
         },
       )) as Response;
       if (!response.ok) return;
@@ -255,7 +259,10 @@ export default function DeepSpaceLibraryDrawer({
       // List refreshes intentionally omit content and extracted_text. Keep the
       // fully loaded selected record while it remains in the folder; replacing
       // it with the list item every reconciliation erased CSV/table previews.
+    } catch {
+      // Keep the current list on transient timeout/network errors.
     } finally {
+      refreshInFlightRef.current = false;
       setLoading(false);
     }
   }, [conversationId, currentFolderId]);
@@ -294,7 +301,7 @@ export default function DeepSpaceLibraryDrawer({
     const reconcile = () => {
       if (document.visibilityState === "visible") void refresh();
     };
-    const interval = window.setInterval(reconcile, 2_000);
+    const interval = window.setInterval(reconcile, 5_000);
     document.addEventListener("visibilitychange", reconcile);
     return () => {
       window.clearInterval(interval);
@@ -312,7 +319,7 @@ export default function DeepSpaceLibraryDrawer({
     try {
       const response = (await fetchWithAuth(
         `/deepspace/library/${conversationId}/files/${file.id}`,
-        { timeoutMs: 8_000 },
+        { timeoutMs: 30_000, _suppressGlobalErrorToast: true },
       )) as Response;
       if (!response.ok) return;
       const detail = (await response.json()) as LibraryFile;
@@ -337,6 +344,8 @@ export default function DeepSpaceLibraryDrawer({
           setPreviewUrl(URL.createObjectURL(blob));
         }
       }
+    } catch {
+      // Avoid unhandled ApiRequestTimeoutError crash overlay on slow file loads.
     } finally {
       setLoading(false);
     }

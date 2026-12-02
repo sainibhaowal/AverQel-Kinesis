@@ -54,6 +54,24 @@ class TestDeepSpaceFileSystemService:
         read_result = asyncio.run(fs_service.read("test.txt"))
         assert "Second" in read_result.content
 
+    def test_create_does_not_overwrite_file_created_after_preflight(
+        self, fs_service: DeepSpaceFileSystemService, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        original_create = fs_service._atomic_create_text
+
+        async def create_race(target: Path, content: str) -> None:
+            target.write_text("concurrent content", encoding="utf-8")
+            await original_create(target, content)
+
+        monkeypatch.setattr(fs_service, "_atomic_create_text", create_race)
+        with pytest.raises(FileSystemRefusal) as exc:
+            asyncio.run(fs_service.write("test.txt", "patch content", mode="create"))
+
+        assert exc.value.code == "EXISTS"
+        assert (fs_service._workspace_root / "test.txt").read_text(encoding="utf-8") == (
+            "concurrent content"
+        )
+
     def test_write_append(self, fs_service: DeepSpaceFileSystemService) -> None:
         """Test append mode."""
         asyncio.run(fs_service.write("test.txt", "First\n", mode="create"))

@@ -1,0 +1,31 @@
+{
+  "id": "figma",
+  "name": "Figma",
+  "version": "1.0.0",
+  "description": "Official Figma integration for design-to-code, Code Connect, FigJam diagrams, Slides, and the Figma MCP server (https://mcp.figma.com/mcp).",
+  "enabled_by_default": true,
+  "guidance": "When the user references a Figma URL, design system, Code Connect mapping, or FigJam diagram, call figma_connect_guide or use the connected Figma MCP tools (https://mcp.figma.com/mcp).",
+  "handler": "app.deepspace.plugins.builtin.figma.handler:figma_connect_guide",
+  "tools": [
+    {
+      "name": "figma_connect_guide",
+      "description": "Return the official Figma MCP server configuration and workflow instructions for design-to-code, Code Connect, FigJam diagrams, component libraries, and motion.",
+      "mode": "read",
+      "parameters": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "workflow": {
+            "type": "string",
+            "description": "Workflow focus: overview, design-to-code, code-connect, create-file, diagram, library, or motion."
+          },
+          "figma_url": {
+            "type": "string",
+            "description": "Optional Figma file or node URL to extract file_key / node_id from."
+          }
+        },
+        "required": []
+      }
+    }
+  ]
+}

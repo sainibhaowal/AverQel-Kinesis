@@ -8,7 +8,7 @@ from typing import Annotated, Any, Literal
 from urllib.parse import urlencode
 
 import anyio
-from fastapi import APIRouter, Body, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response, status
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import or_, select, text
@@ -60,6 +60,7 @@ from app.integrations.services.composio_service import (
     composio_toolkit_slug,
     delete_composio_api_key,
     resolve_composio_api_key,
+    resolve_composio_public_origin,
     save_composio_api_key,
 )
 from app.integrations.services.connector_secret_crypto import ConnectorSecretCrypto
@@ -965,6 +966,7 @@ def update_conversation_connection(
 )
 def connect_marketplace_entry(
     entry_id: uuid.UUID,
+    request: Request,
     payload: Annotated[MCPMarketplaceConnectRequest | None, Body()] = None,
     session: Session = Depends(get_db),
     auth: AuthContext = Depends(get_auth_context),
@@ -995,7 +997,7 @@ def connect_marketplace_entry(
         # and owns provider authorization for the connected account.
         try:
             server, authorization_url = _start_composio_connection(
-                session, auth, toolkit_slug=composio_toolkit
+                session, auth, toolkit_slug=composio_toolkit, request=request
             )
         except ComposioConfigurationError as exc:
             raise _composio_error(exc) from exc
@@ -1717,6 +1719,7 @@ def _start_composio_connection(
     auth: AuthContext,
     *,
     toolkit_slug: str,
+    request: Request | None = None,
 ) -> tuple[MCPServer, str | None]:
     """Start or reuse a Composio authorization and return the durable server.
 
@@ -1726,11 +1729,16 @@ def _start_composio_connection(
     deletions, external messages, and other sensitive actions remain gated.
     """
     settings = get_settings()
+    public_origin = resolve_composio_public_origin(
+        settings,
+        request_origin=request.headers.get("origin") if request else None,
+        request_referer=request.headers.get("referer") if request else None,
+    )
     result = _composio_service(session).start_connection(
         tenant_id=auth.tenant_id,
         user_id=auth.user_id,
         toolkit_slug=toolkit_slug,
-        callback_url=composio_callback_url(settings.averqel_public_origin, toolkit_slug),
+        callback_url=composio_callback_url(public_origin, toolkit_slug),
     )
     set_db_tenant_context(session, auth.tenant_id)
     server = result.server
@@ -1831,6 +1839,7 @@ def composio_toolkits(
 )
 def connect_composio_toolkit(
     toolkit_slug: str,
+    request: Request,
     session: Session = Depends(get_db),
     auth: AuthContext = Depends(get_auth_context),
 ):
@@ -1838,7 +1847,7 @@ def connect_composio_toolkit(
     set_db_tenant_context(session, auth.tenant_id)
     try:
         server, authorization_url = _start_composio_connection(
-            session, auth, toolkit_slug=toolkit_slug
+            session, auth, toolkit_slug=toolkit_slug, request=request
         )
     except ComposioConfigurationError as exc:
         raise _composio_error(exc) from exc
@@ -1878,6 +1887,7 @@ def complete_composio_oauth(
 @router.post("/servers/{server_id}/composio/connect", response_model=MCPConnectionCreateResponse)
 def start_composio_connect(
     server_id: uuid.UUID,
+    request: Request,
     session: Session = Depends(get_db),
     auth: AuthContext = Depends(get_auth_context),
 ):
@@ -1899,7 +1909,7 @@ def start_composio_connect(
         )
     try:
         server, authorization_url = _start_composio_connection(
-            session, auth, toolkit_slug=toolkit_slug
+            session, auth, toolkit_slug=toolkit_slug, request=request
         )
     except ComposioConfigurationError as exc:
         raise _composio_error(exc) from exc
@@ -2187,3 +2197,37 @@ def inspector(
         },
         "events": event_items,
     }
+
+
+@router.get("/events")
+def list_live_mcp_events(
+    auth: Annotated[AuthContext, Depends(get_auth_context)],
+    server: str | None = None,
+    limit: int = 50,
+) -> dict[str, Any]:
+    """Return live notification events pushed by connected MCP servers."""
+    from app.deepspace.services.mcp_events import list_mcp_events
+
+    events = list_mcp_events(
+        tenant_id=str(auth.tenant_id),
+        user_id=str(auth.user_id),
+        server=server,
+        limit=limit,
+    )
+    return {"events": events, "count": len(events)}
+
+
+@router.delete("/events")
+def clear_live_mcp_events(
+    auth: Annotated[AuthContext, Depends(get_auth_context)],
+    server: str | None = None,
+) -> dict[str, Any]:
+    """Clear recorded live MCP notification events for the current user."""
+    from app.deepspace.services.mcp_events import clear_mcp_events
+
+    removed = clear_mcp_events(
+        tenant_id=str(auth.tenant_id),
+        user_id=str(auth.user_id),
+        server=server,
+    )
+    return {"cleared": removed}

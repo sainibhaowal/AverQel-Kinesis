@@ -179,6 +179,20 @@ All three routes require authentication. The session/event bus does not emit pic
 
 ---
 
+## Default Workspace (`~/Kinesis`) & Isolated Git Worktrees
+
+### Default Workspace vs. App Data
+- In local Kinesis launches (`./start-local.sh`, `run_backend.py`, and the Electron desktop app), the **Default** workspace resolves to `~/Kinesis` (`/home/<user>/Kinesis`).
+- `~/.averqel-harness` is reserved strictly for application data (SQLite databases, encrypted secrets, logs, downloaded `sherpa-onnx` models, worktree checkouts, and PTY daemon logs).
+
+### Isolated Git Worktrees
+When working inside a Git repository, you can spin up isolated `git worktree` checkouts under `~/.averqel-harness/worktrees/` so parallel or experimental edits never dirty your main working tree:
+- **Workspace menu UI**: Click **New isolated git worktree** in the workspace dropdown to create a `deepspace/...` branch + worktree and switch to it.
+- **Agent tools & subagents**: Use `worktree_create`, `worktree_list`, and `worktree_remove`, or delegate a subagent with `workspace="worktree"`.
+- **REST API**: `GET`, `POST`, and `DELETE /api/v1/deepspace/worktrees`.
+
+---
+
 ## Related Guides
 
 - [DeepSpace Open In App Guide](DEEPSPACE_OPEN_IN_APP_USER_GUIDE.md) — Launching applications on the host

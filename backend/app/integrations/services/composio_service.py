@@ -170,6 +170,64 @@ def composio_callback_url(public_origin: str | None, toolkit_slug: str) -> str |
         return None
 
 
+def _extract_origin(raw_url: str | None) -> str | None:
+    value = (raw_url or "").strip()
+    if not value:
+        return None
+    try:
+        parsed = urlsplit(value)
+    except ValueError:
+        return None
+    hostname = (parsed.hostname or "").lower()
+    if parsed.scheme not in {"http", "https"} or not hostname or parsed.username or parsed.password:
+        return None
+    if parsed.port == 0:
+        return None
+    return f"{parsed.scheme}://{parsed.netloc}"
+
+
+def resolve_composio_public_origin(
+    settings: Any,
+    *,
+    request_origin: str | None = None,
+    request_referer: str | None = None,
+) -> str | None:
+    """Resolve the AverQel origin for Composio OAuth callbacks.
+
+    Uses ``averqel_public_origin`` when configured. For local-first/desktop
+    runs where no public origin is set, safely falls back to a loopback
+    request origin/referer or a configured local CORS origin.
+    """
+    configured = (getattr(settings, "averqel_public_origin", None) or "").strip().rstrip("/")
+    if configured:
+        return configured
+
+    cors_origins = {
+        origin.strip().rstrip("/")
+        for origin in (getattr(settings, "cors_origins", None) or [])
+        if isinstance(origin, str) and origin.strip()
+    }
+
+    for candidate_raw in (request_origin, request_referer):
+        candidate = _extract_origin(candidate_raw)
+        if not candidate:
+            continue
+        parsed = urlsplit(candidate)
+        hostname = (parsed.hostname or "").lower()
+        is_loopback = parsed.scheme == "http" and hostname in {"localhost", "127.0.0.1", "::1"}
+        if (is_loopback or candidate in cors_origins) and composio_callback_url(candidate, "probe"):
+            return candidate
+
+    env = str(getattr(settings, "environment", "development") or "development").lower()
+    if env != "production":
+        for origin in getattr(settings, "cors_origins", None) or []:
+            if isinstance(origin, str) and composio_callback_url(origin, "probe"):
+                return origin.strip().rstrip("/")
+        return "http://localhost:10030"
+
+    return None
+
+
 def save_composio_api_key(api_key: str, settings: Settings) -> Path:
     """Encrypt and atomically store the Composio API key; remove any legacy plaintext file."""
     cleaned = api_key.strip()

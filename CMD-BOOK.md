@@ -28,8 +28,12 @@ For backend changes, use the project virtual environment from `backend/`:
 ```bash
 cd backend
 ./.venv/bin/ruff check app tests
-./.venv/bin/pytest -q
+./.venv/bin/pytest -m unit_no_db
 ```
+
+This test command selects database-free tests. Do not run database-backed
+tests unless the disposable services described in the testing guide are
+provisioned.
 
 Do not run formatting commands that rewrite unrelated files. Review
 `git status --short` and the diff, then commit only the intended files:
@@ -46,38 +50,34 @@ git push -u origin docs/short-description
 Open a pull request and wait for required review and CI. Do not push directly
 to protected `main`.
 
-## Publish a desktop release
+## Build desktop artifacts or publish a release
 
-The **Release - Manual SemVer and Desktop** workflow is run manually from
-protected `main`. It selects or calculates a canonical `vMAJOR.MINOR.PATCH`
-version, builds desktop packages, and publishes the GitHub release. It does
-not deploy the web application to the VPS.
+For manual artifact builds, run **Actions → Desktop build and release** and
+select the platform and architecture. Manual runs upload workflow artifacts;
+they do not publish a GitHub Release. A validated non-`v0.*` stable version tag
+triggers the full native build and release workflow when its required signing
+credentials are configured. `v0.*` tags are reserved for source-only semantic
+releases.
 
-Use GitHub **Actions → Release - Manual SemVer and Desktop → Run workflow**.
-Leave the version input empty to calculate the next version, or enter an exact
-canonical version when the release process calls for one. Review the generated
-release assets and manifest after the workflow completes.
+For source-only semantic releases after merging to `main`, use
+**Actions → Source semantic release**. Run `preview`, inspect the calculated
+version, then run `publish` when the release is intended. It creates a `v0.*`
+tag and a GitHub Release with GitHub-generated source ZIP and tarball; it does
+not build installers. See [release details](.github/RELEASE_SECURITY.md).
 
 ## Local desktop product
 
 AverQel Kinesis is shipped as a locally installed Electron application. This
-repository does not provide a Docker/VPS deployment workflow. Build and
-artifact checks are run through the desktop GitHub Actions workflow.
+quick reference covers local development and desktop artifacts; VPS deployment
+is a separate operational path. Desktop build and artifact checks run through
+the desktop GitHub Actions workflow.
 
 ## Desktop development
 
-The desktop client uses the shared frontend and normally opens the local web
-app with:
+The root launcher starts the local frontend, backend, and Electron shell with
+loopback URLs:
 
 ```bash
-node scripts/electron.mjs dev
-```
-
-To explicitly use the local HTTPS reverse proxy and its API, set both values:
-
-```bash
-ELECTRON_START_URL=https://averqel.localhost \
-NEXT_PUBLIC_API_URL=https://averqel.localhost/api/v1 \
 node scripts/electron.mjs dev
 ```
 

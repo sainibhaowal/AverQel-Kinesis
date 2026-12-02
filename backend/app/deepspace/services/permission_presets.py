@@ -124,6 +124,7 @@ BUILTIN_PERMISSION_PRESETS: tuple[PermissionPreset, ...] = (
             "web_search",
             "read_mcp_resource",
             "list_mcp_resources",
+            "list_mcp_events",
             "fs_read",
             "fs_glob",
             "browser_navigate",

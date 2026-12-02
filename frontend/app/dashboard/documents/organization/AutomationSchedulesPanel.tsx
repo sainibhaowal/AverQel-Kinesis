@@ -593,7 +593,10 @@ export default function AutomationSchedulesPanel() {
                       >
                         {history[schedule.id].length ? (
                           history[schedule.id].map((run) => (
-                            <div key={run.id} className="bg-background/30 rounded-lg p-2 text-[10px]">
+                            <div
+                              key={run.id}
+                              className="bg-background/30 rounded-lg p-2 text-[10px]"
+                            >
                               <p className="font-bold">
                                 {run.source} · {run.status}
                               </p>

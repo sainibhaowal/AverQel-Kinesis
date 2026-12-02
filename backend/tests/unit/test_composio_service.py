@@ -19,6 +19,7 @@ from app.integrations.services.composio_service import (
     is_composio_host,
     is_composio_server,
     resolve_composio_api_key,
+    resolve_composio_public_origin,
 )
 
 pytestmark = pytest.mark.unit_no_db
@@ -229,6 +230,52 @@ def test_composio_callback_url_rejects_unusable_origins() -> None:
     assert composio_callback_url("https://app.example.com/dashboard", "gmail") is None
     assert composio_callback_url("https://user:secret@app.example.com", "gmail") is None
     assert composio_callback_url("https://app.example.com?next=evil", "gmail") is None
+
+
+def test_resolve_composio_public_origin_prefers_configured_and_supports_local_first() -> None:
+    configured = SimpleNamespace(
+        averqel_public_origin="https://app.averqel.example/",
+        cors_origins=["http://localhost:10030"],
+        environment="production",
+    )
+    assert (
+        resolve_composio_public_origin(configured, request_origin="http://127.0.0.1:10030")
+        == "https://app.averqel.example"
+    )
+
+    local_dev = SimpleNamespace(
+        averqel_public_origin=None,
+        cors_origins=["http://localhost:10030"],
+        environment="development",
+    )
+    assert (
+        resolve_composio_public_origin(local_dev, request_origin="http://127.0.0.1:10030")
+        == "http://127.0.0.1:10030"
+    )
+    assert (
+        resolve_composio_public_origin(
+            local_dev, request_referer="http://localhost:3000/dashboard/mcp"
+        )
+        == "http://localhost:3000"
+    )
+    assert (
+        resolve_composio_public_origin(local_dev, request_origin="https://evil.example.com")
+        == "http://localhost:10030"
+    )
+
+    prod_unconfigured = SimpleNamespace(
+        averqel_public_origin=None,
+        cors_origins=[],
+        environment="production",
+    )
+    assert (
+        resolve_composio_public_origin(prod_unconfigured, request_origin="https://evil.example.com")
+        is None
+    )
+    assert (
+        resolve_composio_public_origin(prod_unconfigured, request_origin="http://127.0.0.1:10030")
+        == "http://127.0.0.1:10030"
+    )
 
 
 def test_resolve_composio_api_key_prefers_the_saved_secret_file(

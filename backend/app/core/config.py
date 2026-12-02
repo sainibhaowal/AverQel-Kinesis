@@ -997,11 +997,12 @@ class Settings(BaseSettings):
     # exposes only the broker surface and just-in-time compact metadata.
     deepspace_mcp_max_search_results: int = Field(default=5, ge=1, le=20)
     deepspace_mcp_max_schema_chars: int = Field(default=6_000, ge=1_000, le=20_000)
-    deepspace_mcp_max_result_chars: int = Field(default=12_000, ge=2_000, le=100_000)
+    deepspace_mcp_max_result_chars: int = Field(default=48_000, ge=2_000, le=200_000)
     deepspace_mcp_max_calls_per_turn: int = Field(default=8, ge=1, le=32)
     deepspace_mcp_max_discovery_calls_per_turn: int = Field(default=8, ge=1, le=32)
-    deepspace_mcp_max_result_chars_per_turn: int = Field(default=60_000, ge=4_000, le=500_000)
+    deepspace_mcp_max_result_chars_per_turn: int = Field(default=180_000, ge=4_000, le=600_000)
     deepspace_mcp_max_argument_chars_per_call: int = Field(default=20_000, ge=1_000, le=100_000)
+    deepspace_auto_format_enabled: bool = True
     averqel_domain: str | None = Field(default=None, validation_alias="AVERQEL_DOMAIN")
     averqel_public_origin: str | None = Field(
         default=None, validation_alias="AVERQEL_PUBLIC_ORIGIN"

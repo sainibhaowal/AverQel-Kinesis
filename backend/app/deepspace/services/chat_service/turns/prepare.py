@@ -1471,6 +1471,7 @@ class _TurnPrepareMixin:
                 "list_mcp_resources",
                 "list_mcp_resource_templates",
                 "read_mcp_resource",
+                "list_mcp_events",
             }
         # The bridge has already scoped bindings to this conversation and user.
         # Keep all authorized candidates in the private broker; do not make

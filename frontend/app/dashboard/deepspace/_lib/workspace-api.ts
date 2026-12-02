@@ -373,3 +373,68 @@ export async function deleteWorkspace(workspaceId: string, stopSessions = false)
     throw new Error(message ?? `Could not unlink workspace (HTTP ${response.status}).`);
   }
 }
+
+export interface GitWorktreeEntry {
+  directory: string;
+  name: string;
+  branch: string | null;
+  head: string | null;
+  is_main?: boolean;
+  is_managed?: boolean;
+}
+
+export async function listWorktrees(
+  workspaceId?: string,
+): Promise<{ worktrees: GitWorktreeEntry[]; is_git_repo: boolean; message?: string }> {
+  const params = new URLSearchParams();
+  if (workspaceId) params.set("workspace_id", workspaceId);
+  const qs = params.toString();
+  const response = (await fetchWithAuth(`/deepspace/worktrees${qs ? `?${qs}` : ""}`)) as Response;
+  if (!response.ok) {
+    const message = await readErrorMessage(response);
+    throw new Error(message ?? `Could not list worktrees (HTTP ${response.status}).`);
+  }
+  return (await response.json()) as {
+    worktrees: GitWorktreeEntry[];
+    is_git_repo: boolean;
+    message?: string;
+  };
+}
+
+export async function createWorktree(input: {
+  workspaceId?: string;
+  name?: string;
+  baseRef?: string;
+}): Promise<GitWorktreeEntry> {
+  const response = (await fetchWithAuth("/deepspace/worktrees", {
+    method: "POST",
+    body: JSON.stringify({
+      workspace_id: input.workspaceId,
+      name: input.name,
+      base_ref: input.baseRef,
+    }),
+  })) as Response;
+  if (!response.ok) {
+    const message = await readErrorMessage(response);
+    throw new Error(message ?? `Could not create worktree (HTTP ${response.status}).`);
+  }
+  const data = (await response.json()) as { worktree: GitWorktreeEntry };
+  return data.worktree;
+}
+
+export async function removeWorktree(
+  directory: string,
+  workspaceId?: string,
+  force = false,
+): Promise<void> {
+  const params = new URLSearchParams({ directory });
+  if (workspaceId) params.set("workspace_id", workspaceId);
+  if (force) params.set("force", "true");
+  const response = (await fetchWithAuth(`/deepspace/worktrees?${params.toString()}`, {
+    method: "DELETE",
+  })) as Response;
+  if (!response.ok) {
+    const message = await readErrorMessage(response);
+    throw new Error(message ?? `Could not remove worktree (HTTP ${response.status}).`);
+  }
+}

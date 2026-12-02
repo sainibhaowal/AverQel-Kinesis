@@ -785,9 +785,12 @@ each one carries. The record is per turn, so the agent can report what
 _this_ turn did rather than what the workspace looks like now.
 
 `present` declares files that already exist as the turn's deliverables,
-so the user can open exactly what the agent produced. It refuses a path
-that does not exist or that is outside the workspace, and it is
-all-or-nothing: one bad path refuses the whole call.
+so the user can open exactly what the agent produced. It validates each path
+independently: existing files are declared, and missing, directory, or
+out-of-workspace paths are returned in a separate `refused` list. A mixed
+result has status `partial`, so one bad filename does not discard valid files.
+If no path is valid, the tool returns `error` and declares nothing. The agent
+must inspect the actual workspace before retrying and must not invent paths.
 
 ## The shell keeps its whole output
 

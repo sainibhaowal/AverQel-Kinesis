@@ -474,7 +474,7 @@ class GoogleProvider:
                 }
             )
         async with httpx_module.AsyncClient(
-            timeout=float(request.metadata.get("timeout_seconds", 8.0))
+            timeout=float(request.metadata.get("timeout_seconds", 120.0))
         ) as client:
             async with client.stream(
                 "POST",

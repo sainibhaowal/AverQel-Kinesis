@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import type { Components } from "react-markdown";
 import ReactMarkdown from "react-markdown";
+import { BlockMath } from "react-katex";
 import remarkGfm from "remark-gfm";
 
 import {
@@ -791,7 +792,11 @@ const DeepSpaceMarkdownRenderer = memo(function DeepSpaceMarkdownRenderer({
           );
         }
 
-        if (!streaming && visualLanguage === "mermaid" && visualValue.trim()) {
+        if (
+          !streaming &&
+          (visualLanguage === "mermaid" || visualLanguage === "merman") &&
+          visualValue.trim()
+        ) {
           const diagramId =
             readPersistedBlockId(visualValue) ?? stableBlockId("deepspace-mermaid", visualValue);
           const diagram: StreamDiagramBlock = {
@@ -814,7 +819,22 @@ const DeepSpaceMarkdownRenderer = memo(function DeepSpaceMarkdownRenderer({
           );
         }
         if (!streaming && isAsciiDiagram(value)) return <AsciiDiagramPreview source={value} />;
-        if (language === "diff" || language === "patch") return <DiffPreview source={value} />;
+        if (language === "diff" || language === "patch" || language === "patchmark") {
+          return <DiffPreview source={value} />;
+        }
+        if (
+          (language === "latex" ||
+            language === "tex" ||
+            language === "katex" ||
+            language === "math") &&
+          value.trim()
+        ) {
+          return (
+            <div className="border-border-subtle bg-surface-1 my-3 overflow-x-auto rounded-lg border px-4 py-3">
+              <BlockMath math={value.trim()} />
+            </div>
+          );
+        }
         if (!streaming && visualLanguage === "chart") {
           return <ChartPreview source={visualValue} callbacks={callbacks} />;
         }

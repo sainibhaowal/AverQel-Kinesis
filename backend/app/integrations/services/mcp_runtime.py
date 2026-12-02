@@ -367,6 +367,9 @@ class MCPConnectorRuntime:
     command: str | None = None
     args: tuple[str, ...] = ()
     env: dict[str, str] | None = None
+    server_name: str | None = None
+    tenant_id: str | None = None
+    user_id: str | None = None
 
     @classmethod
     def from_config(
@@ -734,10 +737,24 @@ class MCPConnectorRuntime:
             raw = getattr(getattr(message, "message", message), "root", None)
             raw = raw or getattr(message, "message", message)
             method = getattr(raw, "method", None)
+            params = getattr(raw, "params", None)
+            if method:
+                try:
+                    from app.deepspace.services.mcp_events import record_mcp_event
+
+                    record_mcp_event(
+                        server=self.server_name or self.server_url or self.command or "mcp",
+                        event=str(method),
+                        data=params,
+                        tenant_id=self.tenant_id,
+                        user_id=self.user_id,
+                    )
+                except Exception:  # noqa: BLE001
+                    pass
             if self.notification_handler is not None and method:
                 result = self.notification_handler(
                     str(method),
-                    getattr(raw, "params", None),
+                    params,
                 )
                 if hasattr(result, "__await__"):
                     await result

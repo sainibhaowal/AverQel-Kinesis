@@ -19,11 +19,13 @@ from app.deepspace.services.mcp_bridge import (
     DeepSpaceMCPResourceContent,
     MCPResourceError,
 )
+from app.deepspace.services.mcp_events import list_mcp_events as query_mcp_events
 from app.deepspace.services.tool_registry import ToolArguments
 from app.deepspace.services.tools._base import (
     NativeToolSpec,
     ToolContext,
     define_native_tool,
+    integer_property,
     require_db,
     string_property,
 )
@@ -46,6 +48,13 @@ class ReadMCPResourceArguments(ToolArguments):
     """Read one resource a connected MCP server publishes."""
 
     uri: str = Field(min_length=1, max_length=MAX_RESOURCE_URI_CHARS)
+
+
+class ListMCPEventsArguments(ToolArguments):
+    """List live notification events pushed by connected MCP servers."""
+
+    server: str | None = Field(default=None, max_length=256)
+    limit: int = Field(default=50, ge=1, le=200)
 
 
 def _bridge(context: ToolContext) -> DeepSpaceMCPBridge:
@@ -176,6 +185,34 @@ READ_MCP_RESOURCE_DESCRIPTION = (
     "list_mcp_resource_templates."
 )
 
+LIST_MCP_EVENTS_DESCRIPTION = (
+    "List live notification events pushed by connected MCP servers during active "
+    "sessions. Optionally filter by server name or URL."
+)
+
+
+async def _list_mcp_events(
+    arguments: dict[str, Any],
+    context: ToolContext,
+) -> dict[str, Any]:
+    """List live notification events pushed by connected MCP servers."""
+    tenant_id = str(context.auth.tenant_id) if context.auth else None
+    user_id = str(context.auth.user_id) if context.auth else None
+    server = arguments.get("server")
+    limit = int(arguments.get("limit") or 50)
+    events = query_mcp_events(
+        tenant_id=tenant_id,
+        user_id=user_id,
+        server=str(server) if server else None,
+        limit=limit,
+    )
+    return {
+        "status": "ok",
+        "events": events,
+        "count": len(events),
+    }
+
+
 MCP_RESOURCE_TOOLS: list[NativeToolSpec] = [
     define_native_tool(
         name="list_mcp_resources",
@@ -208,10 +245,29 @@ MCP_RESOURCE_TOOLS: list[NativeToolSpec] = [
         mode="read",
         handler=_read_mcp_resource,
     ),
+    define_native_tool(
+        name="list_mcp_events",
+        description=LIST_MCP_EVENTS_DESCRIPTION,
+        properties={
+            "server": string_property(
+                "Optional MCP server name or URL to filter events.",
+                max_length=256,
+            ),
+            "limit": integer_property(
+                "Maximum number of recent events to return.",
+                minimum=1,
+                maximum=200,
+            ),
+        },
+        arguments_model=ListMCPEventsArguments,
+        mode="read",
+        handler=_list_mcp_events,
+    ),
 ]
 
 __all__ = [
     "MCP_RESOURCE_TOOLS",
+    "ListMCPEventsArguments",
     "ListMCPResourceTemplatesArguments",
     "ListMCPResourcesArguments",
     "ReadMCPResourceArguments",

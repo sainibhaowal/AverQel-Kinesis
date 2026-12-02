@@ -1409,6 +1409,27 @@ class _ToolsMixin(_ProductivityToolsMixin):
                             failure["requires_approval"] = True
                             failure["approval_reason"] = outcome.error
                         return self._normalize_tool_failure_result(tool_name, failure)
+                    present_result = outcome.payload if tool_name == "present" else None
+                    is_present_result = isinstance(present_result, dict)
+                    result_event_payload: dict[str, Any] = {
+                        "status": (
+                            "failed"
+                            if is_present_result
+                            and present_result.get("status") not in {"ok", "partial"}
+                            else "completed"
+                        ),
+                        "duration_ms": outcome.duration_ms,
+                        "stages": list(outcome.stages),
+                    }
+                    if is_present_result:
+                        result_event_payload.update(
+                            {
+                                "presented_paths": list(
+                                    present_result.get("presented_paths") or []
+                                ),
+                                "result_status": present_result.get("status"),
+                            }
+                        )
                     self._record_session_event(
                         auth=auth,
                         conversation_id=conversation_id,
@@ -1417,11 +1438,7 @@ class _ToolsMixin(_ProductivityToolsMixin):
                         step=step,
                         event_type=TOOL_RESULT,
                         tool_name=tool_name,
-                        payload={
-                            "status": "completed",
-                            "duration_ms": outcome.duration_ms,
-                            "stages": list(outcome.stages),
-                        },
+                        payload=result_event_payload,
                     )
                     return {"success": True, "payload": outcome.payload}
                 except Exception as exc:  # noqa: BLE001

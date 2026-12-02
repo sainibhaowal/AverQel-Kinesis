@@ -22,7 +22,7 @@ test.describe("DeepSpace durable runtime", () => {
     // explicit and the shell remains usable when diagnostics return 403/404.
     await expect(authenticatedPage.getByRole("button", { name: "Select Model" })).toBeVisible();
     await expect(
-      authenticatedPage.getByRole("button", { name: "Choose reasoning effort" }),
+      authenticatedPage.getByRole("button", { name: /^Reasoning effort:/ }),
     ).toBeVisible();
     // Model selection remains an explicit user control. A provider circuit may
     // report failure, but it must not silently replace the selected model.

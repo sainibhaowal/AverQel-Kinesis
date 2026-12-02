@@ -17,10 +17,7 @@ export default function AverQelExactBrand() {
         className="averqel-forge-login-lockup__icon"
       />
       <span className="averqel-forge-login-lockup__wordmark">
-        <span
-          className="kinesis-rgb-wordmark kinesis-rgb-wordmark--login"
-          aria-hidden="true"
-        >
+        <span className="kinesis-rgb-wordmark kinesis-rgb-wordmark--login" aria-hidden="true">
           {WORDMARK_LETTERS.map((letter, index) => (
             <span
               key={`${letter}-${index}`}

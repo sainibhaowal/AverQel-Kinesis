@@ -43,7 +43,7 @@ jobs:
         run: |
           set -euo pipefail
           error_file="$RUNNER_TEMP/next-semver-error.txt"
-          if tag="$(bash .github/scripts/next-semver.sh "$GITHUB_SHA" "" source-v 2>"$error_file")"; then
+          if tag="$(bash .github/scripts/next-semver.sh "$GITHUB_SHA" "" v 2>"$error_file")"; then
             :
           else
             status=$?
@@ -74,7 +74,7 @@ jobs:
             echo "- **Version tag:** \`$tag\`"
             echo "- **Target commit:** \`$GITHUB_SHA\` on \`main\`"
             echo "- **Release contents:** GitHub-generated source ZIP and tarball; no desktop installers or uploaded build artifacts."
-            echo "- **Desktop release pipeline:** Not triggered by the \`source-v*\` tag."
+            echo "- **Desktop release pipeline:** Not triggered by \`v0.*\` tags."
           } >> "$GITHUB_STEP_SUMMARY"
 
   publish:

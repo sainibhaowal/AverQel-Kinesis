@@ -197,6 +197,10 @@ def test_collect_turn_workspace_files_captures_all_tool_variants_and_json_output
                 "status": "completed",
                 "toolName": "present",
                 "toolInput": {"paths": ["ai_news_wallpaper.svg", "wallpaper_ai_news.ppm"]},
+                "toolOutput": (
+                    '{"status":"partial","presented_paths":["ai_news_wallpaper.svg"],'
+                    '"refused":[{"path":"wallpaper_ai_news.ppm"}]}'
+                ),
             },
             {
                 "status": "completed",
@@ -216,10 +220,10 @@ def test_collect_turn_workspace_files_captures_all_tool_variants_and_json_output
     by_path = {entry["path"]: entry for entry in entries}
     assert {
         "ai_news_wallpaper.svg",
-        "wallpaper_ai_news.ppm",
         "ai_news_wallpaper.html",
         "notes.docx",
     }.issubset(by_path.keys())
+    assert "wallpaper_ai_news.ppm" not in by_path
     assert by_path["ai_news_wallpaper.svg"]["change_type"] == "presented"
     assert by_path["notes.docx"]["change_type"] == "modified"
     assert by_path["ai_news_wallpaper.html"]["mime_type"] == "text/html"

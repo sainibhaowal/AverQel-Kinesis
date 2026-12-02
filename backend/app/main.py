@@ -28,6 +28,7 @@ from app.deepspace.api import documents as deepspace_documents
 from app.deepspace.api import export as deepspace_export
 from app.deepspace.api import host as deepspace_host
 from app.deepspace.api import library as deepspace_library
+from app.deepspace.api import media as deepspace_media
 from app.deepspace.api import model_selection as deepspace_model_selection
 from app.deepspace.api import plugins as deepspace_plugins
 from app.deepspace.api import sandbox as deepspace_sandbox
@@ -36,9 +37,11 @@ from app.deepspace.api import session_export as deepspace_session_export
 from app.deepspace.api import session_feedback as deepspace_session_feedback
 from app.deepspace.api import session_query as deepspace_session_query
 from app.deepspace.api import ssh_hosts as deepspace_ssh_hosts
+from app.deepspace.api import voice as deepspace_voice
 from app.deepspace.api import web_search as deepspace_web_search
 from app.deepspace.api import webhooks as deepspace_webhooks
 from app.deepspace.api import workspace as deepspace_workspace
+from app.deepspace.api import worktrees as deepspace_worktrees
 from app.deepspace.services.plugin_hmr import get_plugin_hmr_service
 from app.deepspace.typert.api import router as deepspace_typert
 from app.deepspace.typert.api import stream_router as deepspace_typert_streams
@@ -403,6 +406,9 @@ def create_app() -> FastAPI:
     app.include_router(deepspace_schedules.router, prefix=settings.api_prefix)
     app.include_router(deepspace_acp.router, prefix=settings.api_prefix)
     app.include_router(deepspace_workspace.router, prefix=settings.api_prefix)
+    app.include_router(deepspace_worktrees.router, prefix=settings.api_prefix)
+    app.include_router(deepspace_voice.router, prefix=settings.api_prefix)
+    app.include_router(deepspace_media.router, prefix=settings.api_prefix)
     app.include_router(deepspace_web_search.router, prefix=settings.api_prefix)
     app.include_router(deepspace_webhooks.router, prefix=settings.api_prefix)
     app.include_router(deepspace_browser.router, prefix=settings.api_prefix)

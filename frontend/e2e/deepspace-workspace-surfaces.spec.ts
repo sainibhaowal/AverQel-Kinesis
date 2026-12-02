@@ -50,10 +50,10 @@ test.describe("DeepSpace workspace surfaces", () => {
       "true",
     );
     await expectSurfaceToFillPane(panel);
-    await expect(panel.getByRole("button", { name: "README.md" })).toBeVisible();
-    await expect(panel.getByRole("button", { name: "src" })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "README.md", exact: true })).toBeVisible();
+    await expect(panel.getByRole("button", { name: "src", exact: true })).toBeVisible();
 
-    await panel.getByRole("button", { name: "README.md" }).click();
+    await panel.getByRole("button", { name: "README.md", exact: true }).click();
     await expect(panel.getByRole("heading", { name: "DeepSpace workspace" })).toBeVisible();
     const reviewTab = panel.getByRole("tab", { name: "Review · README.md" });
     await expect(reviewTab).toHaveAttribute("aria-selected", "true");

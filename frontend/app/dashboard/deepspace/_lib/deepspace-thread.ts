@@ -4046,9 +4046,7 @@ function reduceDeepSpaceThread(
           ...message,
           ...(local.timeline?.length ? { timeline: local.timeline } : {}),
           ...(local.agentSteps?.length ? { agentSteps: local.agentSteps } : {}),
-          metrics: persistedMetrics
-            ? { ...local.metrics, ...persistedMetrics }
-            : local.metrics,
+          metrics: persistedMetrics ? { ...local.metrics, ...persistedMetrics } : local.metrics,
           thinkingContent: local.thinkingContent ?? message.thinkingContent,
         };
       });

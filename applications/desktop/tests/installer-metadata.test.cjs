@@ -7,6 +7,11 @@ const desktopRoot = path.resolve(__dirname, "..");
 const packageConfig = JSON.parse(
   readFileSync(path.join(desktopRoot, "package.json"), "utf8"),
 );
+const thirdPartyNotices = readFileSync(
+  path.resolve(desktopRoot, "../../THIRD_PARTY_NOTICES.md"),
+  "utf8",
+);
+const projectLicense = readFileSync(path.resolve(desktopRoot, "../../LICENSE"));
 const appstream = readFileSync(
   path.join(desktopRoot, "assets/com.averqel.kinesis.metainfo.xml"),
   "utf8",
@@ -71,6 +76,25 @@ test("packages the local backend and defines all native architecture builds", ()
         resource.to === "playwright-browsers",
     ),
   );
+  assert.ok(
+    packageConfig.build.extraResources.some(
+      (resource) =>
+        resource.from === "../../THIRD_PARTY_NOTICES.md" &&
+        resource.to === "THIRD_PARTY_NOTICES.md",
+    ),
+  );
+  for (const name of ["LICENSE", "NOTICE"]) {
+    assert.ok(
+      packageConfig.build.extraResources.some(
+        (resource) => resource.from === `../../${name}` && resource.to === name,
+      ),
+      `packages the project ${name}`,
+    );
+  }
+  assert.match(
+    thirdPartyNotices,
+    /^# Third-Party Notices and Open-Source Attributions/m,
+  );
   for (const script of [
     "build:linux:x64",
     "build:linux:arm64",
@@ -80,8 +104,11 @@ test("packages the local backend and defines all native architecture builds", ()
     "build:mac:arm64",
   ]) {
     assert.match(packageConfig.scripts[script], /build:backend/);
+    assert.match(packageConfig.scripts[script], /prepare:brand-assets/);
   }
-  assert.ok(packageConfig.scripts["build:linux:x64"].includes("deb rpm AppImage"));
+  assert.ok(
+    packageConfig.scripts["build:linux:x64"].includes("deb rpm AppImage"),
+  );
 });
 
 test("ships the AntiAtom mark in every desktop icon format", () => {
@@ -126,4 +153,11 @@ test("stages the canonical AntiAtom SVG brand source in the desktop package", ()
       `${fileName} must be copied from the canonical frontend brand source`,
     );
   }
+});
+
+test("stages the canonical Apache license for the Windows installer", () => {
+  assert.deepEqual(
+    readFileSync(path.join(desktopRoot, "assets/LICENSE")),
+    projectLicense,
+  );
 });

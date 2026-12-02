@@ -12,11 +12,11 @@ import {
   Bot,
   ChevronDown,
   Check,
-  Camera,
   CircleHelp,
   ClipboardList,
   Gauge,
   GitBranch,
+  Mic,
   ShieldCheck,
   Square,
   Trash2,
@@ -55,6 +55,12 @@ import {
 } from "react";
 import toast from "react-hot-toast";
 import { fetchWithAuth } from "@/lib/api";
+import {
+  getVoiceStatus,
+  setupSherpaVoice,
+  transcribeVoiceAudio,
+  voiceStreamWebSocketUrl,
+} from "../_lib/voice-api";
 import ProviderLogo from "@/app/components/providers/ProviderLogo";
 import { formatReasoningEffortLabel, reasoningOptionsForModel } from "../_lib/reasoning-options";
 import type { TaskProgress } from "../_lib/task-progress";
@@ -293,16 +299,10 @@ function renderAttachmentFileIcon(item: ComposerAttachment): ReactNode {
   ) {
     return <FileImage className="h-[18px] w-[18px] text-sky-500 dark:text-sky-400" />;
   }
-  if (
-    mime.startsWith("video/") ||
-    ["mp4", "mov", "webm", "mkv", "avi", "m4v"].includes(ext)
-  ) {
+  if (mime.startsWith("video/") || ["mp4", "mov", "webm", "mkv", "avi", "m4v"].includes(ext)) {
     return <FileVideo className="h-[18px] w-[18px] text-purple-500 dark:text-purple-400" />;
   }
-  if (
-    mime.startsWith("audio/") ||
-    ["mp3", "wav", "ogg", "flac", "m4a", "aac"].includes(ext)
-  ) {
+  if (mime.startsWith("audio/") || ["mp3", "wav", "ogg", "flac", "m4a", "aac"].includes(ext)) {
     return <FileAudio className="h-[18px] w-[18px] text-pink-500 dark:text-pink-400" />;
   }
   if (
@@ -551,6 +551,310 @@ export default function DeepSpaceComposer({
   const [queueSplitMenuOpen, setQueueSplitMenuOpen] = useState(false);
   const queueSplitMenuRef = useRef<HTMLDivElement | null>(null);
   const [runningAction, setRunningAction] = useState<string | null>(null);
+  const [isRecordingVoice, setIsRecordingVoice] = useState(false);
+  const [isTranscribingVoice, setIsTranscribingVoice] = useState(false);
+  const [voiceLevels, setVoiceLevels] = useState<number[]>(() => Array(14).fill(0.18));
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [liveVoicePreview, setLiveVoicePreview] = useState("");
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const voiceChunksRef = useRef<Blob[]>([]);
+  const voiceSocketRef = useRef<WebSocket | null>(null);
+  const voiceProcessorRef = useRef<ScriptProcessorNode | null>(null);
+  const voiceStreamRef = useRef<MediaStream | null>(null);
+  const voiceBaseQueryRef = useRef("");
+  const voiceCommittedRef = useRef("");
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const voiceRafRef = useRef<number | null>(null);
+  const voiceTimerRef = useRef<number | null>(null);
+  const queryRef = useRef(query);
+  queryRef.current = query;
+
+  const stopVoiceMeters = useCallback(() => {
+    if (voiceRafRef.current !== null) {
+      window.cancelAnimationFrame(voiceRafRef.current);
+      voiceRafRef.current = null;
+    }
+    if (voiceTimerRef.current !== null) {
+      window.clearInterval(voiceTimerRef.current);
+      voiceTimerRef.current = null;
+    }
+    if (voiceProcessorRef.current) {
+      try {
+        voiceProcessorRef.current.disconnect();
+      } catch {
+        // ignore
+      }
+      voiceProcessorRef.current = null;
+    }
+    if (audioContextRef.current) {
+      void audioContextRef.current.close().catch(() => undefined);
+      audioContextRef.current = null;
+    }
+    if (voiceStreamRef.current) {
+      voiceStreamRef.current.getTracks().forEach((track) => track.stop());
+      voiceStreamRef.current = null;
+    }
+    setVoiceLevels(Array(14).fill(0.18));
+    setLiveVoicePreview("");
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      stopVoiceMeters();
+      if (voiceSocketRef.current) {
+        try {
+          voiceSocketRef.current.close();
+        } catch {
+          // ignore
+        }
+        voiceSocketRef.current = null;
+      }
+    };
+  }, [stopVoiceMeters]);
+
+  const toggleVoiceDictation = useCallback(async () => {
+    if (isTranscribingVoice) return;
+    if (isRecordingVoice) {
+      stopVoiceMeters();
+      setIsRecordingVoice(false);
+      if (voiceSocketRef.current) {
+        const ws = voiceSocketRef.current;
+        if (ws.readyState === WebSocket.OPEN) {
+          try {
+            ws.send(JSON.stringify({ type: "stop" }));
+          } catch {
+            ws.close();
+          }
+        } else {
+          ws.close();
+        }
+        voiceSocketRef.current = null;
+        return;
+      }
+      if (mediaRecorderRef.current) {
+        mediaRecorderRef.current.stop();
+      }
+      return;
+    }
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      toast.error("Voice recording is not supported in this browser.");
+      return;
+    }
+    try {
+      const voiceStatus = await getVoiceStatus();
+      if (!voiceStatus.available) {
+        toast.error(
+          "Voice dictation is not configured. Add a Google or OpenAI provider in settings.",
+        );
+        return;
+      }
+
+      if (voiceStatus.streaming) {
+        if (!voiceStatus.model_ready) {
+          setIsTranscribingVoice(true);
+          try {
+            await setupSherpaVoice();
+          } finally {
+            setIsTranscribingVoice(false);
+          }
+        }
+
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        voiceStreamRef.current = stream;
+        setRecordingSeconds(0);
+        setLiveVoicePreview("");
+        voiceBaseQueryRef.current = queryRef.current.trimEnd();
+        voiceCommittedRef.current = "";
+
+        const ws = new WebSocket(voiceStreamWebSocketUrl());
+        ws.binaryType = "arraybuffer";
+        voiceSocketRef.current = ws;
+
+        const joinPrompt = (partial: string) => {
+          const parts = [voiceBaseQueryRef.current, voiceCommittedRef.current, partial]
+            .map((p) => p.trim())
+            .filter(Boolean);
+          onQueryChange(parts.join(" "));
+        };
+
+        ws.onmessage = (event) => {
+          if (typeof event.data !== "string") return;
+          try {
+            const msg = JSON.parse(event.data) as {
+              type?: string;
+              text?: string;
+              message?: string;
+            };
+            if (msg.type === "partial" && typeof msg.text === "string") {
+              setLiveVoicePreview(msg.text);
+              joinPrompt(msg.text);
+            } else if (msg.type === "final" && typeof msg.text === "string") {
+              voiceCommittedRef.current = [voiceCommittedRef.current, msg.text.trim()]
+                .filter(Boolean)
+                .join(" ");
+              setLiveVoicePreview("");
+              joinPrompt("");
+            } else if (msg.type === "done") {
+              ws.close();
+            } else if (msg.type === "error") {
+              toast.error(msg.message || "Voice streaming failed.");
+              stopVoiceMeters();
+              setIsRecordingVoice(false);
+              ws.close();
+            }
+          } catch {
+            // ignore malformed frame
+          }
+        };
+
+        ws.onerror = () => {
+          toast.error("Local voice stream connection failed.");
+          stopVoiceMeters();
+          setIsRecordingVoice(false);
+        };
+
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        const ctx = new AudioCtx();
+        if (ctx.state === "suspended") {
+          void ctx.resume().catch(() => undefined);
+        }
+        audioContextRef.current = ctx;
+        const source = ctx.createMediaStreamSource(stream);
+
+        // Waveform meter
+        const analyser = ctx.createAnalyser();
+        analyser.fftSize = 64;
+        analyser.smoothingTimeConstant = 0.7;
+        source.connect(analyser);
+        const bins = new Uint8Array(analyser.frequencyBinCount);
+        const barCount = 14;
+        const tick = () => {
+          analyser.getByteFrequencyData(bins);
+          const nextLevels: number[] = [];
+          const step = Math.max(1, Math.floor(bins.length / barCount));
+          for (let i = 0; i < barCount; i += 1) {
+            const raw = bins[Math.min(bins.length - 1, i * step)] ?? 0;
+            nextLevels.push(Math.max(0.18, Math.min(1, raw / 160)));
+          }
+          setVoiceLevels(nextLevels);
+          voiceRafRef.current = window.requestAnimationFrame(tick);
+        };
+        voiceRafRef.current = window.requestAnimationFrame(tick);
+
+        // 16 kHz mono PCM streamer
+        const processor = ctx.createScriptProcessor(2048, 1, 1);
+        voiceProcessorRef.current = processor;
+        const inputRate = ctx.sampleRate || 48000;
+        const targetRate = 16000;
+        processor.onaudioprocess = (ev) => {
+          if (ws.readyState !== WebSocket.OPEN) return;
+          const input = ev.inputBuffer.getChannelData(0);
+          if (inputRate === targetRate) {
+            ws.send(new Float32Array(input).buffer);
+            return;
+          }
+          const ratio = inputRate / targetRate;
+          const outLen = Math.max(1, Math.floor(input.length / ratio));
+          const resampled = new Float32Array(outLen);
+          for (let i = 0; i < outLen; i += 1) {
+            const idx = i * ratio;
+            const lo = Math.floor(idx);
+            const hi = Math.min(input.length - 1, lo + 1);
+            const frac = idx - lo;
+            resampled[i] = input[lo] * (1 - frac) + input[hi] * frac;
+          }
+          ws.send(resampled.buffer);
+        };
+        source.connect(processor);
+        processor.connect(ctx.destination);
+
+        voiceTimerRef.current = window.setInterval(() => {
+          setRecordingSeconds((prev) => prev + 1);
+        }, 1000);
+        setIsRecordingVoice(true);
+        return;
+      }
+
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      voiceChunksRef.current = [];
+      setRecordingSeconds(0);
+
+      try {
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          if (ctx.state === "suspended") {
+            void ctx.resume().catch(() => undefined);
+          }
+          const source = ctx.createMediaStreamSource(stream);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 64;
+          analyser.smoothingTimeConstant = 0.7;
+          source.connect(analyser);
+          audioContextRef.current = ctx;
+          const bins = new Uint8Array(analyser.frequencyBinCount);
+          const barCount = 14;
+          const tick = () => {
+            analyser.getByteFrequencyData(bins);
+            const nextLevels: number[] = [];
+            const step = Math.max(1, Math.floor(bins.length / barCount));
+            for (let i = 0; i < barCount; i += 1) {
+              const raw = bins[Math.min(bins.length - 1, i * step)] ?? 0;
+              nextLevels.push(Math.max(0.18, Math.min(1, raw / 160)));
+            }
+            setVoiceLevels(nextLevels);
+            voiceRafRef.current = window.requestAnimationFrame(tick);
+          };
+          voiceRafRef.current = window.requestAnimationFrame(tick);
+        }
+      } catch {
+        // Fallback: keep baseline bars if Web Audio API is unavailable
+      }
+
+      voiceTimerRef.current = window.setInterval(() => {
+        setRecordingSeconds((prev) => prev + 1);
+      }, 1000);
+
+      recorder.ondataavailable = (event) => {
+        if (event.data && event.data.size > 0) {
+          voiceChunksRef.current.push(event.data);
+        }
+      };
+      recorder.onstop = async () => {
+        stopVoiceMeters();
+        stream.getTracks().forEach((track) => track.stop());
+        const blob = new Blob(voiceChunksRef.current, {
+          type: recorder.mimeType || "audio/webm",
+        });
+        voiceChunksRef.current = [];
+        if (blob.size === 0) return;
+        setIsTranscribingVoice(true);
+        try {
+          const result = await transcribeVoiceAudio(blob);
+          const transcript = result.text.trim();
+          if (transcript) {
+            const current = queryRef.current;
+            onQueryChange(current ? `${current.trimEnd()} ${transcript}` : transcript);
+          }
+        } catch (err) {
+          toast.error(err instanceof Error ? err.message : "Voice transcription failed.");
+        } finally {
+          setIsTranscribingVoice(false);
+        }
+      };
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setIsRecordingVoice(true);
+    } catch (err) {
+      stopVoiceMeters();
+      toast.error(err instanceof Error ? err.message : "Microphone access denied.");
+    }
+  }, [isRecordingVoice, isTranscribingVoice, onQueryChange, stopVoiceMeters]);
 
   useEffect(() => {
     if (!actionsMenuOpen && !queueSplitMenuOpen) return;
@@ -950,15 +1254,33 @@ export default function DeepSpaceComposer({
         },
       ]);
       try {
-        const created = (await fetchWithAuth(`/deepspace/library/${conversationId}/uploads`, {
+        let targetName = file.name;
+        let created = (await fetchWithAuth(`/deepspace/library/${conversationId}/uploads`, {
           method: "POST",
           body: JSON.stringify({
-            name: file.name,
+            name: targetName,
             size_bytes: file.size,
             content_type: file.type || "application/octet-stream",
           }),
-          timeoutMs: 15_000,
+          timeoutMs: 30_000,
+          _suppressGlobalErrorToast: true,
         })) as Response;
+        if (created.status === 409) {
+          const dotIdx = targetName.lastIndexOf(".");
+          const stem = dotIdx > 0 ? targetName.slice(0, dotIdx) : targetName;
+          const ext = dotIdx > 0 ? targetName.slice(dotIdx) : "";
+          targetName = `${stem}-${Date.now().toString(36)}${ext}`;
+          created = (await fetchWithAuth(`/deepspace/library/${conversationId}/uploads`, {
+            method: "POST",
+            body: JSON.stringify({
+              name: targetName,
+              size_bytes: file.size,
+              content_type: file.type || "application/octet-stream",
+            }),
+            timeoutMs: 30_000,
+            _suppressGlobalErrorToast: true,
+          })) as Response;
+        }
         if (!created.ok) throw new Error("Library could not accept this file.");
         let upload = (await created.json()) as {
           id: string;
@@ -1770,7 +2092,7 @@ export default function DeepSpaceComposer({
                         )}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[12px] font-medium leading-tight">
+                        <span className="block truncate text-[12px] leading-tight font-medium">
                           {item.name}
                         </span>
                         <span
@@ -1836,684 +2158,49 @@ export default function DeepSpaceComposer({
             </div>
           ) : null}
           <div className="flex items-start gap-2">
-            <div className="deepspace-attachment-actions flex shrink-0 gap-1.5">
-              <div ref={actionsMenuRef} className="relative">
-                <button
-                  type="button"
-                  onClick={() => setActionsMenuOpen((open) => !open)}
-                  disabled={editingQueuedTurnId !== null}
-                  aria-haspopup="menu"
-                  aria-expanded={actionsMenuOpen}
-                  aria-label="DeepSpace actions"
-                  title="DeepSpace actions (Goal, Plan, Skills, Compact, Export, and more)"
-                  className={`deepspace-attachment-action ${
-                    actionsMenuOpen ? "deepspace-attachment-action--active" : ""
-                  }`}
+            <div className="relative w-full min-w-0">
+              {isRecordingVoice ? (
+                <div
+                  aria-live="polite"
+                  className="bg-background/95 absolute inset-0 z-20 flex items-center gap-3 rounded-lg px-2 py-2 backdrop-blur-sm"
                 >
-                  <Plus size={16} />
-                </button>
-                {actionsMenuOpen ? (
-                  <div
-                    role="menu"
-                    aria-label="DeepSpace actions"
-                    className="border-border bg-card text-card-foreground absolute bottom-full left-0 z-[110] mb-2 max-h-[min(26rem,calc(100dvh-2rem))] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border p-1.5 shadow-xl"
-                  >
-                    <div className="text-muted-foreground px-2.5 py-1 text-[10px] font-semibold tracking-wider uppercase">
-                      Add &amp; Modes
-                    </div>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={!conversationId}
-                      onClick={() => {
-                        setActionsMenuOpen(false);
-                        fileInputRef.current?.click();
-                      }}
-                      className="hover:bg-muted/80 flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] disabled:opacity-45"
-                    >
-                      <span className="flex items-center gap-2 font-medium">
-                        <Paperclip size={14} /> File
-                      </span>
-                      <span className="text-muted-foreground text-[11px]">Attach from device</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={!conversationId}
-                      onClick={() => {
-                        setActionsMenuOpen(false);
-                        setLibraryPickerOpen(true);
-                      }}
-                      className="hover:bg-muted/80 flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] disabled:opacity-45"
-                    >
-                      <span className="flex items-center gap-2 font-medium">
-                        <FolderOpen size={14} /> Library
-                      </span>
-                      <span className="text-muted-foreground text-[11px]">
-                        Attach Library files
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setActionsMenuOpen(false);
-                        onQueryChange("/goal ");
-                        textareaRef.current?.focus();
-                      }}
-                      className="hover:bg-muted/80 flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px]"
-                    >
-                      <span className="flex items-center gap-2 font-medium">
-                        <Target size={14} /> Goal
-                      </span>
-                      <span className="text-muted-foreground text-[11px]">Set or view goal</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setActionsMenuOpen(false);
-                        onPlanModeChange?.(!planModeActive);
-                      }}
-                      className="hover:bg-muted/80 flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px]"
-                    >
-                      <span className="flex items-center gap-2 font-medium">
-                        <ClipboardList size={14} /> Plan
-                      </span>
+                  <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-sky-500" />
+                  <div className="flex h-6 items-center gap-[3px]">
+                    {voiceLevels.map((level, idx) => (
                       <span
-                        className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
-                          planModeActive
-                            ? "bg-primary/15 text-primary"
-                            : "bg-muted text-muted-foreground"
-                        }`}
-                      >
-                        {planModeActive ? "On" : "Off"}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setActionsMenuOpen(false);
-                        const next = query ? `${query.trimEnd()} /` : "/";
-                        onQueryChange(next);
-                        setComposerSelectionStart(next.length);
-                        textareaRef.current?.focus();
-                      }}
-                      className="hover:bg-muted/80 flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px]"
-                    >
-                      <span className="flex items-center gap-2 font-medium">
-                        <Sparkles size={14} /> Skills
-                      </span>
-                      <span className="text-muted-foreground text-[11px]">
-                        Insert workspace skill
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={!conversationId || runningAction === "feedback"}
-                      onClick={() => {
-                        setActionsMenuOpen(false);
-                        if (!conversationId) return;
-                        setRunningAction("feedback");
-                        void fetchWithAuth(
-                          `/deepspace/chats/${encodeURIComponent(conversationId)}/feedback`,
-                          {
-                            method: "POST",
-                            body: JSON.stringify({ rating: "positive" }),
-                          },
-                        ).finally(() => setRunningAction(null));
-                      }}
-                      className="hover:bg-muted/80 flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] disabled:opacity-45"
-                    >
-                      <span className="flex items-center gap-2 font-medium">
-                        <MessageSquare size={14} /> Feedback
-                      </span>
-                      <span className="text-muted-foreground text-[11px]">
-                        Record positive feedback
-                      </span>
-                    </button>
-
-                    <div className="border-border text-muted-foreground mt-1 border-t px-2.5 pt-1.5 pb-1 text-[10px] font-semibold tracking-wider uppercase">
-                      Commands &amp; Panels
-                    </div>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={!conversationId || runningAction === "compact"}
-                      onClick={() => {
-                        setActionsMenuOpen(false);
-                        if (!conversationId) return;
-                        setRunningAction("compact");
-                        void fetchWithAuth(
-                          `/host/chats/${encodeURIComponent(conversationId)}/slash-command`,
-                          {
-                            method: "POST",
-                            body: JSON.stringify({ input: "/compact" }),
-                          },
-                        ).finally(() => setRunningAction(null));
-                      }}
-                      className="hover:bg-muted/80 flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] disabled:opacity-45"
-                    >
-                      <span className="flex items-center gap-2 font-medium">
-                        <Gauge size={14} /> Compact
-                      </span>
-                      <span className="text-muted-foreground text-[11px]">
-                        Compact older history
-                      </span>
-                    </button>
-                    {onSandboxModeChange ? (
-                      <button
-                        type="button"
-                        role="menuitem"
-                        disabled={!conversationId}
-                        onClick={() => {
-                          setActionsMenuOpen(false);
-                          setSandboxDropdownOpen(true);
-                        }}
-                        className="hover:bg-muted/80 flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] disabled:opacity-45"
-                      >
-                        <span className="flex items-center gap-2 font-medium">
-                          <ShieldCheck size={14} /> Permission
-                        </span>
-                        <span className="text-muted-foreground text-[11px]">
-                          {activeSandboxMode}
-                        </span>
-                      </button>
-                    ) : null}
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setActionsMenuOpen(false);
-                        setModelDropdownOpen(true);
-                      }}
-                      className="hover:bg-muted/80 flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px]"
-                    >
-                      <span className="flex items-center gap-2 font-medium">
-                        <Bot size={14} /> Model
-                      </span>
-                      <span className="text-muted-foreground max-w-[9rem] truncate text-[11px]">
-                        {modelName ?? "Select model"}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={!conversationId}
-                      onClick={() => {
-                        setActionsMenuOpen(false);
-                        onAgentTreeToggle?.();
-                      }}
-                      className="hover:bg-muted/80 flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] disabled:opacity-45"
-                    >
-                      <span className="flex items-center gap-2 font-medium">
-                        <GitBranch size={14} /> Agent tree
-                      </span>
-                      <span className="text-muted-foreground text-[11px]">
-                        {agentTreeOpen ? "Open" : "Closed"}
-                      </span>
-                    </button>
-                    {onSidePanelToggle ? (
-                      <button
-                        type="button"
-                        role="menuitem"
-                        disabled={!conversationId}
-                        onClick={() => {
-                          setActionsMenuOpen(false);
-                          onSidePanelToggle();
-                        }}
-                        className="hover:bg-muted/80 flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] disabled:opacity-45"
-                      >
-                        <span className="flex items-center gap-2 font-medium">
-                          <PanelRight size={14} /> Workspace panel
-                        </span>
-                        <span className="text-muted-foreground text-[11px]">
-                          {sidePanelOpen ? "Open" : "Closed"}
-                        </span>
-                      </button>
-                    ) : null}
-                    <button
-                      type="button"
-                      role="menuitem"
-                      disabled={!conversationId || runningAction === "export"}
-                      onClick={() => {
-                        setActionsMenuOpen(false);
-                        if (!conversationId) return;
-                        setRunningAction("export");
-                        void fetchWithAuth(
-                          `/deepspace/export/${encodeURIComponent(conversationId)}?format=zip`,
-                        )
-                          .then(async (res) => {
-                            if (!res.ok) return;
-                            const blob = await res.blob();
-                            const url = URL.createObjectURL(blob);
-                            const a = document.createElement("a");
-                            a.href = url;
-                            a.download = `deepspace-session-${conversationId.slice(0, 8)}.zip`;
-                            a.click();
-                            URL.revokeObjectURL(url);
-                          })
-                          .finally(() => setRunningAction(null));
-                      }}
-                      className="hover:bg-muted/80 flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] disabled:opacity-45"
-                    >
-                      <span className="flex items-center gap-2 font-medium">
-                        <Download size={14} /> Export
-                      </span>
-                      <span className="text-muted-foreground text-[11px]">Download ZIP log</span>
-                    </button>
+                        key={idx}
+                        className="bg-foreground/75 w-[2.5px] rounded-full transition-[height] duration-75"
+                        style={{ height: `${Math.round(level * 22)}px` }}
+                      />
+                    ))}
                   </div>
-                ) : null}
-              </div>
-              <button
-                type="button"
-                onClick={() => onPlanModeChange?.(!planModeActive)}
-                onMouseEnter={(event) =>
-                  showAttachmentTooltip(
-                    "plan",
-                    "deepspace-plan-mode-tooltip",
-                    planModeActive
-                      ? "Plan mode is on. DeepSpace designs the work before it acts."
-                      : "Plan mode. DeepSpace designs the work and you approve the plan first.",
-                    event.currentTarget,
-                  )
-                }
-                onMouseLeave={() => setActiveAttachmentTooltip(null)}
-                onFocus={(event) =>
-                  showAttachmentTooltip(
-                    "plan",
-                    "deepspace-plan-mode-tooltip",
-                    planModeActive
-                      ? "Plan mode is on. DeepSpace designs the work before it acts."
-                      : "Plan mode. DeepSpace designs the work and you approve the plan first.",
-                    event.currentTarget,
-                  )
-                }
-                onBlur={() => setActiveAttachmentTooltip(null)}
-                disabled={editingQueuedTurnId !== null}
-                aria-pressed={planModeActive}
-                aria-label={planModeActive ? "Leave plan mode" : "Enter plan mode"}
-                aria-describedby={
-                  activeAttachmentTooltip?.kind === "plan"
-                    ? "deepspace-plan-mode-tooltip"
-                    : undefined
-                }
-                className={`deepspace-attachment-action ${
-                  planModeActive ? "deepspace-attachment-action--active" : ""
-                }`}
-              >
-                <ClipboardList size={16} />
-              </button>
-              <button
-                type="button"
-                onClick={() => onAgentTreeToggle?.()}
-                onMouseEnter={(event) =>
-                  showAttachmentTooltip(
-                    "agent-tree",
-                    "deepspace-agent-tree-tooltip",
-                    "Show the child agents of this conversation",
-                    event.currentTarget,
-                  )
-                }
-                onMouseLeave={() => setActiveAttachmentTooltip(null)}
-                onFocus={(event) =>
-                  showAttachmentTooltip(
-                    "agent-tree",
-                    "deepspace-agent-tree-tooltip",
-                    "Show the child agents of this conversation",
-                    event.currentTarget,
-                  )
-                }
-                onBlur={() => setActiveAttachmentTooltip(null)}
-                disabled={!conversationId}
-                aria-pressed={agentTreeOpen}
-                aria-label={agentTreeOpen ? "Hide the agent tree" : "Show the agent tree"}
-                aria-describedby={
-                  activeAttachmentTooltip?.kind === "agent-tree"
-                    ? "deepspace-agent-tree-tooltip"
-                    : undefined
-                }
-                className={`deepspace-attachment-action ${
-                  agentTreeOpen ? "deepspace-attachment-action--active" : ""
-                }`}
-              >
-                <GitBranch size={16} />
-              </button>
-              {onSidePanelToggle ? (
-                <button
-                  type="button"
-                  onClick={() => onSidePanelToggle()}
-                  disabled={!conversationId}
-                  aria-pressed={sidePanelOpen}
-                  aria-label={
-                    sidePanelOpen ? "Hide the workspace panel" : "Show the workspace panel"
-                  }
-                  title="Show the workspace files, a terminal, and the in-app browser"
-                  className={`deepspace-attachment-action ${
-                    sidePanelOpen ? "deepspace-attachment-action--active" : ""
-                  }`}
+                  <span className="text-foreground/70 font-mono text-xs tabular-nums">
+                    {Math.floor(recordingSeconds / 60)}:
+                    {String(recordingSeconds % 60).padStart(2, "0")}
+                  </span>
+                  {liveVoicePreview ? (
+                    <span className="text-foreground/80 min-w-0 flex-1 truncate text-xs">
+                      {liveVoicePreview}
+                    </span>
+                  ) : null}
+                </div>
+              ) : isTranscribingVoice ? (
+                <div
+                  aria-live="polite"
+                  className="bg-background/95 absolute inset-0 z-20 flex items-center gap-2.5 rounded-lg px-2 py-2 backdrop-blur-sm"
                 >
-                  <PanelRight size={16} />
-                </button>
-              ) : null}
-              {onWorkspaceChange ? (
-                <DeepSpaceWorkspaceMenu
-                  workspaces={workspaces}
-                  workspace={workspace}
-                  onWorkspaceChange={onWorkspaceChange}
-                  onCreateWorkspace={onCreateWorkspace ?? (() => undefined)}
-                  onDeleteWorkspace={onDeleteWorkspace}
-                  creating={creatingWorkspace}
-                  disabled={!conversationId || editingQueuedTurnId !== null}
-                  triggerClassName="deepspace-attachment-action deepspace-workspace-trigger"
-                  onMouseEnter={(event) =>
-                    showAttachmentTooltip(
-                      "workspace",
-                      "deepspace-workspace-tooltip",
-                      workspace?.name ? `Workspace: ${workspace.name}` : "Workspace",
-                      event.currentTarget,
-                    )
-                  }
-                  onMouseLeave={() => setActiveAttachmentTooltip(null)}
-                  onFocus={(event) =>
-                    showAttachmentTooltip(
-                      "workspace",
-                      "deepspace-workspace-tooltip",
-                      workspace?.name ? `Workspace: ${workspace.name}` : "Workspace",
-                      event.currentTarget,
-                    )
-                  }
-                  onBlur={() => setActiveAttachmentTooltip(null)}
-                  aria-describedby={
-                    activeAttachmentTooltip?.kind === "workspace"
-                      ? "deepspace-workspace-tooltip"
-                      : undefined
-                  }
-                />
-              ) : null}
-              {onAgentModeChange ? (
-                <DeepSpaceAgentModeMenu
-                  modes={agentModes}
-                  mode={agentMode ?? ""}
-                  defaultMode={defaultAgentMode}
-                  onModeChange={onAgentModeChange}
-                  disabled={editingQueuedTurnId !== null}
-                  triggerClassName="deepspace-attachment-action deepspace-agent-mode-trigger"
-                  onMouseEnter={(event) =>
-                    showAttachmentTooltip(
-                      "agent-mode",
-                      "deepspace-agent-mode-tooltip",
-                      `Agent mode: ${agentModes.find((m) => m.id === agentMode)?.name ?? agentMode ?? "Default"}`,
-                      event.currentTarget,
-                    )
-                  }
-                  onMouseLeave={() => setActiveAttachmentTooltip(null)}
-                  onFocus={(event) =>
-                    showAttachmentTooltip(
-                      "agent-mode",
-                      "deepspace-agent-mode-tooltip",
-                      `Agent mode: ${agentModes.find((m) => m.id === agentMode)?.name ?? agentMode ?? "Default"}`,
-                      event.currentTarget,
-                    )
-                  }
-                  onBlur={() => setActiveAttachmentTooltip(null)}
-                  aria-describedby={
-                    activeAttachmentTooltip?.kind === "agent-mode"
-                      ? "deepspace-agent-mode-tooltip"
-                      : undefined
-                  }
-                />
-              ) : null}
-              {onSandboxModeChange ? (
-                <div ref={sandboxRef} className="relative flex-shrink-0">
-                  <button
-                    type="button"
-                    aria-label={sandboxModeTooltip}
-                    aria-haspopup="menu"
-                    aria-expanded={sandboxDropdownOpen}
-                    disabled={!conversationId || editingQueuedTurnId !== null}
-                    onClick={() => {
-                      setActiveAttachmentTooltip(null);
-                      setSandboxDropdownOpen((open) => !open);
-                    }}
-                    onMouseEnter={(event) => {
-                      if (!sandboxDropdownOpen) {
-                        showAttachmentTooltip(
-                          "sandbox",
-                          "deepspace-sandbox-mode-tooltip",
-                          sandboxModeTooltip,
-                          event.currentTarget,
-                        );
-                      }
-                    }}
-                    onMouseLeave={() => setActiveAttachmentTooltip(null)}
-                    onFocus={(event) => {
-                      if (!sandboxDropdownOpen) {
-                        showAttachmentTooltip(
-                          "sandbox",
-                          "deepspace-sandbox-mode-tooltip",
-                          sandboxModeTooltip,
-                          event.currentTarget,
-                        );
-                      }
-                    }}
-                    onBlur={() => setActiveAttachmentTooltip(null)}
-                    aria-describedby={
-                      activeAttachmentTooltip?.kind === "sandbox"
-                        ? "deepspace-sandbox-mode-tooltip"
-                        : undefined
-                    }
-                    className={`deepspace-attachment-action ${
-                      sandboxDropdownOpen ? "deepspace-attachment-action--active" : ""
-                    }`}
-                  >
-                    <ShieldCheck size={16} />
-                  </button>
-
-                  <select
-                    value={sandboxMode ?? "workspace-write"}
-                    disabled={!conversationId || editingQueuedTurnId !== null}
-                    onChange={(event) => onSandboxModeChange(event.target.value)}
-                    aria-label="Sandbox mode"
-                    className="pointer-events-none sr-only"
-                    tabIndex={-1}
-                  >
-                    <option value="read-only">Read-only</option>
-                    <option value="workspace-write">Workspace</option>
-                    <option value="danger-full-access">Full access</option>
-                  </select>
-
-                  <AnimatePresence>
-                    {sandboxDropdownOpen && (
-                      <motion.div
-                        initial={{ opacity: 0, y: 6, scale: 0.98 }}
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: 4, scale: 0.98 }}
-                        transition={{ duration: 0.14, ease: "easeOut" }}
-                        role="menu"
-                        aria-label="Sandbox mode"
-                        className="border-border bg-card text-card-foreground absolute bottom-full left-0 z-[100] mb-2 min-w-[220px] overflow-hidden rounded-xl border p-1 shadow-xl"
-                      >
-                        {[
-                          {
-                            value: "read-only",
-                            label: "Read-only",
-                            desc: "Read in this workspace; edits and writes are blocked",
-                          },
-                          {
-                            value: "workspace-write",
-                            label: "Workspace",
-                            desc: "Read and write only inside this workspace",
-                          },
-                          {
-                            value: "danger-full-access",
-                            label: "Full access",
-                            desc: "Host paths available; risky shell actions need approval",
-                          },
-                        ].map((option) => {
-                          const isSelected = (sandboxMode ?? "workspace-write") === option.value;
-                          return (
-                            <button
-                              key={option.value}
-                              type="button"
-                              role="menuitemradio"
-                              aria-checked={isSelected}
-                              onClick={() => {
-                                onSandboxModeChange(option.value);
-                                setSandboxDropdownOpen(false);
-                              }}
-                              className={`flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors ${
-                                isSelected
-                                  ? "bg-primary/10 text-foreground"
-                                  : "text-foreground hover:bg-muted/80"
-                              }`}
-                            >
-                              <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center">
-                                {isSelected ? (
-                                  <Check size={14} className="text-primary" />
-                                ) : (
-                                  <span className="bg-muted-foreground/45 h-1.5 w-1.5 rounded-full" />
-                                )}
-                              </span>
-                              <span className="flex min-w-0 flex-col">
-                                <span className="text-[13px] font-semibold">{option.label}</span>
-                                <span className="text-muted-foreground text-[11px] leading-4">
-                                  {option.desc}
-                                </span>
-                              </span>
-                            </button>
-                          );
-                        })}
-                        <div className="border-border mt-1 border-t px-2.5 py-2 text-[11px] leading-4">
-                          {sandboxModeLimited ? (
-                            <p className="text-amber-700 dark:text-amber-300">
-                              Selected {sandboxMode}; active mode is{" "}
-                              {sandboxEffectiveMode ?? "unknown"}
-                              {sandboxModeLimitReason === "agent_mode"
-                                ? " because this agent mode narrows access."
-                                : " because deployment policy caps access."}
-                            </p>
-                          ) : (
-                            <p className="text-muted-foreground">
-                              Active mode:{" "}
-                              {sandboxEffectiveMode ?? sandboxMode ?? "workspace-write"}.
-                            </p>
-                          )}
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
+                  <div className="flex items-center gap-1">
+                    {Array.from({ length: 12 }).map((_, idx) => (
+                      <span
+                        key={idx}
+                        className="bg-foreground/50 h-1 w-1 animate-pulse rounded-full"
+                        style={{ animationDelay: `${idx * 55}ms` }}
+                      />
+                    ))}
+                  </div>
+                  <span className="text-foreground/70 text-xs font-medium">Transcribing</span>
                 </div>
               ) : null}
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                onMouseEnter={(event) =>
-                  showAttachmentTooltip(
-                    "files",
-                    "deepspace-attach-files-tooltip",
-                    "Attach files or paste a screenshot",
-                    event.currentTarget,
-                  )
-                }
-                onMouseLeave={() => setActiveAttachmentTooltip(null)}
-                onFocus={(event) =>
-                  showAttachmentTooltip(
-                    "files",
-                    "deepspace-attach-files-tooltip",
-                    "Attach files or paste a screenshot",
-                    event.currentTarget,
-                  )
-                }
-                onBlur={() => setActiveAttachmentTooltip(null)}
-                disabled={!conversationId || editingQueuedTurnId !== null}
-                className="deepspace-attachment-action"
-                aria-label="Attach files from your device"
-                aria-describedby={
-                  activeAttachmentTooltip?.kind === "files"
-                    ? "deepspace-attach-files-tooltip"
-                    : undefined
-                }
-              >
-                <Paperclip size={16} />
-              </button>
-              <button
-                type="button"
-                onClick={() => cameraInputRef.current?.click()}
-                disabled={!conversationId || editingQueuedTurnId !== null}
-                className="deepspace-attachment-action"
-                aria-label="Take a photo"
-              >
-                <Camera size={16} />
-              </button>
-              <button
-                type="button"
-                onClick={() => void pasteFromClipboard()}
-                onMouseEnter={(event) =>
-                  showAttachmentTooltip(
-                    "clipboard",
-                    "deepspace-paste-clipboard-tooltip",
-                    "Paste from the clipboard",
-                    event.currentTarget,
-                  )
-                }
-                onMouseLeave={() => setActiveAttachmentTooltip(null)}
-                onFocus={(event) =>
-                  showAttachmentTooltip(
-                    "clipboard",
-                    "deepspace-paste-clipboard-tooltip",
-                    "Paste from the clipboard",
-                    event.currentTarget,
-                  )
-                }
-                onBlur={() => setActiveAttachmentTooltip(null)}
-                disabled={!conversationId || editingQueuedTurnId !== null}
-                className="deepspace-attachment-action"
-                aria-label="Paste from the clipboard"
-                aria-describedby={
-                  activeAttachmentTooltip?.kind === "clipboard"
-                    ? "deepspace-paste-clipboard-tooltip"
-                    : undefined
-                }
-              >
-                <ClipboardPaste size={16} />
-              </button>
-              <button
-                type="button"
-                onClick={() => void openLibraryPicker()}
-                onMouseEnter={(event) =>
-                  showAttachmentTooltip(
-                    "library",
-                    "deepspace-attach-library-tooltip",
-                    "Attach from Library",
-                    event.currentTarget,
-                  )
-                }
-                onMouseLeave={() => setActiveAttachmentTooltip(null)}
-                onFocus={(event) =>
-                  showAttachmentTooltip(
-                    "library",
-                    "deepspace-attach-library-tooltip",
-                    "Attach from Library",
-                    event.currentTarget,
-                  )
-                }
-                onBlur={() => setActiveAttachmentTooltip(null)}
-                disabled={!conversationId || editingQueuedTurnId !== null}
-                className="deepspace-attachment-action"
-                aria-label="Attach an existing Library file"
-                aria-describedby={
-                  activeAttachmentTooltip?.kind === "library"
-                    ? "deepspace-attach-library-tooltip"
-                    : undefined
-                }
-              >
-                <FolderOpen size={16} />
-              </button>
-            </div>
-            <div className="relative w-full min-w-0">
               <DeepSpaceSkillReference
                 conversationId={conversationId ?? null}
                 query={query}
@@ -2669,11 +2356,7 @@ export default function DeepSpaceComposer({
                         Input Tokens (round)
                       </span>
                       <strong className="deepspace-diagnostics-metric-value text-foreground">
-                        {(
-                          providerUsage?.input_tokens ??
-                          requestInputTokens ??
-                          0
-                        ).toLocaleString()}
+                        {(providerUsage?.input_tokens ?? requestInputTokens ?? 0).toLocaleString()}
                       </strong>
                     </div>
                     <div className="deepspace-diagnostics-metric deepspace-diagnostics-metric--output rounded-xl border p-2.5">
@@ -2789,8 +2472,8 @@ export default function DeepSpaceComposer({
                       {(userVisibleOutputTokens ?? 0).toLocaleString()} out
                     </p>
                     <p className="mt-1">
-                      Local estimate: system {systemContextTokens?.toLocaleString() ?? "—"} · schemas{" "}
-                      {toolSchemaTokens?.toLocaleString() ?? "—"} · results{" "}
+                      Local estimate: system {systemContextTokens?.toLocaleString() ?? "—"} ·
+                      schemas {toolSchemaTokens?.toLocaleString() ?? "—"} · results{" "}
                       {toolResultTokens?.toLocaleString() ?? "—"} · context{" "}
                       {uncachedInputTokens?.toLocaleString() ?? "—"}
                     </p>
@@ -2801,7 +2484,8 @@ export default function DeepSpaceComposer({
                         : toolCallingSupported
                           ? "supports tools"
                           : "does not support tools"}{" "}
-                      · result {toolRequirementSatisfied ? "tool used" : "no qualifying tool result"}
+                      · result{" "}
+                      {toolRequirementSatisfied ? "tool used" : "no qualifying tool result"}
                       {toolCallRecoveryRetries
                         ? ` · correction retries ${toolCallRecoveryRetries}`
                         : ""}
@@ -2853,8 +2537,8 @@ export default function DeepSpaceComposer({
                       </p>
                     ) : null}
                     <p className="mt-1">
-                      Adaptive budgets: history {adaptiveBudgetLabel(adaptiveHistoryBudgetTokens)}{" "}
-                      · tool results {adaptiveBudgetLabel(adaptiveToolResultBudgetTokens)}
+                      Adaptive budgets: history {adaptiveBudgetLabel(adaptiveHistoryBudgetTokens)} ·
+                      tool results {adaptiveBudgetLabel(adaptiveToolResultBudgetTokens)}
                     </p>
                     <p className="mt-1 text-[9px]">
                       Estimate source: {tokenCategorySourceLabel}; turn input{" "}
@@ -2914,6 +2598,676 @@ export default function DeepSpaceComposer({
           </div>
           <div className="border-glass-border/70 mt-2.5 flex items-center justify-between gap-3 border-t pt-2.5">
             <div className="flex min-w-0 flex-grow flex-wrap items-center gap-1.5 sm:gap-2">
+              <div className="deepspace-attachment-actions flex shrink-0 gap-1.5">
+                <div ref={actionsMenuRef} className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setActionsMenuOpen((open) => !open)}
+                    disabled={editingQueuedTurnId !== null}
+                    aria-haspopup="menu"
+                    aria-expanded={actionsMenuOpen}
+                    aria-label="DeepSpace actions"
+                    title="DeepSpace actions (Goal, Plan, Skills, Compact, Export, and more)"
+                    className={`deepspace-attachment-action ${
+                      actionsMenuOpen ? "deepspace-attachment-action--active" : ""
+                    }`}
+                  >
+                    <Plus size={16} />
+                  </button>
+                  {actionsMenuOpen ? (
+                    <div
+                      role="menu"
+                      aria-label="DeepSpace actions"
+                      className="border-border bg-card text-card-foreground absolute bottom-full left-0 z-[110] mb-2 max-h-[min(26rem,calc(100dvh-2rem))] w-[min(22rem,calc(100vw-2rem))] overflow-y-auto rounded-xl border p-1.5 shadow-xl"
+                    >
+                      <div className="text-muted-foreground px-2.5 py-1 text-[10px] font-semibold tracking-wider uppercase">
+                        Add &amp; Modes
+                      </div>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={!conversationId}
+                        onClick={() => {
+                          setActionsMenuOpen(false);
+                          fileInputRef.current?.click();
+                        }}
+                        className="hover:bg-muted/80 flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] disabled:opacity-45"
+                      >
+                        <span className="flex items-center gap-2 font-medium">
+                          <Paperclip size={14} /> File
+                        </span>
+                        <span className="text-muted-foreground text-[11px]">
+                          Attach from device
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={!conversationId}
+                        onClick={() => {
+                          setActionsMenuOpen(false);
+                          setLibraryPickerOpen(true);
+                        }}
+                        className="hover:bg-muted/80 flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] disabled:opacity-45"
+                      >
+                        <span className="flex items-center gap-2 font-medium">
+                          <FolderOpen size={14} /> Library
+                        </span>
+                        <span className="text-muted-foreground text-[11px]">
+                          Attach Library files
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setActionsMenuOpen(false);
+                          onQueryChange("/goal ");
+                          textareaRef.current?.focus();
+                        }}
+                        className="hover:bg-muted/80 flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px]"
+                      >
+                        <span className="flex items-center gap-2 font-medium">
+                          <Target size={14} /> Goal
+                        </span>
+                        <span className="text-muted-foreground text-[11px]">Set or view goal</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setActionsMenuOpen(false);
+                          onPlanModeChange?.(!planModeActive);
+                        }}
+                        className="hover:bg-muted/80 flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px]"
+                      >
+                        <span className="flex items-center gap-2 font-medium">
+                          <ClipboardList size={14} /> Plan
+                        </span>
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                            planModeActive
+                              ? "bg-primary/15 text-primary"
+                              : "bg-muted text-muted-foreground"
+                          }`}
+                        >
+                          {planModeActive ? "On" : "Off"}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setActionsMenuOpen(false);
+                          const next = query ? `${query.trimEnd()} /` : "/";
+                          onQueryChange(next);
+                          setComposerSelectionStart(next.length);
+                          textareaRef.current?.focus();
+                        }}
+                        className="hover:bg-muted/80 flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px]"
+                      >
+                        <span className="flex items-center gap-2 font-medium">
+                          <Sparkles size={14} /> Skills
+                        </span>
+                        <span className="text-muted-foreground text-[11px]">
+                          Insert workspace skill
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={!conversationId || runningAction === "feedback"}
+                        onClick={() => {
+                          setActionsMenuOpen(false);
+                          if (!conversationId) return;
+                          setRunningAction("feedback");
+                          void fetchWithAuth(
+                            `/deepspace/chats/${encodeURIComponent(conversationId)}/feedback`,
+                            {
+                              method: "POST",
+                              body: JSON.stringify({ rating: "positive" }),
+                            },
+                          ).finally(() => setRunningAction(null));
+                        }}
+                        className="hover:bg-muted/80 flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] disabled:opacity-45"
+                      >
+                        <span className="flex items-center gap-2 font-medium">
+                          <MessageSquare size={14} /> Feedback
+                        </span>
+                        <span className="text-muted-foreground text-[11px]">
+                          Record positive feedback
+                        </span>
+                      </button>
+
+                      <div className="border-border text-muted-foreground mt-1 border-t px-2.5 pt-1.5 pb-1 text-[10px] font-semibold tracking-wider uppercase">
+                        Commands &amp; Panels
+                      </div>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={!conversationId || runningAction === "compact"}
+                        onClick={() => {
+                          setActionsMenuOpen(false);
+                          if (!conversationId) return;
+                          setRunningAction("compact");
+                          void fetchWithAuth(
+                            `/host/chats/${encodeURIComponent(conversationId)}/slash-command`,
+                            {
+                              method: "POST",
+                              body: JSON.stringify({ input: "/compact" }),
+                            },
+                          ).finally(() => setRunningAction(null));
+                        }}
+                        className="hover:bg-muted/80 flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] disabled:opacity-45"
+                      >
+                        <span className="flex items-center gap-2 font-medium">
+                          <Gauge size={14} /> Compact
+                        </span>
+                        <span className="text-muted-foreground text-[11px]">
+                          Compact older history
+                        </span>
+                      </button>
+                      {onSandboxModeChange ? (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={!conversationId}
+                          onClick={() => {
+                            setActionsMenuOpen(false);
+                            setSandboxDropdownOpen(true);
+                          }}
+                          className="hover:bg-muted/80 flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] disabled:opacity-45"
+                        >
+                          <span className="flex items-center gap-2 font-medium">
+                            <ShieldCheck size={14} /> Permission
+                          </span>
+                          <span className="text-muted-foreground text-[11px]">
+                            {activeSandboxMode}
+                          </span>
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setActionsMenuOpen(false);
+                          setModelDropdownOpen(true);
+                        }}
+                        className="hover:bg-muted/80 flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px]"
+                      >
+                        <span className="flex items-center gap-2 font-medium">
+                          <Bot size={14} /> Model
+                        </span>
+                        <span className="text-muted-foreground max-w-[9rem] truncate text-[11px]">
+                          {modelName ?? "Select model"}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={!conversationId}
+                        onClick={() => {
+                          setActionsMenuOpen(false);
+                          onAgentTreeToggle?.();
+                        }}
+                        className="hover:bg-muted/80 flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] disabled:opacity-45"
+                      >
+                        <span className="flex items-center gap-2 font-medium">
+                          <GitBranch size={14} /> Agent tree
+                        </span>
+                        <span className="text-muted-foreground text-[11px]">
+                          {agentTreeOpen ? "Open" : "Closed"}
+                        </span>
+                      </button>
+                      {onSidePanelToggle ? (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={!conversationId}
+                          onClick={() => {
+                            setActionsMenuOpen(false);
+                            onSidePanelToggle();
+                          }}
+                          className="hover:bg-muted/80 flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] disabled:opacity-45"
+                        >
+                          <span className="flex items-center gap-2 font-medium">
+                            <PanelRight size={14} /> Workspace panel
+                          </span>
+                          <span className="text-muted-foreground text-[11px]">
+                            {sidePanelOpen ? "Open" : "Closed"}
+                          </span>
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        role="menuitem"
+                        disabled={!conversationId || runningAction === "export"}
+                        onClick={() => {
+                          setActionsMenuOpen(false);
+                          if (!conversationId) return;
+                          setRunningAction("export");
+                          void fetchWithAuth(
+                            `/deepspace/export/${encodeURIComponent(conversationId)}?format=zip`,
+                          )
+                            .then(async (res) => {
+                              if (!res.ok) return;
+                              const blob = await res.blob();
+                              const url = URL.createObjectURL(blob);
+                              const a = document.createElement("a");
+                              a.href = url;
+                              a.download = `deepspace-session-${conversationId.slice(0, 8)}.zip`;
+                              a.click();
+                              URL.revokeObjectURL(url);
+                            })
+                            .finally(() => setRunningAction(null));
+                        }}
+                        className="hover:bg-muted/80 flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] disabled:opacity-45"
+                      >
+                        <span className="flex items-center gap-2 font-medium">
+                          <Download size={14} /> Export
+                        </span>
+                        <span className="text-muted-foreground text-[11px]">Download ZIP log</span>
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onPlanModeChange?.(!planModeActive)}
+                  onMouseEnter={(event) =>
+                    showAttachmentTooltip(
+                      "plan",
+                      "deepspace-plan-mode-tooltip",
+                      planModeActive
+                        ? "Plan mode is on. DeepSpace designs the work before it acts."
+                        : "Plan mode. DeepSpace designs the work and you approve the plan first.",
+                      event.currentTarget,
+                    )
+                  }
+                  onMouseLeave={() => setActiveAttachmentTooltip(null)}
+                  onFocus={(event) =>
+                    showAttachmentTooltip(
+                      "plan",
+                      "deepspace-plan-mode-tooltip",
+                      planModeActive
+                        ? "Plan mode is on. DeepSpace designs the work before it acts."
+                        : "Plan mode. DeepSpace designs the work and you approve the plan first.",
+                      event.currentTarget,
+                    )
+                  }
+                  onBlur={() => setActiveAttachmentTooltip(null)}
+                  disabled={editingQueuedTurnId !== null}
+                  aria-pressed={planModeActive}
+                  aria-label={planModeActive ? "Leave plan mode" : "Enter plan mode"}
+                  aria-describedby={
+                    activeAttachmentTooltip?.kind === "plan"
+                      ? "deepspace-plan-mode-tooltip"
+                      : undefined
+                  }
+                  className={`deepspace-attachment-action ${
+                    planModeActive ? "deepspace-attachment-action--active" : ""
+                  }`}
+                >
+                  <ClipboardList size={16} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onAgentTreeToggle?.()}
+                  onMouseEnter={(event) =>
+                    showAttachmentTooltip(
+                      "agent-tree",
+                      "deepspace-agent-tree-tooltip",
+                      "Show the child agents of this conversation",
+                      event.currentTarget,
+                    )
+                  }
+                  onMouseLeave={() => setActiveAttachmentTooltip(null)}
+                  onFocus={(event) =>
+                    showAttachmentTooltip(
+                      "agent-tree",
+                      "deepspace-agent-tree-tooltip",
+                      "Show the child agents of this conversation",
+                      event.currentTarget,
+                    )
+                  }
+                  onBlur={() => setActiveAttachmentTooltip(null)}
+                  disabled={!conversationId}
+                  aria-pressed={agentTreeOpen}
+                  aria-label={agentTreeOpen ? "Hide the agent tree" : "Show the agent tree"}
+                  aria-describedby={
+                    activeAttachmentTooltip?.kind === "agent-tree"
+                      ? "deepspace-agent-tree-tooltip"
+                      : undefined
+                  }
+                  className={`deepspace-attachment-action ${
+                    agentTreeOpen ? "deepspace-attachment-action--active" : ""
+                  }`}
+                >
+                  <GitBranch size={16} />
+                </button>
+                {onSidePanelToggle ? (
+                  <button
+                    type="button"
+                    onClick={() => onSidePanelToggle()}
+                    disabled={!conversationId}
+                    aria-pressed={sidePanelOpen}
+                    aria-label={
+                      sidePanelOpen ? "Hide the workspace panel" : "Show the workspace panel"
+                    }
+                    title="Show the workspace files, a terminal, and the in-app browser"
+                    className={`deepspace-attachment-action ${
+                      sidePanelOpen ? "deepspace-attachment-action--active" : ""
+                    }`}
+                  >
+                    <PanelRight size={16} />
+                  </button>
+                ) : null}
+                {onWorkspaceChange ? (
+                  <DeepSpaceWorkspaceMenu
+                    workspaces={workspaces}
+                    workspace={workspace}
+                    onWorkspaceChange={onWorkspaceChange}
+                    onCreateWorkspace={onCreateWorkspace ?? (() => undefined)}
+                    onDeleteWorkspace={onDeleteWorkspace}
+                    creating={creatingWorkspace}
+                    disabled={!conversationId || editingQueuedTurnId !== null}
+                    triggerClassName="deepspace-attachment-action deepspace-workspace-trigger"
+                    onMouseEnter={(event) =>
+                      showAttachmentTooltip(
+                        "workspace",
+                        "deepspace-workspace-tooltip",
+                        workspace?.name ? `Workspace: ${workspace.name}` : "Workspace",
+                        event.currentTarget,
+                      )
+                    }
+                    onMouseLeave={() => setActiveAttachmentTooltip(null)}
+                    onFocus={(event) =>
+                      showAttachmentTooltip(
+                        "workspace",
+                        "deepspace-workspace-tooltip",
+                        workspace?.name ? `Workspace: ${workspace.name}` : "Workspace",
+                        event.currentTarget,
+                      )
+                    }
+                    onBlur={() => setActiveAttachmentTooltip(null)}
+                    aria-describedby={
+                      activeAttachmentTooltip?.kind === "workspace"
+                        ? "deepspace-workspace-tooltip"
+                        : undefined
+                    }
+                  />
+                ) : null}
+                {onAgentModeChange ? (
+                  <DeepSpaceAgentModeMenu
+                    modes={agentModes}
+                    mode={agentMode ?? ""}
+                    defaultMode={defaultAgentMode}
+                    onModeChange={onAgentModeChange}
+                    disabled={editingQueuedTurnId !== null}
+                    triggerClassName="deepspace-attachment-action deepspace-agent-mode-trigger"
+                    onMouseEnter={(event) =>
+                      showAttachmentTooltip(
+                        "agent-mode",
+                        "deepspace-agent-mode-tooltip",
+                        `Agent mode: ${agentModes.find((m) => m.id === agentMode)?.name ?? agentMode ?? "Default"}`,
+                        event.currentTarget,
+                      )
+                    }
+                    onMouseLeave={() => setActiveAttachmentTooltip(null)}
+                    onFocus={(event) =>
+                      showAttachmentTooltip(
+                        "agent-mode",
+                        "deepspace-agent-mode-tooltip",
+                        `Agent mode: ${agentModes.find((m) => m.id === agentMode)?.name ?? agentMode ?? "Default"}`,
+                        event.currentTarget,
+                      )
+                    }
+                    onBlur={() => setActiveAttachmentTooltip(null)}
+                    aria-describedby={
+                      activeAttachmentTooltip?.kind === "agent-mode"
+                        ? "deepspace-agent-mode-tooltip"
+                        : undefined
+                    }
+                  />
+                ) : null}
+                {onSandboxModeChange ? (
+                  <div ref={sandboxRef} className="relative flex-shrink-0">
+                    <button
+                      type="button"
+                      aria-label={sandboxModeTooltip}
+                      aria-haspopup="menu"
+                      aria-expanded={sandboxDropdownOpen}
+                      disabled={!conversationId || editingQueuedTurnId !== null}
+                      onClick={() => {
+                        setActiveAttachmentTooltip(null);
+                        setSandboxDropdownOpen((open) => !open);
+                      }}
+                      onMouseEnter={(event) => {
+                        if (!sandboxDropdownOpen) {
+                          showAttachmentTooltip(
+                            "sandbox",
+                            "deepspace-sandbox-mode-tooltip",
+                            sandboxModeTooltip,
+                            event.currentTarget,
+                          );
+                        }
+                      }}
+                      onMouseLeave={() => setActiveAttachmentTooltip(null)}
+                      onFocus={(event) => {
+                        if (!sandboxDropdownOpen) {
+                          showAttachmentTooltip(
+                            "sandbox",
+                            "deepspace-sandbox-mode-tooltip",
+                            sandboxModeTooltip,
+                            event.currentTarget,
+                          );
+                        }
+                      }}
+                      onBlur={() => setActiveAttachmentTooltip(null)}
+                      aria-describedby={
+                        activeAttachmentTooltip?.kind === "sandbox"
+                          ? "deepspace-sandbox-mode-tooltip"
+                          : undefined
+                      }
+                      className={`deepspace-attachment-action ${
+                        sandboxDropdownOpen ? "deepspace-attachment-action--active" : ""
+                      }`}
+                    >
+                      <ShieldCheck size={16} />
+                    </button>
+
+                    <select
+                      value={sandboxMode ?? "workspace-write"}
+                      disabled={!conversationId || editingQueuedTurnId !== null}
+                      onChange={(event) => onSandboxModeChange(event.target.value)}
+                      aria-label="Sandbox mode"
+                      className="pointer-events-none sr-only"
+                      tabIndex={-1}
+                    >
+                      <option value="read-only">Read-only</option>
+                      <option value="workspace-write">Workspace</option>
+                      <option value="danger-full-access">Full access</option>
+                    </select>
+
+                    <AnimatePresence>
+                      {sandboxDropdownOpen && (
+                        <motion.div
+                          initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: 4, scale: 0.98 }}
+                          transition={{ duration: 0.14, ease: "easeOut" }}
+                          role="menu"
+                          aria-label="Sandbox mode"
+                          className="border-border bg-card text-card-foreground absolute bottom-full left-0 z-[100] mb-2 min-w-[220px] overflow-hidden rounded-xl border p-1 shadow-xl"
+                        >
+                          {[
+                            {
+                              value: "read-only",
+                              label: "Read-only",
+                              desc: "Read in this workspace; edits and writes are blocked",
+                            },
+                            {
+                              value: "workspace-write",
+                              label: "Workspace",
+                              desc: "Read and write only inside this workspace",
+                            },
+                            {
+                              value: "danger-full-access",
+                              label: "Full access",
+                              desc: "Host paths available; risky shell actions need approval",
+                            },
+                          ].map((option) => {
+                            const isSelected = (sandboxMode ?? "workspace-write") === option.value;
+                            return (
+                              <button
+                                key={option.value}
+                                type="button"
+                                role="menuitemradio"
+                                aria-checked={isSelected}
+                                onClick={() => {
+                                  onSandboxModeChange(option.value);
+                                  setSandboxDropdownOpen(false);
+                                }}
+                                className={`flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors ${
+                                  isSelected
+                                    ? "bg-primary/10 text-foreground"
+                                    : "text-foreground hover:bg-muted/80"
+                                }`}
+                              >
+                                <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center">
+                                  {isSelected ? (
+                                    <Check size={14} className="text-primary" />
+                                  ) : (
+                                    <span className="bg-muted-foreground/45 h-1.5 w-1.5 rounded-full" />
+                                  )}
+                                </span>
+                                <span className="flex min-w-0 flex-col">
+                                  <span className="text-[13px] font-semibold">{option.label}</span>
+                                  <span className="text-muted-foreground text-[11px] leading-4">
+                                    {option.desc}
+                                  </span>
+                                </span>
+                              </button>
+                            );
+                          })}
+                          <div className="border-border mt-1 border-t px-2.5 py-2 text-[11px] leading-4">
+                            {sandboxModeLimited ? (
+                              <p className="text-amber-700 dark:text-amber-300">
+                                Selected {sandboxMode}; active mode is{" "}
+                                {sandboxEffectiveMode ?? "unknown"}
+                                {sandboxModeLimitReason === "agent_mode"
+                                  ? " because this agent mode narrows access."
+                                  : " because deployment policy caps access."}
+                              </p>
+                            ) : (
+                              <p className="text-muted-foreground">
+                                Active mode:{" "}
+                                {sandboxEffectiveMode ?? sandboxMode ?? "workspace-write"}.
+                              </p>
+                            )}
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  onMouseEnter={(event) =>
+                    showAttachmentTooltip(
+                      "files",
+                      "deepspace-attach-files-tooltip",
+                      "Attach files or paste a screenshot",
+                      event.currentTarget,
+                    )
+                  }
+                  onMouseLeave={() => setActiveAttachmentTooltip(null)}
+                  onFocus={(event) =>
+                    showAttachmentTooltip(
+                      "files",
+                      "deepspace-attach-files-tooltip",
+                      "Attach files or paste a screenshot",
+                      event.currentTarget,
+                    )
+                  }
+                  onBlur={() => setActiveAttachmentTooltip(null)}
+                  disabled={!conversationId || editingQueuedTurnId !== null}
+                  className="deepspace-attachment-action"
+                  aria-label="Attach files from your device"
+                  aria-describedby={
+                    activeAttachmentTooltip?.kind === "files"
+                      ? "deepspace-attach-files-tooltip"
+                      : undefined
+                  }
+                >
+                  <Paperclip size={16} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void pasteFromClipboard()}
+                  onMouseEnter={(event) =>
+                    showAttachmentTooltip(
+                      "clipboard",
+                      "deepspace-paste-clipboard-tooltip",
+                      "Paste from the clipboard",
+                      event.currentTarget,
+                    )
+                  }
+                  onMouseLeave={() => setActiveAttachmentTooltip(null)}
+                  onFocus={(event) =>
+                    showAttachmentTooltip(
+                      "clipboard",
+                      "deepspace-paste-clipboard-tooltip",
+                      "Paste from the clipboard",
+                      event.currentTarget,
+                    )
+                  }
+                  onBlur={() => setActiveAttachmentTooltip(null)}
+                  disabled={!conversationId || editingQueuedTurnId !== null}
+                  className="deepspace-attachment-action"
+                  aria-label="Paste from the clipboard"
+                  aria-describedby={
+                    activeAttachmentTooltip?.kind === "clipboard"
+                      ? "deepspace-paste-clipboard-tooltip"
+                      : undefined
+                  }
+                >
+                  <ClipboardPaste size={16} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void openLibraryPicker()}
+                  onMouseEnter={(event) =>
+                    showAttachmentTooltip(
+                      "library",
+                      "deepspace-attach-library-tooltip",
+                      "Attach from Library",
+                      event.currentTarget,
+                    )
+                  }
+                  onMouseLeave={() => setActiveAttachmentTooltip(null)}
+                  onFocus={(event) =>
+                    showAttachmentTooltip(
+                      "library",
+                      "deepspace-attach-library-tooltip",
+                      "Attach from Library",
+                      event.currentTarget,
+                    )
+                  }
+                  onBlur={() => setActiveAttachmentTooltip(null)}
+                  disabled={!conversationId || editingQueuedTurnId !== null}
+                  className="deepspace-attachment-action"
+                  aria-label="Attach an existing Library file"
+                  aria-describedby={
+                    activeAttachmentTooltip?.kind === "library"
+                      ? "deepspace-attach-library-tooltip"
+                      : undefined
+                  }
+                >
+                  <FolderOpen size={16} />
+                </button>
+              </div>
               {/* Functional Model Dropdown */}
               <div ref={dropdownRef} className="relative flex-shrink-0">
                 <button
@@ -3135,31 +3489,64 @@ export default function DeepSpaceComposer({
               </div>
 
               <div ref={reasoningDropdownRef} className="relative flex-shrink-0">
-                <button
-                  type="button"
-                  disabled={isStreaming}
-                  onClick={() => setReasoningDropdownOpen((open) => !open)}
-                  aria-label="Choose reasoning effort"
-                  aria-expanded={reasoningDropdownOpen}
-                  className={`${pillClass} bg-surface-2 text-foreground/70 hover:text-foreground flex items-center gap-1.5 border-white/10 transition-all hover:border-cyan-300/40`}
-                >
-                  <span
-                    className={`h-1.5 w-1.5 rounded-full ${effortColor(reasoningEffort ?? null)}`}
-                  />
-                  Think{" "}
-                  {reasoningEffort === "off"
-                    ? "Off"
-                    : !reasoningEffort
-                      ? selectedModelMetadata?.reasoningAlwaysOn
-                        ? "On · Default"
-                        : selectedModelMetadata?.reasoningCapabilitiesKnown
-                          ? "Provider default"
-                          : "Auto"
-                      : selectedModelMetadata?.reasoningToggleOnly && reasoningEffort === "on"
-                        ? "On"
-                        : formatReasoningEffort(reasoningEffort)}
-                  <ChevronDown size={11} className={reasoningDropdownOpen ? "rotate-180" : ""} />
-                </button>
+                {(() => {
+                  const effortLabel =
+                    reasoningEffort === "off"
+                      ? "Off"
+                      : !reasoningEffort
+                        ? selectedModelMetadata?.reasoningAlwaysOn
+                          ? "On · Default"
+                          : selectedModelMetadata?.reasoningCapabilitiesKnown
+                            ? "Provider default"
+                            : "Auto"
+                        : selectedModelMetadata?.reasoningToggleOnly && reasoningEffort === "on"
+                          ? "On"
+                          : formatReasoningEffort(reasoningEffort);
+                  const activeBars =
+                    reasoningEffort === "off"
+                      ? 0
+                      : reasoningEffort === "low" || reasoningEffort === "minimal"
+                        ? 1
+                        : reasoningEffort === "medium"
+                          ? 2
+                          : reasoningEffort === "high" ||
+                              reasoningEffort === "xhigh" ||
+                              reasoningEffort === "very_high" ||
+                              reasoningEffort === "max" ||
+                              reasoningEffort === "on"
+                            ? 3
+                            : 2;
+                  return (
+                    <button
+                      type="button"
+                      disabled={isStreaming}
+                      onClick={() => setReasoningDropdownOpen((open) => !open)}
+                      aria-label={`Reasoning effort: ${effortLabel}`}
+                      title={`Reasoning effort: ${effortLabel}`}
+                      aria-expanded={reasoningDropdownOpen}
+                      className={`${pillClass} bg-surface-2 text-foreground/75 hover:text-foreground flex items-center gap-1.5 border-white/10 px-2 transition-all hover:border-cyan-300/40`}
+                    >
+                      <Gauge size={13} className="shrink-0" />
+                      <span className="flex items-end gap-[1.5px]" aria-hidden="true">
+                        {[1, 2, 3].map((bar) => (
+                          <span
+                            key={bar}
+                            className={`w-[2px] rounded-full transition-colors ${
+                              bar <= activeBars
+                                ? effortColor(reasoningEffort ?? null)
+                                : "bg-foreground/20"
+                            }`}
+                            style={{ height: `${4 + bar * 2.5}px` }}
+                          />
+                        ))}
+                      </span>
+                      <ChevronDown
+                        size={10}
+                        className={reasoningDropdownOpen ? "rotate-180" : ""}
+                      />
+                    </button>
+                  );
+                })()}
                 <AnimatePresence>
                   {reasoningDropdownOpen && (
                     <motion.div
@@ -3269,6 +3656,32 @@ export default function DeepSpaceComposer({
               );
               return (
                 <div className="flex flex-shrink-0 items-center gap-2 sm:gap-3">
+                  <button
+                    type="button"
+                    onClick={() => void toggleVoiceDictation()}
+                    disabled={isTranscribingVoice}
+                    aria-label={isRecordingVoice ? "Stop voice dictation" : "Voice dictation"}
+                    title={
+                      isTranscribingVoice
+                        ? "Transcribing audio..."
+                        : isRecordingVoice
+                          ? "Stop recording"
+                          : "Dictate prompt"
+                    }
+                    className={`deepspace-composer-control relative flex h-10 w-10 items-center justify-center rounded-xl border transition-colors disabled:opacity-50 ${
+                      isRecordingVoice
+                        ? "border-red-500/50 bg-red-500/15 text-red-500"
+                        : "border-border-subtle bg-surface-1 text-text-muted hover:text-text-primary hover:bg-surface-2"
+                    }`}
+                  >
+                    {isTranscribingVoice ? (
+                      <AverQelLoader size={16} className="animate-spin" />
+                    ) : isRecordingVoice ? (
+                      <Square size={14} className="fill-current" />
+                    ) : (
+                      <Mic size={16} />
+                    )}
+                  </button>
                   {editingQueuedTurnId ? (
                     <motion.button
                       type="button"

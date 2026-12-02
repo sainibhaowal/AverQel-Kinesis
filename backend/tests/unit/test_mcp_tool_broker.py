@@ -109,3 +109,29 @@ def test_resolve_does_not_accept_raw_upstream_name() -> None:
     binding = _binding("read")
 
     assert broker.resolve({binding.exposed_name: binding}, "read") is None
+
+
+def test_bound_result_compacts_bulky_bodies_without_dropping_list_metadata() -> None:
+    broker = MCPToolBroker(max_result_chars=10_000)
+    messages = [
+        {
+            "id": f"msg_{index:02d}",
+            "subject": f"Subject {index}",
+            "from": f"sender{index}@example.com",
+            "date": f"2026-12-01T14:{index % 60:02d}:00Z",
+            "body": ("<html>" + ("x" * 2_000) + "</html>") if index < 5 else "Short body",
+        }
+        for index in range(50)
+    ]
+
+    bounded = broker.bound_result({"messages": messages})
+    assert bounded["status"] == "truncated"
+    assert bounded["more_available"] is True
+    assert len(json.dumps(bounded, separators=(",", ":"))) <= 10_000
+
+    preview = json.loads(bounded["result_preview"])
+    assert len(preview["messages"]) == 50
+    for index, item in enumerate(preview["messages"]):
+        assert item["id"] == f"msg_{index:02d}"
+        assert item["subject"] == f"Subject {index}"
+        assert item["from"] == f"sender{index}@example.com"

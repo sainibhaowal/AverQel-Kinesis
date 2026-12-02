@@ -283,12 +283,18 @@ async def test_read_only_tools_run_concurrently() -> None:
     service.tool_policy = DeepSpaceToolPolicy()
     service.settings = SimpleNamespace(deepspace_max_concurrent_tools=8)
     started: list[str] = []
+    in_flight = 0
+    max_in_flight = 0
     auth = SimpleNamespace(tenant_id=uuid.uuid4(), user_id=uuid.uuid4())
     conversation_id = uuid.uuid4()
 
     async def fake_execute(**kwargs):
+        nonlocal in_flight, max_in_flight
         started.append(kwargs["tool_name"])
+        in_flight += 1
+        max_in_flight = max(max_in_flight, in_flight)
         await asyncio.sleep(0.05)
+        in_flight -= 1
         return {"tool": kwargs["tool_name"]}
 
     service._execute_productivity_tool = fake_execute
@@ -322,7 +328,8 @@ async def test_read_only_tools_run_concurrently() -> None:
         ),
     )
 
-    assert time.monotonic() - started_at < 0.09
+    assert max_in_flight == 2
+    assert time.monotonic() - started_at < 0.5
     assert started == ["url_read", "image_read"]
     assert all(result["success"] for result in results)
 

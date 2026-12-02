@@ -189,6 +189,7 @@ def test_the_resource_tools_declare_their_names_and_modes() -> None:
         "list_mcp_resources",
         "list_mcp_resource_templates",
         "read_mcp_resource",
+        "list_mcp_events",
     ]
     assert {spec.mode for spec in MCP_RESOURCE_TOOLS} == {"read"}
     assert MCP_RESOURCE_TOOLS[0].arguments_model is ListMCPResourcesArguments

@@ -981,9 +981,7 @@ export default function OrganizationPageClient({ kind }: { kind: PageKind }) {
             setEndpoint(template.endpointUrl);
             setWebhookEventTypes(template.eventTypes);
             window.scrollTo({ top: 0, behavior: "smooth" });
-            toast.success(
-              `Loaded "${template.title}" template. Review the URL and click Create.`,
-            );
+            toast.success(`Loaded "${template.title}" template. Review the URL and click Create.`);
           }}
         />
       ) : null}

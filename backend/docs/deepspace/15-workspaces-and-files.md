@@ -339,6 +339,9 @@ workspaces and offers **Add workspace…** to create another one.
 | `GET /api/v1/deepspace/chats/{id}/workspace` | Reads the workspace the conversation works in and the recorded choice. |
 | `PUT /api/v1/deepspace/chats/{id}/workspace` | Records the workspace the conversation works in. |
 | `GET /api/v1/deepspace/chats/{id}/workspace/tree?path=` | Lists one directory of the conversation's workspace. |
+| `POST /api/v1/deepspace/chats/{id}/workspace/copy` | Copies a file or folder into a workspace directory with a unique name. |
+| `PATCH /api/v1/deepspace/chats/{id}/workspace/entry` | Renames one file or folder within its current parent directory. |
+| `DELETE /api/v1/deepspace/chats/{id}/workspace/entry` | Deletes one file or folder after explicit panel confirmation. |
 | `GET /api/v1/deepspace/chats/{id}/workspace/file?path=` | Reads one workspace file's bounded text/extracted preview and format metadata. |
 | `GET /api/v1/deepspace/chats/{id}/workspace/file/raw?path=` | Streams an authenticated raw workspace file for an in-app preview or download, with a 50 MB limit. |
 | `GET /api/v1/deepspace/chats/{id}/workspace/file/archive?path=&entry=` | Reads one safely validated ZIP entry for the in-app archive preview. |
@@ -385,8 +388,9 @@ Library uploads, and the result includes `content_type`, `extraction_method`,
 page/OCR metadata, warnings, and the reader capability that was used.
 
 `fs_write` takes a `mode` of `create`, `overwrite`, or `append`. `create`
-refuses a file that already exists. `append` refuses a file that does not
-exist. A write may hold 400 000 characters.
+refuses a file that already exists, including a destination created concurrently
+after preflight; it does not replace that file. `append` refuses a file that
+does not exist. A write may hold 400 000 characters.
 
 `fs_edit` takes an `operation` of `replace`, `append`, `rename`, or `move`.
 `replace` and `append` need `content`. `rename` and `move` need `new_path`.

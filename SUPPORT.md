@@ -9,8 +9,9 @@ the project issue tracker for reproducible bugs and deployment problems.
 ## Start here
 
 1. Check the [in-app product documentation](https://averqel.com/documentation) and relevant
-   release notes. Repository users can also browse the
-   [backend documentation index](backend/docs/README.md).
+   release notes. Repository contributors can also browse the
+   [DeepSpace manual](backend/docs/deepspace/README.md) and
+   [backend testing and isolation guidance](backend/docs/platform/03-testing.md).
 2. Check the [changelog](CHANGELOG.md) for known behavior changes.
 3. For a desktop issue, capture the app version, operating system, provider,
    first failing message, and redacted logs from the AverQel home directory.

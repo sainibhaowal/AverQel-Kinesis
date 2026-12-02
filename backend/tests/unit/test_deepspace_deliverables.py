@@ -227,6 +227,8 @@ async def test_present_refuses_a_missing_file(tmp_path: Path) -> None:
 
     assert result["status"] == "error"
     assert result["refused"][0]["path"] == "absent.md"
+    assert result["presented_paths"] == []
+    assert "Do not invent filenames" in result["recovery_hint"]
     assert deliverable_store().deliverables(context.conversation_id) == ()
 
 
@@ -241,15 +243,20 @@ async def test_present_refuses_a_path_outside_the_workspace(tmp_path: Path) -> N
     assert deliverable_store().deliverables(context.conversation_id) == ()
 
 
-async def test_present_refuses_the_whole_call_when_one_path_is_refused(tmp_path: Path) -> None:
+async def test_present_keeps_valid_files_when_other_paths_are_refused(tmp_path: Path) -> None:
     context = _context(tmp_path)
     root = _root(context)
     (root / "report.md").write_text("the report\n", encoding="utf-8")
 
     result = await _present().handler({"paths": ["report.md", "absent.md"]}, context)
 
-    assert result["status"] == "error"
-    assert deliverable_store().deliverables(context.conversation_id) == ()
+    assert result["status"] == "partial"
+    assert result["complete"] is False
+    assert result["presented_paths"] == ["report.md"]
+    assert result["refused"][0]["path"] == "absent.md"
+    assert [item.path for item in deliverable_store().deliverables(context.conversation_id)] == [
+        "report.md"
+    ]
 
 
 async def test_present_refuses_a_directory(tmp_path: Path) -> None:
@@ -296,7 +303,12 @@ def test_projection_reconstructs_worker_declarations_from_session_events(
             "turn": 2,
             "step": 1,
             "tool_name": "present",
-            "payload": {"status": "completed", "duration_ms": 1},
+            "payload": {
+                "status": "completed",
+                "duration_ms": 1,
+                "presented_paths": ["report.md"],
+                "result_status": "ok",
+            },
             "created_at": called_at,
         },
     ]
@@ -322,3 +334,49 @@ def test_projection_reconstructs_worker_declarations_from_session_events(
             "declared_at": called_at.timestamp(),
         }
     ]
+
+
+def test_projection_does_not_reconstruct_failed_present_calls(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    conversation_id = uuid.uuid4()
+    called_at = datetime(2026, 1, 1, tzinfo=UTC)
+    rows = [
+        {
+            "seq": 1,
+            "event_type": session_surfaces.TOOL_CALL,
+            "turn": 2,
+            "step": 1,
+            "tool_name": "present",
+            "payload": {"arguments": {"paths": ["absent.md"]}},
+            "created_at": called_at,
+        },
+        {
+            "seq": 2,
+            "event_type": session_surfaces.TOOL_RESULT,
+            "turn": 2,
+            "step": 1,
+            "tool_name": "present",
+            "payload": {
+                "status": "failed",
+                "presented_paths": [],
+                "result_status": "error",
+            },
+            "created_at": called_at,
+        },
+    ]
+    monkeypatch.setattr(session_surfaces, "_event_rows", lambda *args, **kwargs: rows)
+    monkeypatch.setattr(
+        "app.deepspace.services.deliverables.deliverable_store",
+        lambda: DeliverableStore(),
+    )
+
+    projection = session_surfaces.declared_deliverable_projection(
+        conversation_id,
+        db=object(),
+        tenant_id=uuid.uuid4(),
+        user_id=uuid.uuid4(),
+    )
+
+    assert projection["declared"] == []
+    assert projection["available"] is False

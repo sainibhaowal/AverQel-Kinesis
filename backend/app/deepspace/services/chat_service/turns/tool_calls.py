@@ -33,6 +33,7 @@ from app.deepspace.services.mcp_tool_broker import (
     MCP_GET_RESULT,
     MCP_GET_TOOL_SCHEMA,
     MCP_SEARCH_TOOLS,
+    compact_json_payload,
 )
 from app.deepspace.services.runtime_transitions import RuntimePhase, transition_checkpoint
 from app.deepspace.services.session_events import (
@@ -1826,15 +1827,20 @@ class _TurnToolCallsMixin(_ToolCallValidationMixin):
                     DEEPSPACE_RESULT_REFERENCE_EVENTS_TOTAL.labels(
                         kind="mcp", status="created"
                     ).inc()
+                    compacted_preview, preview_was_compacted = compact_json_payload(
+                        state.tool_payload, max_chars=state.round_budget.mcp_preview_chars
+                    )
                     state.preview = json.dumps(
-                        state.tool_payload, ensure_ascii=False, default=str, separators=(",", ":")
+                        compacted_preview, ensure_ascii=False, default=str, separators=(",", ":")
                     )
                     state.tool_payload = {
                         "status": "ok",
                         "result_ref": state.result_ref,
                         "preview": state.preview[: state.round_budget.mcp_preview_chars],
-                        "preview_truncated": len(state.preview)
-                        > state.round_budget.mcp_preview_chars,
+                        "preview_truncated": (
+                            preview_was_compacted
+                            or len(state.preview) > state.round_budget.mcp_preview_chars
+                        ),
                         "preview_chars_limit": state.round_budget.mcp_preview_chars,
                         "message": (
                             "Use mcp_broker with operation=result and this result_ref "

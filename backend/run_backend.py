@@ -68,6 +68,9 @@ def _configure_averqel_env() -> None:
     variable keeps its own value.
     """
     home = get_averqel_home()
+    # Local single-machine launches default to ~/Kinesis for the user's workspace
+    # while keeping ~/.averqel-harness strictly for app data.
+    os.environ.setdefault("AVERQEL_DESKTOP_LOCAL_RUNTIME", "1")
     # Only set if not already overridden by a deployment operator.
     os.environ.setdefault("AKS_DATABASE_URL", sqlite_url("knowledge.db"))
     os.environ.setdefault("AKS_LOCAL_STORAGE_PATH", str(averqel_storage_path()))

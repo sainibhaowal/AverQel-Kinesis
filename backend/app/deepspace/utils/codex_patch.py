@@ -20,6 +20,8 @@ Format:
 
 from __future__ import annotations
 
+import re
+import shlex
 from dataclasses import dataclass, field
 from enum import Enum
 
@@ -71,6 +73,140 @@ class ApplyResult:
 def _normalize_line_endings(text: str) -> str:
     """Normalize line endings to LF."""
     return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def _unified_header_path(line: str) -> str | None:
+    """Extract a path from a unified ``---`` or ``+++`` header."""
+    value = line[4:]
+    if value.startswith('"'):
+        try:
+            parts = shlex.split(value, posix=True)
+        except ValueError:
+            return None
+        if not parts:
+            return None
+        path = parts[0]
+    else:
+        path = value.split("\t", 1)[0].strip()
+    if path == "/dev/null":
+        return path
+    if path.startswith(("a/", "b/")):
+        path = path[2:]
+    return path
+
+
+def _parse_unified_diff(text: str) -> ParseResult | None:
+    """Parse ordinary unified/Git diffs into the patch tool's file actions.
+
+    Return ``None`` when the text does not look like a unified diff, allowing
+    the caller to return the more helpful Codex-patch format error.
+    """
+    lines = text.split("\n")
+    files: list[PatchFile] = []
+    index = 0
+    saw_header = False
+
+    while index < len(lines):
+        if lines[index].startswith("diff --git "):
+            saw_header = True
+            index += 1
+            continue
+        if not lines[index].startswith("--- "):
+            index += 1
+            continue
+
+        saw_header = True
+        old_path = _unified_header_path(lines[index])
+        if old_path is None or index + 1 >= len(lines) or not lines[index + 1].startswith("+++ "):
+            return ParseResult(ok=False, error="Malformed unified diff file headers.")
+        new_path = _unified_header_path(lines[index + 1])
+        if new_path is None:
+            return ParseResult(ok=False, error="Malformed unified diff file headers.")
+        if old_path == "/dev/null" and new_path == "/dev/null":
+            return ParseResult(ok=False, error="Unified diff cannot use /dev/null for both paths.")
+
+        action = (
+            PatchAction.ADD
+            if old_path == "/dev/null"
+            else PatchAction.DELETE if new_path == "/dev/null" else PatchAction.UPDATE
+        )
+        path = new_path if action != PatchAction.DELETE else old_path
+        index += 2
+        hunks: list[PatchHunk] = []
+        added_without_final_newline = False
+
+        while index < len(lines):
+            if lines[index].startswith("\\ No newline at end of file"):
+                added_without_final_newline = True
+                index += 1
+                continue
+            match = re.match(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", lines[index])
+            if not match:
+                if lines[index].startswith(("--- ", "diff --git ")):
+                    break
+                index += 1
+                continue
+
+            old_remaining = int(match.group(2) or "1")
+            new_remaining = int(match.group(4) or "1")
+            hunk = PatchHunk(context=lines[index][2:].strip())
+            index += 1
+            while old_remaining or new_remaining:
+                if index >= len(lines):
+                    return ParseResult(
+                        ok=False, error="Unified diff hunk ended before its declared line counts."
+                    )
+                line = lines[index]
+                if line.startswith("\\ No newline at end of file"):
+                    added_without_final_newline = True
+                    index += 1
+                    continue
+                if not line:
+                    # In unified diffs, a blank context line still has a leading space.
+                    return ParseResult(
+                        ok=False,
+                        error="Malformed unified diff hunk: context lines must start with a space.",
+                    )
+                marker, content = line[0], line[1:]
+                if marker == " ":
+                    hunk.old_lines.append(content)
+                    hunk.new_lines.append(content)
+                    old_remaining -= 1
+                    new_remaining -= 1
+                    added_without_final_newline = False
+                elif marker == "-":
+                    hunk.old_lines.append(content)
+                    old_remaining -= 1
+                elif marker == "+":
+                    hunk.new_lines.append(content)
+                    new_remaining -= 1
+                    added_without_final_newline = False
+                else:
+                    return ParseResult(
+                        ok=False,
+                        error="Malformed unified diff hunk: expected a space, '+' or '-' line.",
+                    )
+                if old_remaining < 0 or new_remaining < 0:
+                    return ParseResult(
+                        ok=False,
+                        error="Unified diff hunk contains more lines than its declared counts.",
+                    )
+                index += 1
+            hunks.append(hunk)
+
+        if action == PatchAction.ADD:
+            content = "\n".join(line for hunk in hunks for line in hunk.new_lines)
+            if hunks and not added_without_final_newline:
+                content += "\n"
+            files.append(PatchFile(action=action, path=path, content=content, hunks=hunks))
+        else:
+            files.append(PatchFile(action=action, path=path, hunks=hunks))
+
+    if files:
+        return ParseResult(ok=True, files=files)
+    if saw_header:
+        return ParseResult(ok=False, error="Unified diff contains no file headers.")
+    return None
 
 
 def parse_patch(patch_text: str) -> ParseResult:
@@ -196,6 +332,9 @@ def parse_patch(patch_text: str) -> ParseResult:
         files.append(current_file)
 
     if not files:
+        unified = _parse_unified_diff(text)
+        if unified is not None:
+            return unified
         return ParseResult(ok=False, error="No file operations found in patch")
 
     return ParseResult(ok=True, files=files)

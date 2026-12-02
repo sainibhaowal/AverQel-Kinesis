@@ -23,7 +23,7 @@ export default function DeepSpaceDocsPage() {
           },
           {
             title: "Optional capabilities",
-            body: "Sandbox execution, schedules, and some integrations require additional services or credentials. See each guide for its limits and setup needs.",
+            body: "Image and video generation, sandbox execution, schedules, and some integrations require configured providers or additional services. Available models depend on your provider account and permissions; see each guide for setup and limits.",
           },
         ]}
       />
@@ -62,10 +62,10 @@ export default function DeepSpaceDocsPage() {
         <p>
           The tools are not a fixed list the model has to guess from. The model sees a compact
           catalogue and loads the exact instructions for a tool when it decides to use it, so a
-          deployment with a hundred tools stays cheap to run. Eighty-four native tools cover files,
-          the shell, terminals, remote hosts, search, planning, goals, agents and teams, jobs and
-          schedules, skills, workflows, the session log, connected MCP servers, extensions and
-          plugins, code and type graphs, and the web.
+          deployment with many tools stays efficient. The native tools cover files, the shell,
+          terminals, remote hosts, search, planning, goals, agents and teams, jobs and schedules,
+          skills, workflows, image and video generation, the session log, connected MCP servers,
+          extensions and plugins, code and type graphs, and the web.
         </p>
       </DocsSection>
       <DocsSection title="Workspace panel">
@@ -90,6 +90,14 @@ export default function DeepSpaceDocsPage() {
           the File tab available for its source text. The panel can be resized, split, or viewed
           fullscreen. Opening the workspace in another application uses only the host applications
           returned by DeepSpace&apos;s verified launcher catalog.
+        </p>
+        <p>
+          The Files tree keeps Copy, Paste, Rename, and Delete controls visible on every file and
+          folder. Copy selects an entry; Paste in the header puts it in the workspace root, while a
+          row&apos;s Paste control puts it inside that folder or beside that file. Copies receive an
+          available name and never replace existing entries. Rename stays in the same folder, and
+          Delete asks for confirmation before removing a file or the folder&apos;s contents. These
+          actions follow the conversation&apos;s workspace write permissions.
         </p>
       </DocsSection>
       <DocsSection title="Agents that work in parallel">

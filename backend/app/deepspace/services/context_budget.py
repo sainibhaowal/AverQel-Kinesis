@@ -32,7 +32,7 @@ class AdaptiveContextBudget:
 
     MIN_MCP_PREVIEW_CHARS = 500
     DEFAULT_MCP_PREVIEW_CHARS = 1_800
-    MAX_MCP_PREVIEW_CHARS = 12_000
+    MAX_MCP_PREVIEW_CHARS = 48_000
 
     def __init__(self, *, safety_margin_tokens: int = 512) -> None:
         self.safety_margin_tokens = max(128, min(int(safety_margin_tokens), 4_096))

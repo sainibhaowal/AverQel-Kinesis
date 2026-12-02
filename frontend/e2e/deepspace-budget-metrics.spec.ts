@@ -64,9 +64,7 @@ test.describe("DeepSpace adaptive budget visibility", () => {
     await authenticatedPage.getByRole("button", { name: "Show context usage details" }).click();
     await authenticatedPage.locator("details.deepspace-diagnostics-description > summary").click();
     // Match the current diagnostics label and prove both streamed values render.
-    await expect(
-      authenticatedPage.getByText(/Adaptive budgets: history 2,400/),
-    ).toBeVisible();
+    await expect(authenticatedPage.getByText(/Adaptive budgets: history 2,400/)).toBeVisible();
     await expect(authenticatedPage.getByText(/tool results 3,600/)).toBeVisible();
   });
 });

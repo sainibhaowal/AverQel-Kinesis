@@ -124,6 +124,15 @@ You never need to know the tool names — the agent picks the right one.
 
 ---
 
+## Persistent Daemonized PTYs
+
+DeepSpace persists terminal session metadata (`session_id`, `shell`, `cwd`, `pid`, `created_at`) and up to **512 KiB** of scrollback output per session under `~/.averqel-harness/pty_daemon/` (`pty_daemon.py`):
+
+- **Across restarts**: Query `GET /api/v1/deepspace/chats/{conversation_id}/terminals/persisted` to list saved sessions and `pid_alive` status.
+- **Restore**: Call `POST /api/v1/deepspace/chats/{conversation_id}/terminals/{session_id}/restore` to re-open a live PTY in the same working directory and shell along with its recorded `scrollback`.
+
+---
+
 ## Related Documentation
 
 | Topic | Document |

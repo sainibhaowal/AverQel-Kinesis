@@ -47,7 +47,9 @@ from app.deepspace.services.tools.jobs import JOBS_TOOLS
 from app.deepspace.services.tools.lsp import LSP_TOOLS
 from app.deepspace.services.tools.manage import MANAGE_TOOLS
 from app.deepspace.services.tools.mcp_resource import MCP_RESOURCE_TOOLS
+from app.deepspace.services.tools.media_gen import MEDIA_GEN_TOOLS
 from app.deepspace.services.tools.office import OFFICE_TOOLS
+from app.deepspace.services.tools.patch import PATCH_TOOLS
 from app.deepspace.services.tools.plan import PLAN_TOOLS
 from app.deepspace.services.tools.present import PRESENT_TOOLS
 from app.deepspace.services.tools.ptc import RUN_CODE_TOOLS
@@ -76,6 +78,7 @@ from app.deepspace.services.tools.type_graph import TYPE_GRAPH_TOOLS
 from app.deepspace.services.tools.unified import UNIFIED_TOOLS
 from app.deepspace.services.tools.web import URL_READ_TOOL
 from app.deepspace.services.tools.workflow import WORKFLOW_TOOLS
+from app.deepspace.services.tools.worktree import WORKTREE_TOOLS
 
 
 def _plugin_tool_specs() -> list[NativeToolSpec]:
@@ -101,11 +104,14 @@ NATIVE_TOOL_SPECS: list[NativeToolSpec] = [
     *UNIFIED_TOOLS,
     *FS_TOOLS,
     *FS_SEARCH_TOOLS,
+    *PATCH_TOOLS,
+    *MEDIA_GEN_TOOLS,
     URL_READ_TOOL,
     *SHELL_TOOLS,
     *DELEGATION_TOOLS,
     *JOBS_TOOLS,
     *WORKFLOW_TOOLS,
+    *WORKTREE_TOOLS,
     *RALPH_TOOLS,
     *GOAL_TOOLS,
     *SKILL_TOOLS,

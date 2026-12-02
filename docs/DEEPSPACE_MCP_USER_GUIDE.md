@@ -205,6 +205,17 @@ There is no `deepspace_mcp_enabled` master switch: MCP availability follows the 
 
 ---
 
+## Live MCP Events & Side Panel
+
+Connected MCP servers can push asynchronous JSON-RPC notifications (such as `notifications/resources/updated`, `notifications/tools/list_changed`, or server log/event messages) into active sessions:
+
+- **Runtime capture**: `MCPConnectorRuntime` records notifications per `(tenant_id, user_id)` scope.
+- **Agent tool**: Agents inspect recent events with `list_mcp_events` (optional `server` and `limit` filters).
+- **HTTP API**: `GET /api/v1/mcp/events` and `DELETE /api/v1/mcp/events`.
+- **Right-sidebar UI**: Open the **MCP Events** tab in the DeepSpace Side Panel (`DeepSpaceMCPEventsPanel`) to monitor live notifications, refresh, or clear the feed.
+
+---
+
 ## Related Guides
 
 - `backend/docs/deepspace/18-mcp-and-connectors.md` — MCP chapter

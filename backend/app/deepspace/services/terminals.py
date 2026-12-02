@@ -624,6 +624,10 @@ def build_session_environment(
         "TMPDIR": str(temp_dir),
         "LANG": os.environ.get("LANG") or DEFAULT_LANG,
         "TERM": "xterm-256color",
+        "COLORTERM": "truecolor",
+        "CLICOLOR": "1",
+        "LS_COLORS": os.environ.get("LS_COLORS")
+        or "di=01;34:ln=01;36:mh=00:pi=40;33:so=01;35:do=01;35:bd=40;33;01:cd=40;33;01:or=40;31;01:mi=00:su=37;41:sg=30;43:ca=00:tw=30;42:ow=34;42:st=37;44:ex=01;32:",
         "DEEPSPACE_SHELL": "1",
         "DEEPSPACE_SANDBOX": "1",
         "DEEPSPACE_SANDBOX_MODE": mode,
@@ -643,8 +647,8 @@ def build_session_environment(
     if shell == "bash":
         # HOME intentionally points at the workspace for the reduced shell
         # environment. Bash would render that directory as `~`, so keep the
-        # prompt honest by showing the actual current directory.
-        environment["PS1"] = r"\u@\h:$(pwd)\$ "
+        # prompt honest by showing the actual current directory with ANSI colors.
+        environment["PS1"] = r"\[\e[01;32m\]\u@\h\[\e[00m\]:\[\e[01;34m\]$(pwd)\[\e[00m\]\$ "
     return environment
 
 
@@ -2167,6 +2171,26 @@ class TerminalManager:
             permission_mode=mode,
         )
         self._sessions[session.id] = session
+        try:
+            from app.deepspace.services.pty_daemon import PersistedPTYRecord, register_pty_session
+
+            register_pty_session(
+                PersistedPTYRecord(
+                    session_id=session.id,
+                    tenant_id=str(tenant_id),
+                    user_id=str(user_id),
+                    conversation_id=str(conversation_id),
+                    shell=str(shell),
+                    cwd=str(working_dir),
+                    pid=int(getattr(process, "pid", 0) or 0),
+                    pty=bool(process.pty),
+                    created_at=now.isoformat(),
+                    last_used_at=now.isoformat(),
+                ),
+                settings=settings,
+            )
+        except Exception:  # noqa: BLE001
+            pass
         return session
 
     def get(
@@ -2296,6 +2320,13 @@ class TerminalManager:
         session.process.touch()
         limit = max(1, min(int(max_bytes), MAX_READ_BYTES))
         output = session.process.read(limit)
+        if output:
+            try:
+                from app.deepspace.services.pty_daemon import append_pty_log
+
+                append_pty_log(session_id, output)
+            except Exception:  # noqa: BLE001
+                pass
         return TerminalRead(
             output=output,
             truncated=session.process.pending_bytes > 0,
@@ -2683,7 +2714,57 @@ class TerminalManager:
         ):
             return False
         await self._shutdown(session)
+        try:
+            from app.deepspace.services.pty_daemon import unregister_pty_session
+
+            unregister_pty_session(session.id)
+        except Exception:  # noqa: BLE001
+            pass
         return True
+
+    async def restore_persisted(
+        self,
+        session_id: str,
+        *,
+        tenant_id: uuid.UUID,
+        user_id: uuid.UUID,
+        conversation_id: uuid.UUID,
+        settings: Any,
+        rows: int = 40,
+        columns: int = 160,
+    ) -> tuple[TerminalSession, str]:
+        """Restore a persisted PTY session into a live session with its scrollback log."""
+        from app.deepspace.services.pty_daemon import (
+            get_persisted_pty_session,
+            read_pty_log,
+            unregister_pty_session,
+        )
+
+        record = get_persisted_pty_session(
+            session_id,
+            tenant_id=str(tenant_id),
+            user_id=str(user_id),
+            conversation_id=str(conversation_id),
+            settings=settings,
+        )
+        if record is None:
+            raise TerminalNotFoundError("No such persisted terminal session.")
+
+        scrollback = read_pty_log(session_id, settings=settings)
+        shell_val = str(record.get("shell") or "bash")
+        cwd_val = str(record.get("cwd") or "")
+        session = await self.open(
+            tenant_id=tenant_id,
+            user_id=user_id,
+            conversation_id=conversation_id,
+            settings=settings,
+            shell=cast(ShellKind, shell_val),
+            cwd=cwd_val or None,
+            rows=rows,
+            columns=columns,
+        )
+        unregister_pty_session(session_id, settings=settings)
+        return session, scrollback
 
     async def close_all_for_conversation(
         self,

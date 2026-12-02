@@ -10,6 +10,7 @@ branding use by the Apache License 2.0. See TRADEMARKS.md and BRAND.md for the
 project's brand policy.
 
 Third-party dependencies, bundled runtimes, and other included materials may
-be subject to their own licenses and notices. See THIRD_PARTY_NOTICES.md for
-detailed attributions. Redistributors are responsible for preserving all
-applicable third-party notices.
+be subject to their own licenses and notices. THIRD_PARTY_NOTICES.md inventories
+the direct dependency roots and selected upstream references; it is not a full
+transitive software bill of materials or a replacement for each component's
+license text. Redistributors must preserve applicable third-party notices.

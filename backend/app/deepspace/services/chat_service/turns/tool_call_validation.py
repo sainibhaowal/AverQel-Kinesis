@@ -275,7 +275,19 @@ class _ToolCallValidationMixin:
             # from this request's private catalogue search.
             if state.tool_name == MCP_CALL_TOOL:
                 state.requested_ref = str(state.arguments.get("tool_ref") or "").strip()
-                state.requested_arguments = state.arguments.get("arguments")
+                raw_requested_args = state.arguments.get("arguments")
+                if raw_requested_args is None and "arguments" not in state.arguments:
+                    state.requested_arguments = {}
+                elif isinstance(raw_requested_args, str):
+                    try:
+                        parsed_args = json.loads(raw_requested_args)
+                    except json.JSONDecodeError:
+                        parsed_args = None
+                    state.requested_arguments = (
+                        parsed_args if isinstance(parsed_args, dict) else None
+                    )
+                else:
+                    state.requested_arguments = raw_requested_args
                 state.resolved_binding = self.mcp_broker.resolve(
                     state.mcp_bindings, state.requested_ref
                 )
