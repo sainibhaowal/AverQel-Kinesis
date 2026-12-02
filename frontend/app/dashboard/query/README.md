@@ -3,6 +3,13 @@
 This query frontend renders both streamed and persisted assistant output through one Markdown-first
 content path.
 
+## Code ownership
+
+The Query route, answer components, streaming hooks, and thread state live under
+`frontend/app/dashboard/query/`. Keep Query-specific UI components in `_components/`; shared dashboard
+shell, documents, and authentication code stay in their owning app areas and import Query through
+its route-level modules when needed. Query component tests live under `frontend/tests/query/`.
+
 ## Primary surfaces
 
 - `message.content`: the canonical Markdown answer body rendered by `MarkdownRenderer`

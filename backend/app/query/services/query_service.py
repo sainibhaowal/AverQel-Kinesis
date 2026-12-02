@@ -34,6 +34,7 @@ from app.query.schemas.structured_response import (
     StructuredAnswerResponse,
 )
 from app.query.services.answer_service import AnswerService, StreamEvent
+from app.query.services.cache_service import QueryCacheService
 from app.query.services.dataset_indexing import (
     QueryDatasetIndexService,
     execute_dataset_plan,
@@ -45,7 +46,6 @@ from app.query.services.retrieval_service import RetrievalService, RetrievedChun
 from app.query.services.snippet_service import SnippetService
 from app.query.services.trace_service import TraceCollector
 from app.system.services.billing_service import BillingService
-from app.system.services.cache_service import QueryCacheService
 from app.system.services.metrics_service import (
     QUERY_CACHE_EVENTS_TOTAL,
     QUERY_PIPELINE_DURATION_SECONDS,

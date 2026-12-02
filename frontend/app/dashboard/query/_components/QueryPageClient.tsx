@@ -28,7 +28,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 
 import ChatSidebar from "@/app/components/dashboard/ChatSidebar";
-import PDFPreviewModal from "@/app/components/query/PDFPreviewModal";
+import PDFPreviewModal from "@/app/dashboard/query/_components/PDFPreviewModal";
 import ConfirmationModal from "@/app/components/ui/ConfirmationModal";
 import { useAuth } from "@/app/context/AuthContext";
 import { fetchWithAuth } from "@/lib/api";

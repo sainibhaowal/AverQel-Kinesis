@@ -1,4 +1,4 @@
-import type { ReasoningTraceData } from "@/app/components/query/ReasoningTrace";
+import type { ReasoningTraceData } from "@/app/dashboard/query/_components/ReasoningTrace";
 
 import {
   createClientMessageId,

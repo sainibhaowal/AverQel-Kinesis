@@ -115,7 +115,7 @@ vi.mock("@/app/dashboard/query/_components/QueryComposer", () => ({
 
 vi.mock("@/app/dashboard/query/_components/MessageThread", () => ({ default: () => null }));
 vi.mock("@/app/components/dashboard/ChatSidebar", () => ({ default: () => null }));
-vi.mock("@/app/components/query/PDFPreviewModal", () => ({ default: () => null }));
+vi.mock("@/app/dashboard/query/_components/PDFPreviewModal", () => ({ default: () => null }));
 vi.mock("@/app/components/ui/ConfirmationModal", () => ({ default: () => null }));
 
 import QueryPageClient from "@/app/dashboard/query/_components/QueryPageClient";

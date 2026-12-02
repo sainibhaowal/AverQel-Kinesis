@@ -5,7 +5,7 @@ import type { Components } from "react-markdown";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
-import InlineCitation from "@/app/components/query/InlineCitation";
+import InlineCitation from "@/app/dashboard/query/_components/InlineCitation";
 
 import { parseVisualChart } from "../_lib/chart-parser";
 import type {
