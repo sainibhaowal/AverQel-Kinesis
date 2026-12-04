@@ -33,9 +33,13 @@ IDs to the runner when the caller supplies them. Every direct turn is bounded
 by `deepspace_headless_turn_timeout_seconds`.
 
 The separate `serve-stdio` SDK server uses Content-Length framed JSON-RPC.
+It currently implements `initialize` and `shutdown`; the conversation, turn,
+tool, subagent, and file methods return an explicit `METHOD_NOT_IMPLEMENTED`
+error. It does not create placeholder IDs or claim an operation succeeded.
 Both transports serialize the frozen, slotted SDK protocol objects into JSON;
 the Content-Length server keeps the required JSON-RPC `id` field even when its
-value is `null`.
+value is `null`. Use `sdk-minimal` for one headless turn; it is a separate
+transport and execution profile.
 
 ### Declared settings
 

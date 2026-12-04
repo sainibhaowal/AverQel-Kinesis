@@ -4,6 +4,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import DeepSpaceOperationalSummary, {
   type OperationalSummary,
 } from "@/app/dashboard/deepspace/_components/DeepSpaceOperationalSummary";
+import {
+  EMPTY_CONVERSATION_ID,
+  firstRealConversationId,
+} from "@/app/dashboard/deepspace/_components/DeepSpaceGoalBar";
 
 const populatedSummary: OperationalSummary = {
   sample_size: 4,
@@ -48,6 +52,13 @@ function openDetails() {
 }
 
 describe("DeepSpaceOperationalSummary", () => {
+  it("falls back to the loaded chat ID when the selected ID is only a placeholder", () => {
+    expect(firstRealConversationId(EMPTY_CONVERSATION_ID, "conversation-loaded-from-history")).toBe(
+      "conversation-loaded-from-history",
+    );
+    expect(firstRealConversationId(EMPTY_CONVERSATION_ID, null)).toBeNull();
+  });
+
   it("starts collapsed and keeps the compact provider summary visible", () => {
     render(
       <DeepSpaceOperationalSummary summary={populatedSummary} conversationId="conversation-123" />,
@@ -55,7 +66,7 @@ describe("DeepSpaceOperationalSummary", () => {
 
     const details = screen.getByText(/Provider health/).closest("details");
     expect(details).not.toHaveAttribute("open");
-    expect(screen.getByText(/4 recent turns · 25% failures/)).toBeInTheDocument();
+    expect(screen.getByText(/4 recent requests · 25% failures/)).toBeInTheDocument();
     expect(details?.querySelector("summary")).toHaveTextContent("Provider health");
   });
 
@@ -67,9 +78,10 @@ describe("DeepSpaceOperationalSummary", () => {
     const details = openDetails();
 
     expect(details).toHaveAttribute("open");
-    expect(screen.getByText("openai")).toBeInTheDocument();
-    expect(screen.getByText("gpt-4.1")).toBeInTheDocument();
-    expect(screen.getByText("Turns").parentElement).toHaveTextContent("4");
+    expect(screen.getAllByText("openai").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getAllByText("gpt-4.1").length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText("Requests").parentElement).toHaveTextContent("4");
+    expect(screen.queryByText("Turns")).not.toBeInTheDocument();
     expect(screen.getByText("Failures").parentElement).toHaveTextContent("25%");
     expect(screen.getByText("P50 latency").parentElement).toHaveTextContent("420 ms");
     expect(screen.getByText("P95 latency").parentElement).toHaveTextContent("980 ms");
@@ -129,5 +141,51 @@ describe("DeepSpaceOperationalSummary", () => {
 
     expect(screen.getByText("No conversation is selected.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Copy conversation ID" })).not.toBeInTheDocument();
+  });
+
+  it("hides the empty-conversation sentinel instead of presenting it as a support ID", () => {
+    render(
+      <DeepSpaceOperationalSummary
+        summary={noUsageSummary}
+        conversationId={EMPTY_CONVERSATION_ID}
+      />,
+    );
+
+    openDetails();
+
+    expect(screen.getByText("No conversation is selected.")).toBeInTheDocument();
+    expect(screen.queryByText(EMPTY_CONVERSATION_ID)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Copy conversation ID" })).not.toBeInTheDocument();
+  });
+
+  it("renders expanded details as a floating overlay without shifting layout and closes on Escape", () => {
+    render(
+      <DeepSpaceOperationalSummary summary={populatedSummary} conversationId="conversation-123" />,
+    );
+
+    const details = openDetails();
+    const panel = details?.querySelector("div");
+    expect(details).toHaveClass("relative");
+    expect(panel).toHaveClass("absolute", "top-full", "z-50");
+    expect(details).toHaveAttribute("open");
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(details).not.toHaveAttribute("open");
+  });
+
+  it("expands a compact provider pill as an overlay on click", () => {
+    render(
+      <DeepSpaceOperationalSummary summary={populatedSummary} conversationId="conversation-123" />,
+    );
+
+    openDetails();
+    const pillButton = screen.getByRole("button", { name: /^openai/i });
+    expect(pillButton).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(pillButton);
+    expect(pillButton).toHaveAttribute("aria-expanded", "true");
+
+    fireEvent.click(screen.getByRole("button", { name: "Close openai gpt-4.1 details" }));
+    expect(pillButton).toHaveAttribute("aria-expanded", "false");
   });
 });

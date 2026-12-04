@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 
 import AssistantMessage from "@/app/dashboard/query/_components/AssistantMessage";
 import MarkdownRenderer from "@/app/dashboard/query/_components/MarkdownRenderer";
@@ -77,10 +77,10 @@ describe("AssistantMessage", () => {
       />,
     );
 
-    expect(screen.getByText("Delete")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
   });
 
-  it("renders a visible thinking panel above the answer when provider thinking text exists", () => {
+  it("keeps provider reasoning text out of the Query activity panel", () => {
     render(
       <AssistantMessage
         message={{
@@ -94,7 +94,10 @@ describe("AssistantMessage", () => {
       />,
     );
 
-    expect(screen.getByText(/thought process/i)).toBeInTheDocument();
+    expect(screen.queryByText(/thought process/i)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("First I inspect the request and outline the answer."),
+    ).not.toBeInTheDocument();
     expect(screen.getByText(/final answer/i)).toBeInTheDocument();
   });
 
@@ -139,7 +142,8 @@ describe("AssistantMessage", () => {
     );
 
     expect(screen.getByText("Generated Files")).toBeInTheDocument();
-    expect(screen.getByText("Status Timeline")).toBeInTheDocument();
+    expect(screen.getByText("Query activity")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Query activity/ }));
     expect(screen.getByText("Searching evidence")).toBeInTheDocument();
     expect(screen.getByText("Architecture SVG")).toBeInTheDocument();
     expect(screen.getByText("architecture.svg")).toBeInTheDocument();
@@ -171,6 +175,8 @@ describe("AssistantMessage", () => {
     expect(screen.getByText("Quick Summary")).toBeInTheDocument();
     expect(screen.getByText("Point A")).toBeInTheDocument();
     expect(screen.getByText("This is still streaming.")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Streaming response");
+    expect(document.querySelector(".query-stream-live-indicator")).toBeInTheDocument();
   });
 
   it("suppresses raw structured json while streaming", () => {

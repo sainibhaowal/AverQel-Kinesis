@@ -394,3 +394,71 @@ def test_bwrap_real_execution_allows_sysfs_and_denies_outside_writes(tmp_path: P
     res_write = subprocess.run(cmd_write.argv, capture_output=True, text=True, check=False)
     assert res_write.returncode != 0
     assert not target.exists()
+
+
+def test_bwrap_extra_read_only_paths_preserves_file_symlinks(tmp_path: Path) -> None:
+    workspace = tmp_path / "workspace"
+    runtime_dir = tmp_path / "uv" / "python" / "cpython-3.12"
+    runtime_bin = runtime_dir / "bin"
+    local_bin = tmp_path / "local" / "bin"
+    workspace.mkdir()
+    runtime_bin.mkdir(parents=True)
+    local_bin.mkdir(parents=True)
+    real_python = runtime_bin / "python3.12"
+    real_python.write_text("#!/bin/sh\n", encoding="utf-8")
+    symlink_python = local_bin / "python3.12"
+    symlink_python.symlink_to(real_python)
+
+    cmd = BwrapBackend().wrap(
+        ["/bin/true"],
+        workspace=workspace,
+        cwd=workspace,
+        network=False,
+        extra_read_only_paths=(str(runtime_dir), str(symlink_python)),
+    )
+
+    argv = cmd.argv
+    ro_pairs = [(argv[i + 1], argv[i + 2]) for i, tok in enumerate(argv) if tok == "--ro-bind"]
+    symlink_pairs = [(argv[i + 1], argv[i + 2]) for i, tok in enumerate(argv) if tok == "--symlink"]
+    assert (str(runtime_dir), str(runtime_dir)) in ro_pairs
+    assert (str(real_python), str(symlink_python)) in symlink_pairs
+    assert (str(symlink_python), str(symlink_python)) not in ro_pairs
+
+
+def test_bash_workspace_write_runs_configured_python_inside_bwrap(tmp_path: Path) -> None:
+    import sys
+
+    if not BwrapBackend().available():
+        pytest.skip("bubblewrap cannot create user namespaces on this host.")
+
+    context = _context(
+        tmp_path,
+        deepspace_permission_mode="workspace-write",
+        deepspace_sandbox_backend="bwrap",
+    )
+    result = asyncio.run(
+        dispatch_native_tool(
+            "bash",
+            {"command": (f'"{sys.executable}" -c "import sys; print(sys.prefix)"')},
+            context,
+        )
+    )
+
+    assert result is not None
+    assert result["status"] == "ok", result
+    assert result["exit_code"] == 0, result
+    assert sys.prefix in str(result["output"])
+
+
+def test_workspace_python_read_only_paths_never_exposes_home_root() -> None:
+    import sys
+
+    from app.deepspace.services.tools.shell import _workspace_python_read_only_paths
+
+    paths = _workspace_python_read_only_paths(SimpleNamespace())
+    home = str(Path.home())
+    assert home not in paths
+    assert str(Path.home() / ".local") not in paths
+    assert str(Path.home() / ".local" / "bin") not in paths
+    if str(sys.executable).startswith(("/home/", "/root/")):
+        assert sys.prefix in paths

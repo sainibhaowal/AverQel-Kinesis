@@ -25,6 +25,7 @@ describe("adaptive Markdown tables", () => {
     render(<Markdown>{"| Name | Score |\n| --- | --- |\n| Alpha | 92 |"}</Markdown>);
 
     expect(screen.getByRole("table")).toBeInTheDocument();
+    expect(screen.getByRole("table")).toHaveClass("my-0");
     expect(screen.getByRole("table").closest('[data-adaptive-table="grid"]')).not.toBeNull();
   });
 

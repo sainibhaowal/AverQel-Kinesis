@@ -1,230 +1,452 @@
 "use client";
 
-import { ChevronDown, ChevronUp } from "lucide-react";
-import { useMemo, useState } from "react";
+import {
+  BookOpen,
+  Bot,
+  BrainCircuit,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  CircleX,
+  FileSearch,
+  FileText,
+  LoaderCircle,
+  Search,
+  SlidersHorizontal,
+  Sparkles,
+  Table2,
+} from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 
 import type { QueryStatusEntry } from "../_lib/stream-protocol";
+import {
+  AnimatedDisclosure,
+  queryToolLabel,
+  requestSummary,
+  ToolPayloadDetails,
+} from "./QueryActivityDetails";
 
 interface StatusHistoryPanelProps {
   entries: QueryStatusEntry[];
   isStreaming?: boolean;
+  startedAt?: string;
 }
 
-function stateClasses(state: StatusHistoryPanelProps["entries"][number]["state"]): string {
-  switch (state) {
-    case "completed":
-      return "border-emerald-500/25 bg-emerald-500/10 text-emerald-500";
-    case "error":
-      return "border-red-500/25 bg-red-500/10 text-red-500";
-    case "pending":
-      return "border-amber-500/25 bg-amber-500/10 text-amber-500";
-    default:
-      return "border-primary/25 bg-primary/10 text-primary";
-  }
+function parseTime(value?: string): number | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  // Backend timestamps can arrive as naive UTC ISO strings without a trailing Z.
+  const hasZone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed);
+  const normalized = !hasZone && /^\d{4}-\d{2}-\d{2}T/.test(trimmed) ? `${trimmed}Z` : trimmed;
+  const parsed = Date.parse(normalized);
+  return Number.isNaN(parsed) ? null : parsed;
 }
 
-function formatTimestamp(value?: string): string | null {
-  if (!value) {
-    return null;
-  }
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) {
-    return null;
-  }
-  return new Intl.DateTimeFormat(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  }).format(parsed);
-}
-
-function formatDuration(durationMs?: number): string | null {
-  if (typeof durationMs !== "number" || durationMs < 0) {
-    return null;
-  }
-  if (durationMs < 1000) {
-    return `${Math.round(durationMs)} ms`;
-  }
-  return `${(durationMs / 1000).toFixed(2)} s`;
+function formatElapsed(milliseconds: number): string {
+  const seconds = Math.max(0, milliseconds) / 1000;
+  return seconds < 60
+    ? `${seconds.toFixed(1)}s`
+    : `${Math.floor(seconds / 60)}m ${Math.floor(seconds % 60)}s`;
 }
 
 function mergeTimelineEntries(entries: QueryStatusEntry[]): QueryStatusEntry[] {
   const merged: QueryStatusEntry[] = [];
-
   for (const entry of entries) {
     const previous = merged[merged.length - 1];
-    if (!previous) {
+    if (previous && (previous.code ?? previous.label) === (entry.code ?? entry.label)) {
+      merged[merged.length - 1] = { ...previous, ...entry };
+    } else {
       merged.push(entry);
-      continue;
     }
-
-    if ((previous.code ?? previous.label) === (entry.code ?? entry.label)) {
-      merged[merged.length - 1] = {
-        ...entry,
-        timestamp: entry.timestamp ?? previous.timestamp,
-        detail: entry.detail ?? previous.detail,
-        durationMs: entry.durationMs ?? previous.durationMs,
-      };
-      continue;
-    }
-
-    merged.push(entry);
   }
-
   return merged;
 }
 
-function summarizeTimeline(entries: QueryStatusEntry[]): {
-  totalSteps: number;
-  completedSteps: number;
-  totalDurationMs: number | null;
-  latestLabel: string | null;
-  latestState: QueryStatusEntry["state"] | null;
-} {
-  const completedSteps = entries.filter((entry) => entry.state === "completed").length;
-  const totalDurationMs = entries.reduce<number | null>((total, entry) => {
-    if (typeof entry.durationMs !== "number" || entry.durationMs < 0) {
-      return total;
-    }
-    return (total ?? 0) + entry.durationMs;
-  }, null);
-  const latest = entries[entries.length - 1] ?? null;
+function requestChip(entry: QueryStatusEntry): string {
+  return requestSummary(entry.toolRequest, entry.toolName);
+}
 
-  return {
-    totalSteps: entries.length,
-    completedSteps,
-    totalDurationMs,
-    latestLabel: latest?.label ?? null,
-    latestState: latest?.state ?? null,
-  };
+function ActivityIcon({ entry }: { entry: QueryStatusEntry }) {
+  if (entry.state === "running") {
+    return (
+      <LoaderCircle aria-hidden="true" className="text-primary size-3.5 shrink-0 animate-spin" />
+    );
+  }
+  if (entry.state === "error") {
+    return <CircleX aria-hidden="true" className="size-3.5 shrink-0 text-red-400" />;
+  }
+  if (entry.activityKind === "commentary") {
+    return <BrainCircuit aria-hidden="true" className="text-primary/75 size-3.5 shrink-0" />;
+  }
+  if (entry.activityKind === "agent") {
+    return <Bot aria-hidden="true" className="text-primary/75 size-3.5 shrink-0" />;
+  }
+  if (entry.activityKind === "tool") {
+    if (entry.toolName === "read_retrieved_chunks" || entry.toolName === "read_document_pages") {
+      return <BookOpen aria-hidden="true" className="text-primary/70 size-3.5 shrink-0" />;
+    }
+    if (entry.toolName === "list_scope_documents") {
+      return <FileText aria-hidden="true" className="text-primary/70 size-3.5 shrink-0" />;
+    }
+    if (entry.toolName === "rerank_candidates") {
+      return <Sparkles aria-hidden="true" className="text-primary/70 size-3.5 shrink-0" />;
+    }
+    if (entry.toolName === "inspect_dataset_schema" || entry.toolName === "analyze_dataset") {
+      return <Table2 aria-hidden="true" className="text-primary/70 size-3.5 shrink-0" />;
+    }
+    if (entry.toolName === "search_bm25_keyword") {
+      return <FileSearch aria-hidden="true" className="text-primary/70 size-3.5 shrink-0" />;
+    }
+    if (entry.toolName === "set_retrieval_depth") {
+      return <SlidersHorizontal aria-hidden="true" className="text-primary/70 size-3.5 shrink-0" />;
+    }
+    return <Search aria-hidden="true" className="text-primary/70 size-3.5 shrink-0" />;
+  }
+  if (entry.label.toLowerCase().includes("planning")) {
+    return <BrainCircuit aria-hidden="true" className="text-primary/70 size-3.5 shrink-0" />;
+  }
+  return <Check aria-hidden="true" className="size-3.5 shrink-0 text-emerald-400" />;
+}
+
+const PLUMBING_STATUS_CODES = new Set([
+  "context",
+  "dataset_query",
+  "grounding",
+  "trace",
+  "synthesis",
+  "followups",
+  "complete",
+]);
+
+function filterDisplayTimeline(entries: QueryStatusEntry[]): QueryStatusEntry[] {
+  return entries.filter((entry) => {
+    if (
+      entry.activityKind === "tool" ||
+      entry.activityKind === "commentary" ||
+      entry.activityKind === "agent"
+    ) {
+      return true;
+    }
+    const code = entry.code ?? "";
+    const activeSynthesis = code === "synthesis" && entry.state === "running";
+    const label = entry.label.trim().toLowerCase();
+    if (label === "grounding" || label === "thinking" || label.includes("thought process")) {
+      return false;
+    }
+    if (entry.detail === "Starting query pipeline") {
+      return false;
+    }
+    if (PLUMBING_STATUS_CODES.has(code) && !activeSynthesis) {
+      return false;
+    }
+    if (code.startsWith("query_rag_planner_")) {
+      return false;
+    }
+    return true;
+  });
+}
+
+function formatStepIndex(index: number): string {
+  return String(index + 1).padStart(2, "0");
+}
+
+function CommentaryActivity({
+  entry,
+  index,
+  forceExpanded,
+  onManualToggle,
+}: {
+  entry: QueryStatusEntry;
+  index: number;
+  forceExpanded: boolean | null;
+  onManualToggle: () => void;
+}) {
+  const [localOpen, setLocalOpen] = useState(true);
+  const open = forceExpanded ?? localOpen;
+  return (
+    <div className="min-w-0 py-1">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => {
+          const nextOpen = !open;
+          if (forceExpanded !== null) onManualToggle();
+          setLocalOpen(nextOpen);
+        }}
+        className="text-foreground/60 hover:text-foreground/90 flex w-full min-w-0 items-center gap-2 py-0.5 text-left text-[11px] font-semibold tracking-[0.08em] uppercase transition-colors"
+      >
+        <BrainCircuit aria-hidden="true" className="text-primary/75 size-3.5 shrink-0" />
+        {open ? (
+          <ChevronDown aria-hidden="true" className="size-3 shrink-0 opacity-60" />
+        ) : (
+          <ChevronRight aria-hidden="true" className="size-3 shrink-0 opacity-60" />
+        )}
+        <span className="text-foreground/45 font-mono text-[10px]">{formatStepIndex(index)}</span>
+        <span className="truncate">{entry.label || "Query plan"}</span>
+        <span className="text-foreground/40 ml-auto shrink-0 text-[10px] font-normal tracking-normal normal-case">
+          {entry.state === "running" ? "running" : "completed"}
+        </span>
+      </button>
+      <AnimatedDisclosure open={open} className="pl-6">
+        {entry.detail ? (
+          <p className="text-foreground/75 mt-1.5 text-[12px] leading-relaxed">{entry.detail}</p>
+        ) : null}
+      </AnimatedDisclosure>
+    </div>
+  );
+}
+
+function ToolActivity({
+  entry,
+  index,
+  forceExpanded,
+  onManualToggle,
+}: {
+  entry: QueryStatusEntry;
+  index: number;
+  forceExpanded: boolean | null;
+  onManualToggle: () => void;
+}) {
+  const [localOpen, setLocalOpen] = useState(entry.state === "error");
+  const open = forceExpanded ?? localOpen;
+
+  return (
+    <div className="min-w-0 py-1">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => {
+          const nextOpen = !open;
+          if (forceExpanded !== null) onManualToggle();
+          setLocalOpen(nextOpen);
+        }}
+        className="group text-foreground/70 hover:text-foreground focus-visible:ring-primary/40 flex w-full min-w-0 items-center gap-2 rounded-md py-0.5 text-left text-[11px] tracking-[0.06em] uppercase transition-colors focus-visible:ring-2 focus-visible:outline-none"
+      >
+        <ActivityIcon entry={entry} />
+        {open ? (
+          <ChevronDown aria-hidden="true" className="size-3 shrink-0 opacity-60" />
+        ) : (
+          <ChevronRight aria-hidden="true" className="size-3 shrink-0 opacity-60" />
+        )}
+        <span className="text-foreground/45 font-mono text-[10px]">{formatStepIndex(index)}</span>
+        <span className={`font-semibold ${entry.state === "running" ? "animate-pulse" : ""}`}>
+          {queryToolLabel(entry.toolName, entry.toolRequest)}
+        </span>
+        <span className="bg-foreground/[0.06] text-foreground/75 min-w-0 truncate rounded-md px-1.5 py-0.5 font-mono text-[11px] tracking-normal normal-case">
+          {requestChip(entry)}
+        </span>
+        <span className="text-foreground/40 ml-auto shrink-0 text-[10px] font-normal tracking-normal normal-case">
+          {entry.state === "running" ? "running" : entry.state === "error" ? "failed" : "completed"}
+        </span>
+      </button>
+      <AnimatedDisclosure open={open} className="ml-6">
+        <div className="mt-2 min-w-0 border-l border-black/10 pl-3 dark:border-white/10">
+          <ToolPayloadDetails
+            toolName={entry.toolName}
+            request={entry.toolRequest}
+            result={entry.toolResult}
+            resultDetail={entry.toolResult || entry.detail}
+            status={entry.state}
+            forceExpanded={forceExpanded}
+            onManualToggle={onManualToggle}
+          />
+        </div>
+      </AnimatedDisclosure>
+    </div>
+  );
+}
+
+function PhaseActivity({
+  entry,
+  index,
+  forceExpanded,
+  onManualToggle,
+}: {
+  entry: QueryStatusEntry;
+  index: number;
+  forceExpanded: boolean | null;
+  onManualToggle: () => void;
+}) {
+  const hasDetail = Boolean(entry.detail);
+  const [localOpen, setLocalOpen] = useState(entry.state === "running" && hasDetail);
+  const open = forceExpanded ?? localOpen;
+
+  return (
+    <div className="min-w-0 py-1">
+      <button
+        type="button"
+        aria-expanded={hasDetail ? open : undefined}
+        onClick={() => {
+          if (hasDetail) {
+            const nextOpen = !open;
+            if (forceExpanded !== null) onManualToggle();
+            setLocalOpen(nextOpen);
+          }
+        }}
+        className="text-foreground/65 hover:text-foreground focus-visible:ring-primary/40 flex w-full min-w-0 items-start gap-2 rounded-md py-0.5 text-left text-[12px] transition-colors focus-visible:ring-2 focus-visible:outline-none"
+      >
+        <ActivityIcon entry={entry} />
+        {hasDetail ? (
+          open ? (
+            <ChevronDown aria-hidden="true" className="mt-0.5 size-3 shrink-0 opacity-60" />
+          ) : (
+            <ChevronRight aria-hidden="true" className="mt-0.5 size-3 shrink-0 opacity-60" />
+          )
+        ) : (
+          <span className="size-3 shrink-0" />
+        )}
+        <span className="text-foreground/45 font-mono text-[10px]">{formatStepIndex(index)}</span>
+        <span className="min-w-0 flex-1">
+          <span className={entry.state === "running" ? "animate-pulse" : ""}>{entry.label}</span>
+        </span>
+        <span className="text-foreground/40 ml-auto shrink-0 text-[10px] font-normal">
+          {entry.state === "running" ? "running" : entry.state === "error" ? "failed" : "completed"}
+        </span>
+      </button>
+      <AnimatedDisclosure open={open} className="ml-6">
+        {entry.detail ? (
+          <div className="text-foreground/75 mt-1 border-l border-black/10 pl-3 text-[11px] leading-relaxed dark:border-white/10">
+            {entry.detail}
+          </div>
+        ) : null}
+      </AnimatedDisclosure>
+    </div>
+  );
 }
 
 export default function StatusHistoryPanel({
   entries,
   isStreaming = false,
+  startedAt,
 }: StatusHistoryPanelProps) {
-  const mergedEntries = useMemo(() => mergeTimelineEntries(entries), [entries]);
-  const hasError = mergedEntries.some((entry) => entry.state === "error");
-  const shouldDefaultExpand = isStreaming || hasError || mergedEntries.length <= 2;
-  const [userExpanded, setUserExpanded] = useState<boolean | null>(null);
+  const merged = useMemo(() => mergeTimelineEntries(entries), [entries]);
+  const timeline = useMemo(() => filterDisplayTimeline(merged), [merged]);
+  const [panelOpen, setPanelOpen] = useState(isStreaming);
+  const [expandAllState, setExpandAllState] = useState<boolean | null>(null);
+  const [clock, setClock] = useState(() => Date.now());
 
-  const summary = useMemo(() => summarizeTimeline(mergedEntries), [mergedEntries]);
-  const latestEntry = mergedEntries[mergedEntries.length - 1] ?? null;
-  const totalDurationLabel = formatDuration(summary.totalDurationMs ?? undefined);
-  const latestTimeLabel = formatTimestamp(latestEntry?.timestamp);
-  const expanded = userExpanded ?? shouldDefaultExpand;
+  useEffect(() => {
+    if (!isStreaming) return undefined;
+    const timer = window.setInterval(() => setClock(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [isStreaming]);
 
-  if (entries.length === 0) {
-    return null;
-  }
+  const eventTimes = merged
+    .map((entry) => parseTime(entry.timestamp))
+    .filter((value): value is number => value !== null);
+  const start = parseTime(startedAt) ?? eventTimes[0] ?? clock;
+  const end = eventTimes[eventTimes.length - 1] ?? start;
+  const duration = formatElapsed(Math.max(0, (isStreaming ? clock : end) - start));
+  const toolCount = timeline.filter((entry) => entry.activityKind === "tool").length;
+  const agentCount = timeline.filter((entry) => entry.activityKind === "agent").length;
+  const planCount = timeline.filter((entry) => entry.activityKind === "commentary").length;
+  const latest = timeline[timeline.length - 1];
+  const activeStep = [...timeline].reverse().find((entry) => entry.state === "running");
+  const failed = timeline.some((entry) => entry.state === "error");
+
+  if (!timeline.length && !isStreaming) return null;
 
   return (
-    <section className="query-status-panel theme-panel rounded-[1.15rem] px-4 py-4 sm:px-5">
-      <div className="mb-3 flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="text-foreground/66 flex items-center gap-2 text-[11px] font-semibold tracking-[0.18em] uppercase">
-            Status Timeline
-          </div>
-          <div className="text-foreground/48 mt-2 flex flex-wrap items-center gap-2 text-[11px]">
-            <span className="query-status-chip rounded-lg border px-2 py-0.5">
-              {summary.totalSteps} {summary.totalSteps === 1 ? "step" : "steps"}
-            </span>
-            {summary.latestLabel ? (
-              <span className="query-status-chip rounded-lg border px-2 py-0.5">
-                Latest: {summary.latestLabel}
-              </span>
-            ) : null}
-            {totalDurationLabel ? (
-              <span className="query-status-chip rounded-lg border px-2 py-0.5">
-                Total {totalDurationLabel}
-              </span>
-            ) : null}
-          </div>
-        </div>
+    <section className="pb-2" aria-label="Query activity">
+      <div className="flex min-w-0 items-center gap-2 pb-1.5">
         <button
           type="button"
-          onClick={() => setUserExpanded(!expanded)}
-          className="query-status-toggle text-foreground/72 hover:text-foreground inline-flex shrink-0 items-center gap-1 rounded-md border px-3 py-1.5 text-[11px] font-medium transition"
-          aria-expanded={expanded}
+          aria-expanded={panelOpen}
+          onClick={() => setPanelOpen((current) => !current)}
+          className="text-foreground/65 hover:text-foreground focus-visible:ring-primary/40 flex min-w-0 flex-1 items-center gap-2 py-0.5 text-left text-[11px] font-bold tracking-wider uppercase transition-colors focus-visible:ring-2 focus-visible:outline-none"
         >
-          <span>{expanded ? "Hide Timeline" : "View Timeline"}</span>
-          {expanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+          <BrainCircuit aria-hidden="true" className="text-primary/75 size-3.5 shrink-0" />
+          <span className="truncate">{isStreaming ? "Query activity…" : "Query activity"}</span>
+        </button>
+        {panelOpen && timeline.length > 0 ? (
+          <button
+            type="button"
+            onClick={() => setExpandAllState((prev) => (prev === true ? false : true))}
+            className="text-foreground/70 hover:text-foreground shrink-0 rounded-md border border-black/12 bg-black/[0.03] px-2 py-0.5 text-[11px] font-medium transition dark:border-white/12 dark:bg-white/[0.04]"
+          >
+            {expandAllState === true ? "Collapse all" : "Expand all"}
+          </button>
+        ) : null}
+        <button
+          type="button"
+          onClick={() => setPanelOpen((current) => !current)}
+          className="text-foreground/45 hover:text-foreground/80 flex shrink-0 items-center gap-1.5 text-[11px] font-medium transition"
+        >
+          <span>
+            {failed
+              ? `Failed after ${duration}`
+              : `${isStreaming ? "Working" : "Worked"} for ${duration}`}
+          </span>
+          <ChevronDown
+            aria-hidden="true"
+            className={`size-3.5 shrink-0 transition-transform ${panelOpen ? "rotate-180" : ""}`}
+          />
         </button>
       </div>
 
-      {!expanded && latestEntry ? (
-        <div className="theme-code-surface rounded-[1.15rem] border px-3.5 py-3">
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-foreground/88 truncate text-sm font-medium">
-                {latestEntry.label}
-              </div>
-              <div className="text-foreground/52 mt-1 text-xs leading-5">
-                {latestEntry.detail ??
-                  `${summary.completedSteps} of ${summary.totalSteps} steps completed`}
-              </div>
-              {latestTimeLabel || totalDurationLabel ? (
-                <div className="text-foreground/42 mt-1 flex flex-wrap items-center gap-2 text-[11px]">
-                  {latestTimeLabel ? <span>{latestTimeLabel}</span> : null}
-                  {latestEntry.durationMs ? (
-                    <span>{formatDuration(latestEntry.durationMs)}</span>
-                  ) : totalDurationLabel ? (
-                    <span>{totalDurationLabel}</span>
-                  ) : null}
-                </div>
-              ) : null}
-            </div>
-            <span
-              className={`inline-flex shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium ${stateClasses(latestEntry.state)}`}
-            >
-              {isStreaming && latestEntry.state === "running" ? "live" : latestEntry.state}
-            </span>
-          </div>
+      {planCount > 0 || toolCount > 0 || agentCount > 0 ? (
+        <div className="text-foreground/45 pt-1.5 font-mono text-[11px]">
+          {planCount > 0 ? `${planCount} ${planCount === 1 ? "plan" : "plans"}` : null}
+          {toolCount ? ` · ${toolCount} ${toolCount === 1 ? "tool" : "tools"}` : ""}
+          {agentCount ? ` · ${agentCount} ${agentCount === 1 ? "agent" : "agent steps"}` : ""}
         </div>
       ) : null}
 
-      {expanded ? (
-        <div className="max-h-[18.5rem] space-y-2.5 overflow-y-auto pr-1">
-          {mergedEntries.map((entry, index) => {
-            const isLatest = index === mergedEntries.length - 1;
-            const timeLabel = formatTimestamp(entry.timestamp);
-            const durationLabel = formatDuration(entry.durationMs);
-            return (
-              <div
-                key={`${entry.code ?? entry.label}-${entry.state}-${index}`}
-                className="query-status-row theme-code-surface rounded-[0.9rem] border px-3.5 py-2.5"
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-foreground/42 text-[10px] font-semibold tracking-[0.18em] uppercase">
-                        {String(index + 1).padStart(2, "0")}
-                      </span>
-                      <div className="text-foreground/88 text-sm font-medium">{entry.label}</div>
-                    </div>
-                    {timeLabel || durationLabel ? (
-                      <div className="text-foreground/42 mt-1 flex flex-wrap items-center gap-2 text-[11px]">
-                        {timeLabel ? <span>{timeLabel}</span> : null}
-                        {durationLabel ? <span>{durationLabel}</span> : null}
-                      </div>
-                    ) : null}
-                    {entry.detail ? (
-                      <div className="text-foreground/52 mt-1 text-xs leading-6">
-                        {entry.detail}
-                      </div>
-                    ) : null}
-                  </div>
-                  <span
-                    className={`inline-flex shrink-0 rounded-full border px-2.5 py-1 text-[11px] font-medium ${stateClasses(entry.state)}`}
-                  >
-                    {isStreaming && isLatest && entry.state === "running" ? "live" : entry.state}
-                  </span>
-                </div>
-              </div>
-            );
-          })}
+      {isStreaming ? (
+        <div
+          className="border-primary/15 bg-primary/[0.045] text-foreground/70 mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border px-2.5 py-2 text-[11px]"
+          role="status"
+          aria-live="polite"
+        >
+          <span className="text-primary inline-flex items-center gap-1.5 font-semibold">
+            <Bot aria-hidden="true" className="size-3.5" />
+            Query active
+          </span>
+          <span>{activeStep?.label ?? "Working on the query"}</span>
         </div>
       ) : null}
+
+      {!panelOpen && latest ? (
+        <p className="text-foreground/50 mt-1 truncate text-xs">{latest.label}</p>
+      ) : null}
+
+      <AnimatedDisclosure open={panelOpen}>
+        <ol className="mt-2 space-y-2" aria-label="Query activity steps">
+          {timeline.map((entry, index) => (
+            <li key={`${entry.code ?? entry.label}-${index}`}>
+              {entry.activityKind === "tool" ? (
+                <ToolActivity
+                  entry={entry}
+                  index={index}
+                  forceExpanded={expandAllState}
+                  onManualToggle={() => setExpandAllState(null)}
+                />
+              ) : entry.activityKind === "agent" ? (
+                <ToolActivity
+                  entry={entry}
+                  index={index}
+                  forceExpanded={expandAllState}
+                  onManualToggle={() => setExpandAllState(null)}
+                />
+              ) : entry.activityKind === "commentary" ? (
+                <CommentaryActivity
+                  entry={entry}
+                  index={index}
+                  forceExpanded={expandAllState}
+                  onManualToggle={() => setExpandAllState(null)}
+                />
+              ) : (
+                <PhaseActivity
+                  entry={entry}
+                  index={index}
+                  forceExpanded={expandAllState}
+                  onManualToggle={() => setExpandAllState(null)}
+                />
+              )}
+            </li>
+          ))}
+        </ol>
+      </AnimatedDisclosure>
     </section>
   );
 }

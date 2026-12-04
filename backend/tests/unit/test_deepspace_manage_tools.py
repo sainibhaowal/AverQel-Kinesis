@@ -41,8 +41,14 @@ PROVIDER_ID = uuid.UUID("44444444-4444-4444-4444-444444444444")
 class _FakeResult:
     """The result of a query against the fake session."""
 
+    def __init__(self, value: Any = None) -> None:
+        self.value = value
+
     def scalar(self) -> Any:
         return None
+
+    def scalar_one_or_none(self) -> Any:
+        return self.value
 
     def scalars(self) -> Any:
         return self
@@ -59,8 +65,9 @@ class _FakeSession:
         self.commits = 0
 
     def execute(self, *args: Any, **kwargs: Any) -> Any:
-        del args
         del kwargs
+        if args and "FROM conversations" in str(args[0]):
+            return _FakeResult(CONVERSATION_ID)
         return _FakeResult()
 
     def add(self, item: Any) -> None:

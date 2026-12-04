@@ -114,6 +114,7 @@ function finalizeTimelineSteps(
   completedAt: string,
   terminalStatus: "completed" | "failed",
   preserveAwaitingQuestion = false,
+  preserveAwaitingApproval = false,
 ): TimelineStep[] | undefined {
   if (!timeline) {
     return timeline;
@@ -125,7 +126,17 @@ function finalizeTimelineSteps(
       step.toolName === "ask_user" &&
       step.status === "awaiting_approval" &&
       typeof step.data?.question_id === "string";
-    if ((step.status === "running" || step.status === "awaiting_approval") && !isPendingQuestion) {
+    const isPendingApproval =
+      preserveAwaitingApproval &&
+      step.type === "permission" &&
+      step.toolName !== "ask_user" &&
+      step.status === "awaiting_approval" &&
+      typeof step.data?.approval_id === "string";
+    if (
+      (step.status === "running" || step.status === "awaiting_approval") &&
+      !isPendingQuestion &&
+      !isPendingApproval
+    ) {
       return {
         ...step,
         status:
@@ -3558,7 +3569,19 @@ function fromHistoryMessage(message: DeepSpaceHistoryMessage): DeepSpaceMessage 
       const existingApproval = (agentSteps ?? []).some(
         (step) => String(step.data?.approval_id ?? "") === approvalId,
       );
-      if (!existingApproval) {
+      if (existingApproval) {
+        agentSteps = (agentSteps ?? []).map((step) =>
+          String(step.data?.approval_id ?? "") === approvalId
+            ? {
+                ...step,
+                type: "permission_request",
+                status: "awaiting_approval",
+                completedAt: undefined,
+                data: { ...(step.data ?? {}), ...pending },
+              }
+            : step,
+        );
+      } else {
         agentSteps = [
           ...(agentSteps ?? []),
           {
@@ -4147,9 +4170,14 @@ function reduceDeepSpaceThread(
                 s.type === "ask_user_question" &&
                 s.status === "awaiting_approval" &&
                 typeof s.data?.question_id === "string";
+              const isPendingApproval =
+                s.type === "permission_request" &&
+                s.status === "awaiting_approval" &&
+                typeof s.data?.approval_id === "string";
               if (
                 (s.status === "running" || s.status === "awaiting_approval") &&
-                !isPendingQuestion
+                !isPendingQuestion &&
+                !isPendingApproval
               ) {
                 return finalizeAgentStep(s, finishedAt, "completed");
               }
@@ -4173,7 +4201,7 @@ function reduceDeepSpaceThread(
                         message: "The chat stream ended before DeepSpace returned a response.",
                       },
               agentSteps: nextSteps,
-              timeline: finalizeTimelineSteps(m.timeline, finishedAt, "completed", true),
+              timeline: finalizeTimelineSteps(m.timeline, finishedAt, "completed", true, true),
               subagentTimelines: finalizeSubagentTimelines(
                 m.subagentTimelines,
                 finishedAt,
@@ -4784,23 +4812,35 @@ function reduceDeepSpaceThread(
         };
       } else if (event.event === "done") {
         const finishedAt = nowIso();
-        const isAwaitingUser = String(event.data.status ?? "") === "awaiting_user";
+        const doneStatus = String(event.data.status ?? "");
+        const isAwaitingUser = doneStatus === "awaiting_user";
+        const isAwaitingApproval = doneStatus === "awaiting_approval";
         const nextSteps = (current.agentSteps ?? []).map((s) => {
           const isPendingQuestion =
             s.type === "ask_user_question" &&
             s.status === "awaiting_approval" &&
             typeof s.data?.question_id === "string";
+          const isPendingApproval =
+            s.type === "permission_request" &&
+            s.status === "awaiting_approval" &&
+            typeof s.data?.approval_id === "string";
           if (
             (s.status === "running" || s.status === "awaiting_approval") &&
-            !(isAwaitingUser && isPendingQuestion)
+            !(isAwaitingUser && isPendingQuestion) &&
+            !(isAwaitingApproval && isPendingApproval)
           ) {
             return finalizeAgentStep(s, finishedAt, "completed");
           }
           return s;
         });
         nextTimeline =
-          finalizeTimelineSteps(nextTimeline, finishedAt, "completed", isAwaitingUser) ??
-          nextTimeline;
+          finalizeTimelineSteps(
+            nextTimeline,
+            finishedAt,
+            "completed",
+            isAwaitingUser,
+            isAwaitingApproval,
+          ) ?? nextTimeline;
         nextMessages[index] = {
           ...current,
           status: "ready",

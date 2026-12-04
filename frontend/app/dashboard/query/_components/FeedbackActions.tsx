@@ -9,9 +9,14 @@ import { exportToDocx, exportToMarkdown, exportToPDF } from "@/lib/exportUtils";
 interface FeedbackActionsProps {
   messageId: string;
   content: string;
+  compact?: boolean;
 }
 
-export default function FeedbackActions({ messageId, content }: FeedbackActionsProps) {
+export default function FeedbackActions({
+  messageId,
+  content,
+  compact = false,
+}: FeedbackActionsProps) {
   const [feedbackState, setFeedbackState] = useState<"helpful" | "unhelpful" | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showExportMenu, setShowExportMenu] = useState(false);
@@ -47,49 +52,67 @@ export default function FeedbackActions({ messageId, content }: FeedbackActionsP
     }
   };
 
+  const buttonSizeClass = compact
+    ? "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border-0 bg-transparent transition hover:bg-surface-2"
+    : "inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 transition";
+
   return (
     <div
-      className="border-glass-border/40 flex flex-nowrap items-center gap-2.5 overflow-x-auto border-t pt-4 pb-1 text-xs"
+      className={
+        compact
+          ? "flex flex-nowrap items-center gap-1.5 text-xs"
+          : "border-glass-border/40 flex flex-nowrap items-center gap-2.5 overflow-x-auto border-t pt-4 pb-1 text-xs"
+      }
       ref={menuRef}
     >
       <button
+        type="button"
         onClick={() => submitFeedback(true)}
         disabled={isSubmitting || feedbackState !== null}
-        className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 transition ${
+        aria-label="Helpful"
+        title="Helpful"
+        className={`${buttonSizeClass} ${
           feedbackState === "helpful"
             ? "border-emerald-500/28 bg-emerald-500/8 text-emerald-700 dark:text-emerald-300"
             : "theme-chip text-foreground/58 hover:text-foreground hover:border-white/20 dark:hover:text-white"
         }`}
       >
-        <ThumbsUp size={13} />
-        Helpful
+        <ThumbsUp size={compact ? 14 : 13} />
+        {!compact ? "Helpful" : null}
       </button>
 
       <button
+        type="button"
         onClick={() => submitFeedback(false)}
         disabled={isSubmitting || feedbackState !== null}
-        className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 transition ${
+        aria-label="Needs work"
+        title="Needs work"
+        className={`${buttonSizeClass} ${
           feedbackState === "unhelpful"
             ? "border-red-500/28 bg-red-500/8 text-red-700 dark:text-red-300"
             : "theme-chip text-foreground/58 hover:text-foreground hover:border-white/20 dark:hover:text-white"
         }`}
       >
-        <ThumbsDown size={13} />
-        Needs work
+        <ThumbsDown size={compact ? 14 : 13} />
+        {!compact ? "Needs work" : null}
       </button>
 
       <div className="relative">
         <button
+          type="button"
           onClick={() => setShowExportMenu((value) => !value)}
-          className="theme-chip text-foreground/58 hover:text-foreground inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 transition hover:border-white/20 dark:hover:text-white"
+          aria-label="Export"
+          title="Export"
+          className={`${buttonSizeClass} theme-chip text-foreground/58 hover:text-foreground hover:border-white/20 dark:hover:text-white`}
         >
-          <Download size={13} />
-          Export
+          <Download size={compact ? 14 : 13} />
+          {!compact ? "Export" : null}
         </button>
 
         {showExportMenu ? (
           <div className="theme-panel-strong absolute bottom-full left-0 z-50 mb-2 w-48 overflow-hidden rounded-[1.2rem] shadow-2xl backdrop-blur-xl">
             <button
+              type="button"
               onClick={() => {
                 exportToMarkdown(content);
                 setShowExportMenu(false);
@@ -99,6 +122,7 @@ export default function FeedbackActions({ messageId, content }: FeedbackActionsP
               <FileCode size={15} className="text-cyan-700 dark:text-cyan-300" /> Markdown
             </button>
             <button
+              type="button"
               onClick={() => {
                 exportToPDF(content);
                 setShowExportMenu(false);
@@ -108,6 +132,7 @@ export default function FeedbackActions({ messageId, content }: FeedbackActionsP
               <FileType size={15} className="text-rose-700 dark:text-rose-300" /> PDF
             </button>
             <button
+              type="button"
               onClick={() => {
                 exportToDocx(content);
                 setShowExportMenu(false);
@@ -121,12 +146,15 @@ export default function FeedbackActions({ messageId, content }: FeedbackActionsP
       </div>
 
       <button
+        type="button"
         onClick={() => submitFeedback(false)}
         disabled={isSubmitting || feedbackState !== null}
-        className="theme-chip text-foreground/58 inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 transition hover:border-red-400/22 hover:text-red-700 dark:hover:text-red-300"
+        aria-label="Report"
+        title="Report"
+        className={`${buttonSizeClass} theme-chip text-foreground/58 hover:border-red-400/22 hover:text-red-700 dark:hover:text-red-300`}
       >
-        <Flag size={13} />
-        Report
+        <Flag size={compact ? 14 : 13} />
+        {!compact ? "Report" : null}
       </button>
     </div>
   );

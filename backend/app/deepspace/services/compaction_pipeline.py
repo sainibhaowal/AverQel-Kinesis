@@ -477,6 +477,8 @@ async def _resolve_summary_provider(
     model_selection: Any,
     settings: Settings,
     provider: Any = None,
+    tenant_id: uuid.UUID | None = None,
+    user_id: uuid.UUID | None = None,
 ) -> tuple[Any | None, str]:
     """Resolve a ChatProvider and model name for compaction summarization."""
     model_name = (
@@ -492,9 +494,11 @@ async def _resolve_summary_provider(
         except Exception:  # noqa: BLE001
             pass
     if model_selection is not None and hasattr(model_selection, "select"):
+        if tenant_id is None or user_id is None or tenant_id.int == 0 or user_id.int == 0:
+            return None, str(model_name)
         selected = await model_selection.select(
-            tenant_id=uuid.UUID("00000000-0000-0000-0000-000000000000"),
-            user_id=uuid.UUID("00000000-0000-0000-0000-000000000000"),
+            tenant_id=tenant_id,
+            user_id=user_id,
             task_type="summarization",
         )
         return selected, str(model_name)
@@ -544,6 +548,8 @@ async def summarize_history(
     provider: Any = None,
     existing_summary: str | None = None,
     model_name: str | None = None,
+    tenant_id: uuid.UUID | None = None,
+    user_id: uuid.UUID | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     """Summarize conversation history using an LLM into the structured checkpoint format."""
     if not getattr(settings, "deepspace_compaction_llm_enabled", True):
@@ -587,6 +593,8 @@ async def summarize_history(
             model_selection=model_selection,
             settings=settings,
             provider=provider,
+            tenant_id=tenant_id,
+            user_id=user_id,
         )
         if model_name:
             resolved_model = model_name
@@ -702,6 +710,8 @@ class CompactionPrecomputer:
         model_selection: Any = None,
         existing_summary: str | None = None,
         model_name: str | None = None,
+        tenant_id: uuid.UUID | None = None,
+        user_id: uuid.UUID | None = None,
     ) -> bool:
         if not getattr(settings, "deepspace_compaction_llm_enabled", True):
             return False
@@ -744,6 +754,8 @@ class CompactionPrecomputer:
                     provider=provider,
                     existing_summary=existing_summary,
                     model_name=model_name,
+                    tenant_id=tenant_id,
+                    user_id=user_id,
                 )
                 summary_text = str(metadata.get("summary") or "").strip()
                 if summary_text:
@@ -913,6 +925,8 @@ async def compact_request_full(
                 provider=provider,
                 existing_summary=existing_summary,
                 model_name=model_name,
+                tenant_id=auth.tenant_id,
+                user_id=auth.user_id,
             )
 
         if summary_metadata:

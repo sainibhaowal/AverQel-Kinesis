@@ -25,6 +25,10 @@ export default function UserMessage({
   onActivateVersion,
 }: UserMessageProps) {
   const [copied, setCopied] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const isLongMessage =
+    !message.isEditing &&
+    (message.content.length > 420 || message.content.split(/\r?\n/).length > 8);
 
   const handleCopy = async () => {
     try {
@@ -66,7 +70,24 @@ export default function UserMessage({
                 autoFocus
               />
             ) : (
-              <div className="break-words whitespace-pre-wrap">{message.content}</div>
+              <div>
+                <div
+                  className={`break-words whitespace-pre-wrap ${
+                    isLongMessage && !expanded ? "line-clamp-6" : ""
+                  }`}
+                >
+                  {message.content}
+                </div>
+                {isLongMessage ? (
+                  <button
+                    type="button"
+                    onClick={() => setExpanded((value) => !value)}
+                    className="text-primary/85 hover:text-primary mt-1.5 text-xs font-medium underline underline-offset-2"
+                  >
+                    {expanded ? "Show less" : "Show more"}
+                  </button>
+                ) : null}
+              </div>
             )}
           </div>
           <div className="text-foreground/36 mt-2 flex items-center justify-end gap-2 pr-1 text-[11px]">

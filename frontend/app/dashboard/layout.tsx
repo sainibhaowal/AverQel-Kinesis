@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { drawerTransition } from "@/app/lib/drawerTransition";
+import { drawerTransition } from "@/lib/drawerTransition";
 import {
   LayoutDashboard,
   FileText,
@@ -374,19 +374,30 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
       <button
         type="button"
-        onClick={toggleTheme}
+        onClick={(event) => {
+          const rect = event.currentTarget.getBoundingClientRect();
+          const x = event.clientX || rect.left + rect.width / 2;
+          const y = event.clientY || rect.top + rect.height / 2;
+          toggleTheme({ x, y });
+        }}
         data-tooltip={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
-        className={`ui-tooltip ${
+        className={`group ui-tooltip ${
           inTitlebar
             ? "ui-tooltip-end inline-flex h-8 w-8 rounded-[9px]"
             : `h-9 w-9 rounded-xl ${isDeepSpaceRoute ? "hidden sm:inline-flex" : "inline-flex"}`
-        } bg-muted border-glass-border text-muted-foreground hover:text-foreground items-center justify-center border transition-all hover:-translate-y-0.5 hover:shadow-md`}
+        } bg-muted border-glass-border text-muted-foreground hover:text-foreground hover:border-primary/40 items-center justify-center border transition-all duration-300 hover:-translate-y-0.5 hover:shadow-[0_0_14px_rgba(16,185,129,0.28)] active:scale-95`}
         aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
       >
         {theme === "dark" ? (
-          <Sun size={inTitlebar ? 15 : 16} />
+          <Sun
+            size={inTitlebar ? 15 : 16}
+            className="transition-transform duration-300 group-hover:rotate-45"
+          />
         ) : (
-          <Moon size={inTitlebar ? 15 : 16} />
+          <Moon
+            size={inTitlebar ? 15 : 16}
+            className="transition-transform duration-300 group-hover:-rotate-12"
+          />
         )}
       </button>
     </>

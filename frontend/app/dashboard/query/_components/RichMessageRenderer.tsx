@@ -2,9 +2,9 @@
 
 import { memo } from "react";
 
-import FeedbackActions from "@/app/dashboard/query/_components/FeedbackActions";
+import { Network } from "lucide-react";
+
 import FollowUpSuggestions from "@/app/dashboard/query/_components/FollowUpSuggestions";
-import ReasoningTrace from "@/app/dashboard/query/_components/ReasoningTrace";
 import ReferenceTiles from "@/app/dashboard/query/_components/ReferenceTiles";
 
 import { normalizeMarkdown } from "../_lib/markdown";
@@ -12,6 +12,9 @@ import type { QueryThreadMessage, StructuredBlock } from "../_lib/stream-protoco
 
 import ArtifactsPanel from "./ArtifactsPanel";
 import MarkdownRenderer from "./MarkdownRenderer";
+import QueryAgentTimeline from "./QueryAgentTimeline";
+import QuoteSelectionLayer from "./QuoteSelectionToolbar";
+import SearchDegradedNote from "./SearchDegradedNote";
 import StatusHistoryPanel from "./StatusHistoryPanel";
 import StructuredBlockRenderer from "./StructuredBlockRenderer";
 
@@ -28,6 +31,8 @@ interface RichMessageRendererProps {
     matchedRowCount?: number;
   }) => void;
   onFollowupSelect: (query: string) => void;
+  onQuoteSelect?: (quote: string) => void;
+  onOpenReasoningTrace?: (messageId: string) => void;
 }
 
 /**
@@ -43,6 +48,8 @@ function RichMessageRenderer({
   isStreaming,
   onPreviewDocument,
   onFollowupSelect,
+  onQuoteSelect,
+  onOpenReasoningTrace,
 }: RichMessageRendererProps) {
   const showWorkflowMeta = mode !== "deepspace";
   const displayBlocks = resolveDisplayBlocks(message);
@@ -51,17 +58,38 @@ function RichMessageRenderer({
   const readableContent = legacySummary ? "" : displayContent;
   const suppressStreamingJson = isStreaming && looksLikeStructuredJson(displayContent);
   const hasMarkdownContent = !suppressStreamingJson && readableContent.trim().length > 0;
-  const hasRenderableContent = hasMarkdownContent || Boolean(legacySummary);
 
   return (
     <div className="min-w-0 space-y-8 overflow-hidden sm:space-y-9">
       {legacySummary ? <LegacySummaryPanel summary={legacySummary} /> : null}
-      {hasMarkdownContent ? (
-        <MarkdownRenderer
-          content={readableContent}
-          streaming={isStreaming}
-          messageId={message.id}
+      {showWorkflowMeta && (message.agentEvents?.length ?? 0) > 0 ? (
+        <QueryAgentTimeline
+          key={`${message.id}-${message.activeVersionId}-agent`}
+          events={message.agentEvents ?? []}
+          isStreaming={isStreaming}
+          startedAt={message.createdAt}
+          metrics={message.metrics}
         />
+      ) : showWorkflowMeta && message.statusHistory.length > 0 ? (
+        <StatusHistoryPanel
+          key={`${message.id}-${message.activeVersionId}`}
+          entries={message.statusHistory}
+          isStreaming={isStreaming}
+          startedAt={message.createdAt}
+        />
+      ) : null}
+
+      {hasMarkdownContent ? (
+        <QuoteSelectionLayer
+          enabled={showWorkflowMeta && !isStreaming && Boolean(onQuoteSelect)}
+          onQuote={onQuoteSelect}
+        >
+          <MarkdownRenderer
+            content={readableContent}
+            streaming={isStreaming}
+            messageId={message.id}
+          />
+        </QuoteSelectionLayer>
       ) : null}
 
       {message.artifacts.length > 0 || message.files.length > 0 ? (
@@ -69,10 +97,6 @@ function RichMessageRenderer({
       ) : null}
 
       <StructuredBlockRenderer blocks={displayBlocks} isStreaming={isStreaming} />
-
-      {showWorkflowMeta && !isStreaming && message.statusHistory.length > 0 ? (
-        <StatusHistoryPanel entries={message.statusHistory} isStreaming={isStreaming} />
-      ) : null}
 
       {showWorkflowMeta && !isStreaming && message.citations.length > 0 ? (
         <div className="border-glass-border border-t pt-6">
@@ -96,24 +120,26 @@ function RichMessageRenderer({
               })
             }
           />
+          {message.trace && onOpenReasoningTrace ? (
+            <div className="mt-2 flex justify-end">
+              <button
+                type="button"
+                onClick={() => onOpenReasoningTrace(message.id)}
+                className="text-primary/75 hover:text-primary focus-visible:ring-primary/40 inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none"
+              >
+                <Network size={13} aria-hidden="true" />
+                View reasoning trace
+              </button>
+            </div>
+          ) : null}
         </div>
       ) : null}
 
-      {showWorkflowMeta && !isStreaming && message.trace ? (
-        <div className="border-glass-border border-t pt-6">
-          <ReasoningTrace trace={message.trace} confidence={message.confidence} />
-        </div>
-      ) : null}
+      {showWorkflowMeta && !isStreaming && message.searchDegraded ? <SearchDegradedNote /> : null}
 
       {showWorkflowMeta && !isStreaming && message.followups.length > 0 ? (
-        <div className="border-glass-border border-t pt-6">
+        <div className="pt-2">
           <FollowUpSuggestions suggestions={message.followups} onSelect={onFollowupSelect} />
-        </div>
-      ) : null}
-
-      {!isStreaming && hasRenderableContent && mode !== "deepspace" ? (
-        <div className="border-glass-border border-t pt-4">
-          <FeedbackActions messageId={message.id} content={message.content} />
         </div>
       ) : null}
     </div>
@@ -313,7 +339,7 @@ function LegacySummaryPanel({ summary }: { summary: LegacySummary }) {
 
 function resolveDisplayBlocks(message: QueryThreadMessage): StructuredBlock[] {
   const content = message.content;
-  const hasTable = containsMarkdownTable(content);
+  const hasTable = containsMarkdownTable(normalizeMarkdown(content));
   const hasChartFence = containsChartFence(content);
   const hasMermaidFence = /```[ \t]*mermaid\b/i.test(content);
 

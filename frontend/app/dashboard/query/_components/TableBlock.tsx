@@ -28,13 +28,15 @@ function TableBlockInner({ block, isStreaming = false, onSaveToLibrary }: TableB
       (h) => h.trim() && !/^:?-{2,}:?$/.test(h.trim().replace(/\s+/g, "")),
     );
 
-    const paddedRows = block.rows.map((row) =>
-      row.length < colCount
-        ? [...row, ...new Array(colCount - row.length).fill("")]
-        : row.length > colCount
-          ? row.slice(0, colCount)
-          : row,
-    );
+    const paddedRows = block.rows
+      .filter((row) => row.length === 0 || row.some((cell) => cell.trim().length > 0))
+      .map((row) =>
+        row.length < colCount
+          ? [...row, ...new Array(colCount - row.length).fill("")]
+          : row.length > colCount
+            ? row.slice(0, colCount)
+            : row,
+      );
 
     return { hasRealHeaders, paddedRows, colCount };
   }, [block]);
@@ -108,7 +110,7 @@ function TableBlockInner({ block, isStreaming = false, onSaveToLibrary }: TableB
           </table>
         </div>
       </div>
-      <div className="border-glass-border/70 bg-surface-0/95 pointer-events-auto absolute top-0 right-2 z-20 -translate-y-3/4 rounded-xl border p-1 opacity-0 shadow-lg backdrop-blur-sm transition group-focus-within:opacity-100 group-hover:opacity-100">
+      <div className="border-glass-border/70 bg-surface-0/95 pointer-events-auto absolute top-2 right-2 z-20 rounded-xl border p-1 opacity-0 shadow-lg backdrop-blur-sm transition group-focus-within:opacity-100 group-hover:opacity-100">
         <TableActions rows={tableMatrix} title={block.title} onSaveToLibrary={onSaveToLibrary} />
       </div>
     </div>
@@ -128,10 +130,15 @@ function arePropsEqual(prev: TableBlockProps, next: TableBlockProps): boolean {
   if (pb.rows.length !== nb.rows.length) return false;
   if (pb.headers.join("\x00") !== nb.headers.join("\x00")) return false;
 
-  const lastPrev = pb.rows[pb.rows.length - 1];
-  const lastNext = nb.rows[nb.rows.length - 1];
-  if ((lastPrev?.join("\x00") ?? "") !== (lastNext?.join("\x00") ?? "")) {
-    return false;
+  for (let rowIndex = 0; rowIndex < pb.rows.length; rowIndex += 1) {
+    const previousRow = pb.rows[rowIndex]!;
+    const nextRow = nb.rows[rowIndex]!;
+    if (
+      previousRow.length !== nextRow.length ||
+      previousRow.some((cell, cellIndex) => cell !== nextRow[cellIndex])
+    ) {
+      return false;
+    }
   }
 
   return true;

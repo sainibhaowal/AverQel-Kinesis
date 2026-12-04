@@ -80,7 +80,7 @@ class RetryableIngestionError(Exception):
 class UploadResult:
     document_id: uuid.UUID
     status: str
-    ingestion_job_id: uuid.UUID
+    ingestion_job_id: uuid.UUID | None
 
 
 @dataclass(slots=True)
@@ -267,7 +267,11 @@ class IngestionService:
             return UploadResult(
                 document_id=uuid.UUID(str(replay.response_body["document_id"])),
                 status=str(replay.response_body["status"]),
-                ingestion_job_id=uuid.UUID(str(replay.response_body["ingestion_job_id"])),
+                ingestion_job_id=(
+                    uuid.UUID(str(replay.response_body["ingestion_job_id"]))
+                    if replay.response_body.get("ingestion_job_id")
+                    else None
+                ),
             )
 
         # Content Deduplication
@@ -292,9 +296,7 @@ class IngestionService:
             return UploadResult(
                 document_id=existing.id,
                 status=existing.status,
-                ingestion_job_id=(
-                    existing_job.id if existing_job else uuid.UUID(int=0)
-                ),  # 0 UUID if no job (shouldn't happen)
+                ingestion_job_id=existing_job.id if existing_job else None,
             )
 
         try:

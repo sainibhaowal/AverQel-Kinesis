@@ -6658,4 +6658,108 @@ html:not(.dark) .deepspace-settings-scope [role="switch"][aria-checked="false"] 
     visibility: visible;
     clip-path: inset(35% round 5%);
   }
+
+  .theme-scifi-wave-overlay {
+    display: none;
+  }
+}
+
+/* Interactive sci-fi wave transition for Light <-> Dark mode switching */
+html[data-theme-transition]::view-transition-old(root),
+html[data-theme-transition]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html[data-theme-transition]::view-transition-old(root) {
+  z-index: 1;
+}
+
+html[data-theme-transition]::view-transition-new(root) {
+  z-index: 2;
+  animation: theme-wave-reveal 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes theme-wave-reveal {
+  from {
+    clip-path: circle(0px at var(--theme-wave-x, 50%) var(--theme-wave-y, 50%));
+  }
+  to {
+    clip-path: circle(
+      var(--theme-wave-r, 150vmax) at var(--theme-wave-x, 50%) var(--theme-wave-y, 50%)
+    );
+  }
+}
+
+.theme-scifi-wave-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.theme-scifi-wave-ring {
+  position: fixed;
+  left: var(--theme-wave-x, 50%);
+  top: var(--theme-wave-y, 50%);
+  width: var(--theme-wave-diameter, 150vmax);
+  height: var(--theme-wave-diameter, 150vmax);
+  border-radius: 9999px;
+  transform: translate(-50%, -50%) scale(0);
+  will-change: transform, opacity;
+}
+
+.theme-scifi-wave-ring--primary {
+  border: 2px solid rgba(52, 211, 153, 0.72);
+  background: radial-gradient(
+    circle,
+    transparent 62%,
+    rgba(16, 185, 129, 0.14) 84%,
+    rgba(56, 189, 248, 0.24) 96%,
+    transparent 100%
+  );
+  box-shadow:
+    0 0 28px rgba(16, 185, 129, 0.45),
+    inset 0 0 24px rgba(56, 189, 248, 0.28);
+  animation: theme-scifi-ring-expand 760ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.theme-scifi-wave-ring--secondary {
+  border: 1.5px solid rgba(56, 189, 248, 0.52);
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.32);
+  animation: theme-scifi-ring-expand 880ms cubic-bezier(0.16, 1, 0.3, 1) 80ms forwards;
+}
+
+.theme-scifi-wave-overlay[data-target-theme="light"] .theme-scifi-wave-ring--primary {
+  border-color: rgba(14, 165, 233, 0.65);
+  background: radial-gradient(
+    circle,
+    transparent 62%,
+    rgba(14, 165, 233, 0.14) 84%,
+    rgba(16, 185, 129, 0.22) 96%,
+    transparent 100%
+  );
+  box-shadow:
+    0 0 28px rgba(14, 165, 233, 0.38),
+    inset 0 0 24px rgba(16, 185, 129, 0.22);
+}
+
+.theme-scifi-wave-overlay[data-target-theme="light"] .theme-scifi-wave-ring--secondary {
+  border-color: rgba(16, 185, 129, 0.48);
+  box-shadow: 0 0 18px rgba(16, 185, 129, 0.28);
+}
+
+@keyframes theme-scifi-ring-expand {
+  0% {
+    transform: translate(-50%, -50%) scale(0);
+    opacity: 0.95;
+  }
+  55% {
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.04);
+    opacity: 0;
+  }
 }

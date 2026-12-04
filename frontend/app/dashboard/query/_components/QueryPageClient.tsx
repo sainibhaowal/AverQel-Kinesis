@@ -20,7 +20,7 @@ import {
   Sparkles,
   Brain,
   Hash,
-  Compass,
+  PanelRight,
 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
@@ -44,6 +44,7 @@ import { useQueryStream } from "../_hooks/useQueryStream";
 import { initialQueryThreadState, queryThreadReducer } from "../_lib/query-thread-reducer";
 import { resolveLatestEditableMessageId } from "../_lib/edit-target";
 import { type QueryHistoryMessage } from "../_lib/stream-protocol";
+import QuerySidePanel from "./QuerySidePanel";
 import {
   addExistingQueryDocument,
   addQueryFiles,
@@ -150,6 +151,7 @@ interface QueuedQuery extends QueryComposerQueueItem {
   documentIds: string[];
   filters: { document_ids?: string[]; collection_id?: string };
   searchMode: "hybrid" | "semantic" | "keyword";
+  retrievalDepth: "adaptive" | "quick" | "standard" | "deep" | "ultra";
   thinkingEnabled: boolean;
 }
 
@@ -182,6 +184,9 @@ export default function QueryPageClient() {
   const queuedRunActiveRef = useRef(false);
   const queuedRunFailedRef = useRef(false);
   const [searchMode, setSearchMode] = useState<"hybrid" | "semantic" | "keyword">("hybrid");
+  const [retrievalDepth, setRetrievalDepth] = useState<
+    "adaptive" | "quick" | "standard" | "deep" | "ultra"
+  >("adaptive");
   const [supportsThinking, setSupportsThinking] = useState(false);
   const [thinkingEnabled, setThinkingEnabled] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -201,6 +206,11 @@ export default function QueryPageClient() {
     matchedRowCount?: number;
   } | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [sidePanelOpen, setSidePanelOpen] = useState(false);
+  const [sidePanelTraceRequest, setSidePanelTraceRequest] = useState<{
+    messageId: string;
+    requestId: number;
+  } | null>(null);
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     queueMicrotask(() => setMounted(true));
@@ -297,6 +307,39 @@ export default function QueryPageClient() {
         }
 
         const chatProviders = providersList.filter((p) => p.enabled && p.supports_chat);
+        const fallbackModels = chatProviders.flatMap((provider) => {
+          const modelName = provider.default_chat_model?.trim();
+          return modelName
+            ? [
+                {
+                  providerId: provider.id,
+                  providerName: provider.display_name,
+                  providerType: provider.provider_type,
+                  modelName,
+                  displayName: modelName,
+                  contextWindow: null,
+                  contextWindowSource: "provider_default",
+                },
+              ]
+            : [];
+        });
+        if (chatAssignment?.model_name && chatAssignment.provider_config_id) {
+          fallbackModels.push({
+            providerId: chatAssignment.provider_config_id,
+            providerName:
+              chatProviders.find((provider) => provider.id === chatAssignment.provider_config_id)
+                ?.display_name ?? "Assigned provider",
+            providerType:
+              chatProviders.find((provider) => provider.id === chatAssignment.provider_config_id)
+                ?.provider_type ?? "",
+            modelName: chatAssignment.model_name,
+            displayName: chatAssignment.model_name,
+            contextWindow: null,
+            contextWindowSource: "assignment",
+          });
+        }
+        if (active) setAvailableModels(fallbackModels);
+
         const allChatModels: Array<{
           providerId: string;
           providerName: string;
@@ -310,7 +353,10 @@ export default function QueryPageClient() {
         await Promise.all(
           chatProviders.map(async (provider) => {
             try {
-              const models = await listProviderModels(provider.id);
+              const models = await listProviderModels(provider.id, {
+                timeoutMs: 8_000,
+                silentTimeout: true,
+              });
               const chatOnly = models.filter((m) => m.model_kind === "chat");
               if (active) {
                 allChatModels.push(
@@ -339,37 +385,6 @@ export default function QueryPageClient() {
         );
 
         if (active) {
-          const fallbackModels = chatProviders.flatMap((provider) => {
-            const modelName = provider.default_chat_model?.trim();
-            return modelName
-              ? [
-                  {
-                    providerId: provider.id,
-                    providerName: provider.display_name,
-                    providerType: provider.provider_type,
-                    modelName,
-                    displayName: modelName,
-                    contextWindow: null,
-                    contextWindowSource: "provider_default",
-                  },
-                ]
-              : [];
-          });
-          if (chatAssignment?.model_name && chatAssignment.provider_config_id) {
-            fallbackModels.push({
-              providerId: chatAssignment.provider_config_id,
-              providerName:
-                chatProviders.find((provider) => provider.id === chatAssignment.provider_config_id)
-                  ?.display_name ?? "Assigned provider",
-              providerType:
-                chatProviders.find((provider) => provider.id === chatAssignment.provider_config_id)
-                  ?.provider_type ?? "",
-              modelName: chatAssignment.model_name,
-              displayName: chatAssignment.model_name,
-              contextWindow: null,
-              contextWindowSource: "assignment",
-            });
-          }
           const merged = new Map(
             [...allChatModels, ...fallbackModels].map((model) => [
               `${model.providerId}:${model.modelName}`,
@@ -536,7 +551,10 @@ export default function QueryPageClient() {
   useEffect(() => {
     let active = true;
     const loadCapabilities = async () => {
-      const response = (await fetchWithAuth("/queries/capabilities/chat")) as Response;
+      const response = (await fetchWithAuth("/queries/capabilities/chat", {
+        timeoutMs: 8_000,
+        silentTimeout: true,
+      })) as Response;
       if (!response.ok || !active) {
         return;
       }
@@ -562,7 +580,13 @@ export default function QueryPageClient() {
         setThinkingEnabled(false);
       }
     };
-    void loadCapabilities();
+    void loadCapabilities().catch((error: unknown) => {
+      if (active) {
+        setSupportsThinking(false);
+        setThinkingEnabled(false);
+        console.warn("Query model capabilities could not be loaded; using safe defaults.", error);
+      }
+    });
     return () => {
       active = false;
     };
@@ -631,11 +655,12 @@ export default function QueryPageClient() {
   const statsFailureCount = useRef(0);
 
   const loadQueryStats = useCallback(async () => {
-    if (statsRequestInFlight.current) return;
+    if (statsRequestInFlight.current || queryRequestInFlightRef.current) return;
     statsRequestInFlight.current = true;
     try {
       const response = (await fetchWithAuth("/dashboard/query-stats", {
-        timeoutMs: 20_000,
+        timeoutMs: 8_000,
+        silentTimeout: true,
       })) as Response;
       if (!response.ok) {
         throw new Error(`Dashboard query stats request failed (${response.status})`);
@@ -800,6 +825,7 @@ export default function QueryPageClient() {
             conversation_id: state.currentConversationId,
             conversation_kind: conversationKind,
             search_mode: item.searchMode,
+            retrieval_depth: item.retrievalDepth,
             thinking_enabled: supportsThinking && item.thinkingEnabled,
             filters: {
               ...item.filters,
@@ -853,6 +879,7 @@ export default function QueryPageClient() {
         documentIds: readyAttachments.map((attachment) => attachment.documentId!),
         filters: { ...collectionQueryFilters },
         searchMode,
+        retrievalDepth,
         thinkingEnabled: supportsThinking && thinkingEnabled,
       };
 
@@ -881,6 +908,7 @@ export default function QueryPageClient() {
       queuePaused,
       runQueuedQuery,
       searchMode,
+      retrievalDepth,
       state.isStreaming,
       supportsThinking,
       thinkingEnabled,
@@ -972,6 +1000,7 @@ export default function QueryPageClient() {
         body: {
           top_k: DEFAULT_QUERY_TOP_K,
           search_mode: searchMode,
+          retrieval_depth: retrievalDepth,
           document_id: scopedDocumentIds?.length === 1 ? scopedDocumentIds[0] : docId,
           filters: collectionQueryFilters,
           thinking_enabled: supportsThinking && thinkingEnabled,
@@ -982,6 +1011,7 @@ export default function QueryPageClient() {
       chatEndpointBase,
       docId,
       searchMode,
+      retrievalDepth,
       scopedDocumentIds,
       collectionQueryFilters,
       state.currentConversationId,
@@ -1033,6 +1063,7 @@ export default function QueryPageClient() {
           content: trimmed,
           top_k: DEFAULT_QUERY_TOP_K,
           search_mode: searchMode,
+          retrieval_depth: retrievalDepth,
           document_id: scopedDocumentIds?.length === 1 ? scopedDocumentIds[0] : docId,
           filters: collectionQueryFilters,
           thinking_enabled: supportsThinking && thinkingEnabled,
@@ -1148,6 +1179,12 @@ export default function QueryPageClient() {
                 icon={<History size={16} />}
                 onClick={() => setHistoryOpen(!historyOpen)}
               />
+              <IconTooltipButton
+                label="Analytics & Trace"
+                active={sidePanelOpen}
+                icon={<PanelRight size={16} />}
+                onClick={() => setSidePanelOpen((prev) => !prev)}
+              />
             </div>,
             portalTarget,
           );
@@ -1194,6 +1231,17 @@ export default function QueryPageClient() {
                 setQuery(suggestion);
                 void submitQuery(suggestion, attachments);
               }}
+              onQuoteSelect={(quote) => {
+                const prefix = `> ${quote}\n\n`;
+                setQuery((current) => `${prefix}${current}`.slice(0, 4000));
+              }}
+              onOpenReasoningTrace={(messageId) => {
+                setSidePanelTraceRequest((current) => ({
+                  messageId,
+                  requestId: (current?.requestId ?? 0) + 1,
+                }));
+                setSidePanelOpen(true);
+              }}
               realTimeStats={realTimeStats}
             />
             <div ref={messagesEndRef} />
@@ -1234,11 +1282,22 @@ export default function QueryPageClient() {
               onRetryQueueItem={retryQueuedQuery}
               onRemoveQueueItem={removeQueuedQuery}
               onClearQueue={clearQueuedQueries}
-              onSubmit={(selectedAttachments) => void submitQuery(undefined, selectedAttachments)}
+              onSubmit={(selectedAttachments, queryOverride) =>
+                void submitQuery(queryOverride, selectedAttachments)
+              }
             />
           </div>
         </div>
       </div>
+
+      <QuerySidePanel
+        key={sidePanelTraceRequest?.requestId ?? 0}
+        open={sidePanelOpen}
+        onClose={() => setSidePanelOpen(false)}
+        messages={state.messages}
+        traceRequest={sidePanelTraceRequest}
+        onPreviewDocument={setSelectedCitationDocument}
+      />
 
       <AnimatePresence>
         {filtersOpen && (
@@ -1291,19 +1350,22 @@ export default function QueryPageClient() {
                       {
                         id: "hybrid" as const,
                         name: "Hybrid Engine",
-                        desc: "Combines semantic context with keyword match rules.",
+                        desc: "Runs both retrieval paths, combines their rankings, then reranks when enabled.",
+                        technologies: ["Vector", "BM25", "RRF fusion", "Rerank if enabled"],
                         icon: <Sparkles size={14} className="text-primary" />,
                       },
                       {
                         id: "semantic" as const,
                         name: "Semantic Search",
-                        desc: "Deep neural matching based on conceptual meaning.",
+                        desc: "Finds conceptually related passages with embedding-vector similarity.",
+                        technologies: ["Embeddings", "Vector similarity", "Rerank if enabled"],
                         icon: <Brain size={14} className="text-purple-400" />,
                       },
                       {
                         id: "keyword" as const,
                         name: "Keyword Match",
-                        desc: "Strict term-by-term matching for precise words.",
+                        desc: "Finds exact terms with BM25 lexical ranking.",
+                        technologies: ["BM25", "Lexical matching", "Rerank if enabled"],
                         icon: <Hash size={14} className="text-amber-400" />,
                       },
                     ].map((mode) => {
@@ -1312,34 +1374,61 @@ export default function QueryPageClient() {
                         <button
                           key={mode.id}
                           type="button"
+                          aria-pressed={isActive}
+                          aria-label={`${mode.name}: ${mode.technologies.join(", ")}`}
                           onClick={() => setSearchMode(mode.id)}
-                          className={`group relative flex w-full items-start gap-3 overflow-hidden rounded-2xl border p-4 text-left transition-all duration-200 ${
+                          className={`group focus-visible:ring-primary/50 relative flex w-full items-start gap-3 overflow-hidden rounded-2xl border p-3.5 text-left transition-all duration-200 focus-visible:ring-2 focus-visible:outline-none ${
                             isActive
-                              ? "border-primary/40 from-primary/15 to-primary/5 text-foreground bg-gradient-to-br shadow-[0_4px_20px_rgba(var(--primary),0.08)]"
-                              : "text-foreground/70 border-white/5 bg-white/[0.02] hover:border-white/10 hover:bg-white/[0.05]"
+                              ? "border-primary/45 from-primary/15 via-primary/[0.08] to-primary/[0.03] text-foreground bg-gradient-to-br shadow-[0_8px_24px_-16px_rgba(var(--primary),0.42)]"
+                              : "text-foreground/75 hover:border-primary/25 border-white/10 bg-white/[0.025] hover:bg-white/[0.045]"
                           }`}
                         >
                           <div
-                            className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition-colors ${
+                            className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border transition-colors ${
                               isActive
-                                ? "border-primary/30 bg-primary/10 text-primary"
-                                : "border-white/10 bg-white/5"
+                                ? "border-primary/30 bg-primary/12 text-primary shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
+                                : "border-white/10 bg-white/[0.045]"
                             }`}
                           >
                             {mode.icon}
                           </div>
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center justify-between">
-                              <span className="text-xs font-bold tracking-wide">{mode.name}</span>
+                              <span className="text-[12px] font-semibold tracking-wide">
+                                {mode.name}
+                              </span>
                               {isActive && (
-                                <span className="bg-primary/20 text-primary border-primary/30 flex h-4 w-4 items-center justify-center rounded-full border shadow-[0_0_10px_rgba(var(--primary),0.2)]">
-                                  <Check size={10} className="stroke-[3]" />
+                                <span className="bg-primary/15 text-primary border-primary/30 flex h-[18px] w-[18px] items-center justify-center rounded-full border shadow-[0_0_12px_rgba(var(--primary),0.18)]">
+                                  <Check size={11} className="stroke-[3]" />
                                 </span>
                               )}
                             </div>
-                            <p className="text-foreground/40 mt-1 text-[10px] leading-relaxed">
+                            <p className="text-foreground/55 mt-1 text-[10px] leading-relaxed">
                               {mode.desc}
                             </p>
+                            <div className="mt-2.5 flex flex-wrap gap-1.5" aria-hidden="true">
+                              {mode.technologies.map((technology, index) => (
+                                <span key={technology} className="inline-flex items-center gap-1.5">
+                                  {index > 0 ? (
+                                    <span
+                                      className="text-foreground/35 font-mono text-[9px]"
+                                      aria-hidden="true"
+                                    >
+                                      {mode.id === "hybrid" && index === 1 ? "+" : "→"}
+                                    </span>
+                                  ) : null}
+                                  <span
+                                    className={`inline-flex items-center rounded-full border px-2 py-0.5 font-mono text-[8px] leading-3 tracking-wide transition-colors ${
+                                      isActive
+                                        ? "border-primary/25 bg-primary/[0.09] text-primary/90"
+                                        : "text-foreground/50 border-white/[0.09] bg-black/[0.08]"
+                                    }`}
+                                  >
+                                    {technology}
+                                  </span>
+                                </span>
+                              ))}
+                            </div>
                           </div>
                         </button>
                       );
@@ -1352,19 +1441,43 @@ export default function QueryPageClient() {
                   <label className="text-foreground/40 block text-[10px] font-bold tracking-[0.2em] uppercase">
                     Retrieval Depth
                   </label>
-                  <div className="flex items-start gap-3 rounded-2xl border border-white/5 bg-gradient-to-br from-white/[0.03] to-transparent p-4">
-                    <div className="text-foreground/60 mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/5">
-                      <Compass size={14} className="text-foreground/50 animate-pulse" />
-                    </div>
-                    <div className="space-y-1">
-                      <h4 className="text-foreground/80 text-xs font-bold tracking-wider uppercase">
-                        Adaptive Depth
-                      </h4>
-                      <p className="text-foreground/45 text-[10px] leading-relaxed">
-                        AVERQEL automatically calibrates retrieval parameters for each query,
-                        executing deep reranking to prioritize the strongest grounded evidence.
-                      </p>
-                    </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(
+                      [
+                        [
+                          "adaptive",
+                          "Adaptive",
+                          "Let Query select an investigation budget for the question.",
+                        ],
+                        ["quick", "Quick", "Up to 2 rounds and 8 tool calls; focused evidence."],
+                        ["standard", "Standard", "Up to 4 rounds and 12 tool calls."],
+                        [
+                          "deep",
+                          "Deep",
+                          "Up to 12 rounds and 32 tool calls, with parallel research.",
+                        ],
+                        [
+                          "ultra",
+                          "Ultra",
+                          "Up to 20 rounds and 50 tool calls; 64K estimated context budget.",
+                        ],
+                      ] as const
+                    ).map(([depth, label, description]) => (
+                      <button
+                        key={depth}
+                        type="button"
+                        aria-pressed={retrievalDepth === depth}
+                        onClick={() => setRetrievalDepth(depth)}
+                        className={`rounded-xl border p-3 text-left transition-colors ${retrievalDepth === depth ? "border-primary/40 bg-primary/10" : "border-white/10 bg-white/[0.02] hover:bg-white/[0.05]"}`}
+                      >
+                        <span className="text-foreground/85 block text-xs font-semibold">
+                          {label}
+                        </span>
+                        <span className="text-foreground/45 mt-1 block text-[10px] leading-relaxed">
+                          {description}
+                        </span>
+                      </button>
+                    ))}
                   </div>
                 </div>
 

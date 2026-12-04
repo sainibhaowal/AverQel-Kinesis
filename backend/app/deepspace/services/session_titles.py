@@ -24,6 +24,7 @@ logger = logging.getLogger(__name__)
 async def _generate_title_with_llm(
     prompt: str,
     *,
+    tenant_id: UUID,
     fallback: str | None,
     max_tokens: int,
     settings: Settings,
@@ -34,7 +35,7 @@ async def _generate_title_with_llm(
     model_name = settings.deepspace_session_title_model or settings.llm_model
     try:
         if circuit.is_open(
-            tenant_id=UUID("00000000-0000-0000-0000-000000000000"),
+            tenant_id=tenant_id,
             provider_config_id=None,
             model_name=model_name,
         ):
@@ -70,6 +71,7 @@ class SessionTitleProvider(ABC):
     async def generate(
         self,
         conversation_id: UUID,
+        tenant_id: UUID,
         messages: list[dict[str, Any]],
         settings: Settings,
         provider_registry: ProviderRegistry,
@@ -98,6 +100,7 @@ class FirstPromptTitleProvider(SessionTitleProvider):
     async def generate(
         self,
         conversation_id: UUID,
+        tenant_id: UUID,
         messages: list[dict[str, Any]],
         settings: Settings,
         provider_registry: ProviderRegistry,
@@ -119,6 +122,7 @@ class AllPromptsLLMTitleProvider(SessionTitleProvider):
     async def generate(
         self,
         conversation_id: UUID,
+        tenant_id: UUID,
         messages: list[dict[str, Any]],
         settings: Settings,
         provider_registry: ProviderRegistry,
@@ -143,6 +147,7 @@ class AllPromptsLLMTitleProvider(SessionTitleProvider):
 
         return await _generate_title_with_llm(
             prompt,
+            tenant_id=tenant_id,
             fallback=None,
             max_tokens=50,
             settings=settings,
@@ -159,6 +164,7 @@ class FirstPromptLLMTitleProvider(SessionTitleProvider):
     async def generate(
         self,
         conversation_id: UUID,
+        tenant_id: UUID,
         messages: list[dict[str, Any]],
         settings: Settings,
         provider_registry: ProviderRegistry,
@@ -187,6 +193,7 @@ class FirstPromptLLMTitleProvider(SessionTitleProvider):
 
         return await _generate_title_with_llm(
             prompt,
+            tenant_id=tenant_id,
             fallback=first_prompt[:80],
             max_tokens=30,
             settings=settings,
@@ -221,6 +228,7 @@ class SessionTitleService:
     async def maybe_update_title(
         self,
         conversation_id: UUID,
+        tenant_id: UUID,
         messages: list[dict[str, Any]],
         turn_number: int,
     ) -> str | None:
@@ -241,6 +249,7 @@ class SessionTitleService:
         provider = self._active_provider
         title = await provider.generate(
             conversation_id,
+            tenant_id,
             messages,
             self.settings,
             self.provider_registry,

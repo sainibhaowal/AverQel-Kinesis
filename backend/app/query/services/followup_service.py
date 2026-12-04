@@ -20,6 +20,7 @@ class FollowupService:
         tenant_id: UUID,
         previous_messages: list[dict[str, str]] | None = None,
         provider_candidates: list[ProviderSelectionCandidate] | None = None,
+        retrieved_chunks: list[Any] | None = None,
     ) -> FollowupSuggestions:
         return FollowupSuggestions(
             follow_ups=self.answer_service.generate_followups(
@@ -28,6 +29,7 @@ class FollowupService:
                 tenant_id=tenant_id,
                 previous_messages=previous_messages,
                 provider_candidates=provider_candidates,
+                retrieved_chunks=retrieved_chunks,
             )
         )
 

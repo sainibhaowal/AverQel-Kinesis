@@ -17,13 +17,39 @@ its route-level modules when needed. Query component tests live under `frontend/
   already present in Markdown; Query keeps metadata-only legacy cards out of the answer surface and
   promotes cards with explicit sources, actions, images, or metrics
 - `message.artifacts` and `message.files`: generated files/artifacts rendered by `ArtifactsPanel`
-- `message.statusHistory`: lifecycle entries rendered by `StatusHistoryPanel`
+- `message.agentEvents`: Query-owned ordered investigation timeline rendered by `QueryAgentTimeline`
+  (public phase summaries, tool calls/results, child researchers, and the final answer marker)
+- `message.statusHistory`: legacy lifecycle entries rendered by `StatusHistoryPanel` only when a
+  message has no agent events
+- `message.metrics`: model/provider identity, prompt/completion/reasoning token counts, `tokenUsageSource`,
+  time-to-first-token, throughput, context limit/used/remaining/usage, duration, and agentic-mode
+  values restored with the message. Query shows available response metrics together in one
+  horizontally scrollable row below the answer; the activity timeline does not duplicate them.
+- `message.agentEvents[].durationMs`: per-step duration persisted with each replayed event
 - `message.trace`: analytical reasoning trace rendered by `ReasoningTrace`
 - `message.followups`: follow-up suggestions rendered after completion
 
 ## Integration rules
 
 - Reducer state in `_lib/query-thread-reducer.ts` is the source of truth for streamed query state.
+- The answer body updates from provider `delta` events while the request is active. New provider-
+  private reasoning is not streamed or persisted; legacy saved reasoning text is masked at render
+  time. The Query agent timeline shows live tool-selection status, actual tool calls/results, and
+  child researchers, then replays the same ordered events after a reload. Repetitive planner-cycle
+  placeholders are omitted. `QueryAgentTimeline` is the primary activity surface; the older
+  `StatusHistoryPanel` is a fallback for messages persisted before agent events existed.
+- Tool rows use readable action names. Expand a tool to see separate animated Request and Result
+  disclosures, each with a plain-language summary and the bounded payload. Retrieved chunk output
+  is rendered as source passage cards; chunk identifiers stay under the nested Technical details
+  disclosure. Large inputs and outputs scroll inside capped panels. Expand all opens nested payload
+  details; Collapse all closes them.
+- Providers without native tool calling produce a visible degraded-retrieval notice instead of a
+  silent retrieval answer. The notice is backed by `metrics.agenticMode === "degraded_retrieval"`
+  and the persisted degraded timeline event.
+- Regeneration and edit-and-regenerate use the same agentic stream as a new turn. The backend writes
+  a new assistant-message version, so each version keeps its own ordered timeline and metrics.
+  Token counts use provider usage when supplied; otherwise the timeline labels the persisted value
+  as an estimate through `metrics.tokenUsageSource`.
 - Markdown owns text, headings, lists, tables, math, images, code fences, rich `chart`, `card`,
   `graph`, and `gallery` fences, and Mermaid fences. Structured cards render with safe Markdown,
   source links, metrics, copy, and download actions. A `gantt` or `mmd` fence label is normalized
@@ -88,6 +114,8 @@ an owned copy for reliable rendering.
 
 The backend persists and/or streams:
 
+- `agent_events` with `agent_event_schema_version`
+- `metrics` and `agentic_mode`
 - `status_history`
 - `files`
 - `output`
@@ -96,6 +124,46 @@ The backend persists and/or streams:
 - `follow_up_suggestions`
 
 Frontend history replay and live streaming should render the same surfaces from those fields.
+
+Query streams offload synchronous retrieval from the async event loop and expose the investigation
+timeline during the request. When the selected chat provider supports native tool calling, Query
+passes its bounded read-only RAG tool schemas in the provider request (separate from the system
+instruction). The selected model leads the read-only retrieval loop; Query enforces depth-specific
+round, tool-call, context-estimate, and parallel-research ceilings. Quick allows 2 rounds/8 calls,
+Standard 4/12, Deep 12/32, and Ultra 20/50 with a 64K estimated planning-context budget. Adaptive
+depth currently selects a bounded profile from Query's existing intent classifier. The planner is
+streamed through the provider event API, so provider-exposed reasoning and tool-call argument
+fragments appear while the model is still deciding.
+
+The registry includes `delegate_research`, which can start independent child researchers; each child
+has its own model tool loop and tenant-scoped database session, and returns deduplicated
+source-linked chunks. `verify_claim_evidence` checks that claim citations reference chunks retrieved
+in the current turn, returns their exact passages and content hashes, and flags unknown chunk IDs.
+The model still judges whether those passages entail a claim; Query does not present this reference
+audit as an entailment guarantee.
+The other scope-locked tools are `list_scope_documents`, `get_document_outline`,
+`search_documents`, `search_bm25_keyword`, `search_semantic_vector`, `rerank_candidates`,
+`read_retrieved_chunks`, `read_document_pages`, `inspect_dataset_schema`, `analyze_dataset`, and
+`set_retrieval_depth`. Inventory, outline, and attached-table work are selected by the model rather
+than by a pre-LLM keyword route. The expandable “Query investigation” panel shows elapsed run time,
+ordered thinking, tool request/result payloads, child researchers, and the answer-ready step. The
+final answer remains separate from the activity disclosure.
+If native tools are unsupported or capability detection fails, Query emits an explicit degraded
+timeline event and uses one bounded scoped retrieval pass; it does not run the planner loop in that
+mode. Retrieval depth (`adaptive`, `quick`, `standard`, `deep`, or `ultra`) travels with queued Query
+items, and its chunk count remains bounded by server settings.
+
+On local SQLite installs, Query reads authorized chunks and embeddings from the canonical
+Documents Hub tables. It does not depend on a separately populated `local_*` vector mirror, so
+documents indexed by the normal ingestion flow are immediately searchable by Query. Retrieval
+still applies the authenticated user's document permissions and tenant scope before ranking.
+
+When a streamed turn fails after the response begins, Query sends an SSE error event so the
+conversation can show a retryable failure instead of leaving the activity panel active. Failure
+notifications are persisted asynchronously so a busy local SQLite database cannot hold the stream
+open while the notification write waits. Query streaming uses a bounded 30-second SQLite lock wait,
+matching the database connection default, and restores the connection's previous setting when the
+stream ends. A longer lock can still produce a visible retryable error.
 
 ## Composer model, files, and queue
 
@@ -140,11 +208,11 @@ Frontend history replay and live streaming should render the same surfaces from 
   files fail visibly; indexing never silently drops rows. Retrying repeats the validation from the
   stored source file.
 - When a question asks for exact table work, such as filtering, sorting, counting, summing, averaging,
-  or grouping, the model prepares a structured plan using only the user request and table schema.
-  Backend validation then runs the supported operation against the complete indexed table. The
-  answer combines the exact result with retrieved source context; it does not send the full table to
-  the planning model. Each calculation uses every matching row. Displayed row results are capped at
-  100 per answer.
+  or grouping, the planner selects the `inspect_dataset_schema` and `analyze_dataset` tools. The
+  model prepares the operation from the user request and table schema; backend validation then runs
+  the supported operation against the complete indexed table. The answer combines the exact result
+  with retrieved source context; it does not send the full table to the planning model. Each
+  calculation uses every matching row. Displayed row results are capped at 100 per answer.
 - Table citations identify the source file, show the matching-row count, and list up to 20 source-row
   examples. Source row 1 is the header. Opening a citation loads a 100-row window and offers direct
   row jumps; requests are capped at 200 rows and 50 columns. Long cell previews are shortened with

@@ -38,17 +38,15 @@ class DeepSpaceRequestMetricsRepository:
                     DeepSpaceRequestMetric.tenant_id == tenant_id,
                     DeepSpaceRequestMetric.user_id == user_id,
                 )
-                .order_by(DeepSpaceRequestMetric.created_at.desc())
+                .order_by(
+                    DeepSpaceRequestMetric.created_at.desc(),
+                    DeepSpaceRequestMetric.id.desc(),
+                )
                 .limit(limit)
             )
             .scalars()
             .all()
         )
-        completed = [
-            row
-            for row in rows
-            if row.outcome in {"ready", "cancelled", "awaiting_user", "awaiting_approval"}
-        ]
         failed = [row for row in rows if row.outcome == "failed"]
         provider_rows: dict[str, list[DeepSpaceRequestMetric]] = {}
         for row in rows:
@@ -56,8 +54,8 @@ class DeepSpaceRequestMetricsRepository:
         return {
             "sample_size": len(rows),
             "failure_rate": (len(failed) / len(rows)) if rows else 0.0,
-            "p50_latency_ms": _percentile([row.total_latency_ms for row in completed], 0.50),
-            "p95_latency_ms": _percentile([row.total_latency_ms for row in completed], 0.95),
+            "p50_latency_ms": _percentile([row.total_latency_ms for row in rows], 0.50),
+            "p95_latency_ms": _percentile([row.total_latency_ms for row in rows], 0.95),
             "providers": [
                 {
                     "provider": key,
@@ -71,8 +69,12 @@ class DeepSpaceRequestMetricsRepository:
         }
 
 
-def _percentile(values: list[int], percentile: float) -> int | None:
+def _percentile(values: list[int], percentile: float) -> float | None:
     if not values:
         return None
     ordered = sorted(values)
-    return ordered[min(len(ordered) - 1, int((len(ordered) - 1) * percentile))]
+    position = (len(ordered) - 1) * percentile
+    lower_index = int(position)
+    upper_index = min(lower_index + 1, len(ordered) - 1)
+    fraction = position - lower_index
+    return ordered[lower_index] + (ordered[upper_index] - ordered[lower_index]) * fraction

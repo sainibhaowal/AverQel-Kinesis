@@ -16,7 +16,7 @@ export default function FollowUpSuggestions({ suggestions, onSelect }: FollowUpS
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 0.12 }}
-      className="theme-panel rounded-[1.7rem] px-4 py-4 sm:px-5"
+      className="py-1"
     >
       <div className="text-foreground/66 mb-3 flex items-center gap-2 text-[11px] font-semibold tracking-[0.18em] uppercase">
         <MessageSquarePlus size={14} />

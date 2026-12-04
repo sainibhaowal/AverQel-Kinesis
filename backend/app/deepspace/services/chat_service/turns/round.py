@@ -454,6 +454,8 @@ class _TurnRoundMixin:
                 provider_registry=self.registry,
                 existing_summary=existing_summary_text,
                 model_name=state.candidate.model_name,
+                tenant_id=state.auth.tenant_id,
+                user_id=state.auth.user_id,
             )
         state.context_transport = self._provider_context_transport(
             candidate=state.candidate,

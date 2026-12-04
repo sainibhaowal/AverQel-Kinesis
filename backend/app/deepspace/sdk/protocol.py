@@ -364,6 +364,7 @@ class RpcErrorCode(int, Enum):
     PERMISSION_DENIED = -32004
     WORKSPACE_NOT_FOUND = -32005
     INVALID_STATE = -32006
+    METHOD_NOT_IMPLEMENTED = -32007
 
 
 def make_error(code: RpcErrorCode, message: str, data: Any = None) -> dict[str, Any]:

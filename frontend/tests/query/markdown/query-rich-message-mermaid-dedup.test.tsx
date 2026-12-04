@@ -1,15 +1,55 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import type { QueryThreadMessage } from "@/app/dashboard/query/_lib/stream-protocol";
 import RichMessageRenderer from "@/app/dashboard/query/_components/RichMessageRenderer";
+import MarkdownRenderer from "@/app/dashboard/query/_components/MarkdownRenderer";
 
 describe("rich message mermaid dedup", () => {
+  it("removes empty top and bottom body rows from Query markdown tables", () => {
+    render(
+      <MarkdownRenderer
+        content={[
+          "| Snapshot | Hash, path |",
+          "| --- | --- |",
+          "| | |",
+          "| build-42 | abc123 /src/file.py |",
+          "| | |",
+        ].join("\n")}
+      />,
+    );
+
+    const table = screen.getByRole("table");
+    expect(within(table).getAllByRole("row")).toHaveLength(2);
+    expect(within(table).getByText("build-42")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Table actions" }).parentElement).toHaveClass(
+      "top-2",
+      "right-20",
+    );
+  });
+
   it("suppresses structured table blocks when markdown already contains a table", () => {
+    const flattenedTable = [
+      "## The Six Core Modules",
+      "",
+      "The document lists these DCN subsystems:",
+      "",
+      "| Module | Role |",
+      "| ------- |",
+      "| Core Heartbeat | Loop + event bus |",
+      "| Attention/Workspace | Focus and working context |",
+      "| Memory Stack | Episodic/storage memory |",
+      "| Self-Model | Internal self-representation |",
+      "| Affect/Drives | Motivations and drives |",
+      "| Verifier & Safety | Validation and rollback |",
+      "",
+      "Following paragraph remains after the table.",
+    ].join("\n");
+    const onOpenReasoningTrace = vi.fn();
     const message: QueryThreadMessage = {
       id: "assistant-table-markdown",
       role: "assistant",
-      content: "## Results\n\n| Name | Score |\n| --- | --- |\n| Alpha | 92 |\n",
-      rawContent: "## Results\n\n| Name | Score |\n| --- | --- |\n| Alpha | 92 |\n",
+      content: flattenedTable,
+      rawContent: flattenedTable,
       createdAt: new Date().toISOString(),
       status: "ready",
       blocks: [
@@ -17,18 +57,36 @@ describe("rich message mermaid dedup", () => {
           id: "table-1",
           type: "table",
           title: "Structured Results",
-          headers: ["Name", "Score"],
-          rows: [["Beta", "88"]],
+          headers: ["Module", "Role"],
+          rows: [["Core Heartbeat", "Loop + event bus"]],
         },
       ],
-      citations: [],
+      citations: [
+        {
+          chunk_id: "chunk-1",
+          document_id: "doc-1",
+          filename: "Report.pdf",
+          snippet: "Supporting evidence.",
+          similarity_score: 0.9,
+        },
+      ],
       artifacts: [],
       followups: [],
       statusHistory: [],
       output: [],
       files: [],
       confidence: undefined,
-      trace: null,
+      trace: {
+        chunks_searched: 1,
+        chunks_evaluated: 1,
+        chunks_selected: 1,
+        chunks_rejected: 0,
+        rejection_reasons: [],
+        search_strategy: "hybrid",
+        timing_ms: { retrieval: 12 },
+        search_strategy_summary: "Hybrid search selected one passage.",
+        trace_id: "trace-1",
+      },
       traceId: undefined,
       cached: false,
       thinkingContent: "",
@@ -46,12 +104,25 @@ describe("rich message mermaid dedup", () => {
         isStreaming={false}
         onPreviewDocument={() => {}}
         onFollowupSelect={() => {}}
+        onOpenReasoningTrace={onOpenReasoningTrace}
       />,
     );
 
-    expect(screen.getByText("Alpha")).toBeInTheDocument();
+    const table = screen.getByRole("table");
+    expect(within(table).getAllByRole("row")).toHaveLength(7);
+    expect(within(table).getByText("Core Heartbeat")).toBeInTheDocument();
+    expect(within(table).getByText("Verifier & Safety")).toBeInTheDocument();
+    expect(screen.getAllByRole("table")).toHaveLength(1);
+    expect(screen.queryByText(/\| Module \| Role \|/)).not.toBeInTheDocument();
     expect(screen.queryByText("Structured Results")).not.toBeInTheDocument();
     expect(screen.queryByText("Beta")).not.toBeInTheDocument();
+    expect(
+      table.compareDocumentPosition(
+        screen.getByText("Following paragraph remains after the table."),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "View reasoning trace" }));
+    expect(onOpenReasoningTrace).toHaveBeenCalledWith("assistant-table-markdown");
   });
 
   it("renders comparison_table from structured answers when markdown has no table", () => {

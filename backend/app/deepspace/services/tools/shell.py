@@ -39,6 +39,10 @@ from app.deepspace.services.host_access import (
     resolve_conversation_path,
     shell_command_needs_confirmation,
 )
+from app.deepspace.services.runtime_manifest import (
+    RuntimeManifestError,
+    load_runtime_manifest,
+)
 from app.deepspace.services.sandbox_backend import (
     SandboxCommand,
     SandboxUnavailableError,
@@ -334,6 +338,82 @@ def _prepare_linux_privilege_env(
     return command, updated_env, None
 
 
+def _workspace_python_read_only_paths(settings: Any) -> tuple[str, ...]:
+    """Return read-only sandbox paths needed for the configured Python runtime.
+
+    When DeepSpace runs ``bash`` in ``workspace-write`` or ``read-only`` mode
+    on Linux, bubblewrap masks ``/home`` with a private tmpfs.  If the
+    deployment's Python venv or ``uv``/user-local interpreter lives under
+    ``/home`` or ``/root``, expose only that specific runtime (never the
+    surrounding home directory) read-only so ``load_workspace_dependencies``'s
+    reported ``python`` binary works inside the sandbox.
+    """
+    if not sys.platform.startswith("linux"):
+        return ()
+    python_path: str | None = None
+    manifest = None
+    manifest_path = str(getattr(settings, "deepspace_runtime_manifest_path", "") or "").strip()
+    if manifest_path:
+        candidate_path = Path(manifest_path).expanduser()
+    else:
+        payload_root = str(getattr(settings, "deepspace_runtime_payload_root", "") or "").strip()
+        runtime_root = payload_root or getattr(sys, "_MEIPASS", sys.prefix)
+        candidate_path = Path(runtime_root).expanduser() / "runtime.json"
+    if manifest_path or candidate_path.is_file():
+        try:
+            manifest = load_runtime_manifest(candidate_path)
+        except RuntimeManifestError:
+            manifest = None
+    if manifest is not None and manifest.python_path:
+        python_path = manifest.python_path
+    elif not getattr(sys, "frozen", False) and sys.executable:
+        python_path = sys.executable
+    if not python_path:
+        return ()
+    return _python_runtime_bind_paths(Path(python_path))
+
+
+def _python_runtime_bind_paths(executable: Path) -> tuple[str, ...]:
+    """Collect the prefix, base prefix, and external file symlinks under /home or /root."""
+    if not executable.exists():
+        return ()
+
+    def _is_masked_home_path(candidate: Path) -> bool:
+        text = str(candidate)
+        return text.startswith(("/home/", "/root/"))
+
+    ordered: list[str] = []
+    seen: set[str] = set()
+
+    def _add(candidate: Path) -> None:
+        text = str(candidate)
+        if text not in seen and _is_masked_home_path(candidate) and candidate.exists():
+            seen.add(text)
+            ordered.append(text)
+
+    prefix = executable.parent.parent if executable.parent.name == "bin" else None
+    if prefix is not None and ((prefix / "pyvenv.cfg").is_file() or (prefix / "lib").is_dir()):
+        _add(prefix)
+
+    resolved = executable.resolve()
+    base_prefix = resolved.parent.parent if resolved.parent.name == "bin" else None
+    if base_prefix is not None and (base_prefix / "lib").is_dir():
+        _add(base_prefix)
+
+    current = executable
+    for _ in range(16):
+        if not current.is_symlink():
+            break
+        target = Path(os.readlink(current))
+        next_path = target if target.is_absolute() else (current.parent / target)
+        inside_prefix = prefix is not None and str(current).startswith(f"{prefix}/")
+        if not inside_prefix and not current.is_dir():
+            _add(current)
+        current = next_path
+
+    return tuple(ordered)
+
+
 async def _run_command(
     *,
     kind: str,
@@ -388,6 +468,7 @@ async def _run_command(
         for p in (getattr(settings, "deepspace_sandbox_additional_writable_roots", ()) or ())
         if str(p).strip()
     )
+    extra_read_only = () if bypass_sandbox else _workspace_python_read_only_paths(settings)
     sandbox = (
         SandboxCommand(argv=native_argv, backend="none", sandboxed=False)
         if bypass_sandbox
@@ -398,6 +479,7 @@ async def _run_command(
             cwd=cwd,
             read_only=policy == "read-only",
             network=False if policy == "read-only" else None,
+            extra_read_only_paths=extra_read_only,
             extra_writable_paths=extra_writable,
         )
     )

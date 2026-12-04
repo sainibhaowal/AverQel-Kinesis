@@ -157,9 +157,7 @@ class LocalRetrievalService:
             scores[row.chunk_id] = scores.get(row.chunk_id, 0.0) + (1.0 / (self.RRF_K + rank))
             lookup.setdefault(row.chunk_id, row)
 
-        sorted_ids = sorted(scores.keys(), key=lambda chunk_id: scores[chunk_id], reverse=True)[
-            :top_k
-        ]
+        sorted_ids = sorted(scores.keys(), key=lambda chunk_id: scores[chunk_id], reverse=True)
         max_rrf = (1.0 / (self.RRF_K + 1)) * 2
 
         fused: list[RetrievedChunk] = []
@@ -178,7 +176,9 @@ class LocalRetrievalService:
                     chunk_index=row.chunk_index,
                 )
             )
-        return fused
+        from app.query.services.retrieval_quality import cut_by_record
+
+        return cut_by_record(fused, top_k, record_of=lambda item: item.document_id)
 
     def _expand_and_cluster(
         self,
@@ -580,6 +580,10 @@ class LocalRetrievalService:
                         reranker_selected_count=rerank_result.metadata.selected_count,
                         reranker_failure_reason=rerank_result.metadata.failure_reason,
                     )
+                if rerank_result.metadata.failure_reason:
+                    from app.query.services.retrieval_quality import note_degraded_search
+
+                    note_degraded_search(f"reranker:{rerank_result.metadata.failure_reason}")
                 return expanded
 
         if normalized_search_mode in {"keyword", "hybrid"}:
@@ -646,6 +650,10 @@ class LocalRetrievalService:
                         reranker_selected_count=rerank_result.metadata.selected_count,
                         reranker_failure_reason=rerank_result.metadata.failure_reason,
                     )
+                if rerank_result.metadata.failure_reason:
+                    from app.query.services.retrieval_quality import note_degraded_search
+
+                    note_degraded_search(f"reranker:{rerank_result.metadata.failure_reason}")
                 return expanded
 
         # Hybrid: RRF combine

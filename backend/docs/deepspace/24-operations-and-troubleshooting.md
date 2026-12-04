@@ -63,6 +63,10 @@ is serving: the web app on `http://localhost:10030`, the API on
 The API itself is started with `python run_backend.py` from `backend/`. It
 reads `PORT` or `BACKEND_PORT` and defaults to 10000. It binds
 `127.0.0.1`, and it reloads on a source change unless `RELOAD=false`.
+On startup, the local SQLite schema repair adds compatible DeepSpace schema
+changes without replaying Alembic against the user's database. Session-event
+sequence repair is limited to conversations with duplicate positions; other
+conversation sequences and event rows remain unchanged.
 During source reloads, Uvicorn drains existing requests and WebSockets for up
 to 10 seconds before cancelling remaining connections, so a long-lived
 session cannot leave the development API stuck in shutdown. An active chat

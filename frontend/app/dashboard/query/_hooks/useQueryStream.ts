@@ -7,7 +7,7 @@ import {
   isRetryableStreamStatus,
   isRetryableStreamTransportError,
   normalizeStreamTransportMessage,
-} from "@/app/lib/streaming/sseTransport";
+} from "@/lib/streaming/sseTransport";
 
 import { parseSseFrames, type QueryStreamEvent } from "../_lib/stream-protocol";
 
@@ -121,33 +121,64 @@ export function useQueryStream({
 
             const decoder = new TextDecoder();
             let buffer = "";
+            let pendingEvents: QueryStreamEvent[] = [];
+            let frameId: number | null = null;
 
-            while (true) {
-              const { done, value } = await reader.read();
-              if (done) {
-                break;
+            const flushPending = () => {
+              if (frameId !== null) {
+                window.cancelAnimationFrame(frameId);
+                frameId = null;
               }
-
-              buffer += decoder.decode(value, { stream: true });
-              const parsed = parseSseFrames(buffer);
-              buffer = parsed.remainder;
-              for (const event of parsed.events) {
+              if (pendingEvents.length === 0) return;
+              const batch = pendingEvents;
+              pendingEvents = [];
+              for (const event of batch) {
                 if (controller.signal.aborted) {
                   return;
                 }
-                receivedAnyEvent = true;
                 onEventRef.current(event);
               }
-            }
+            };
 
-            if (buffer.trim()) {
-              const parsed = parseSseFrames(`${buffer}\n\n`);
-              for (const event of parsed.events) {
-                if (controller.signal.aborted) {
-                  return;
+            const enqueueEvents = (events: QueryStreamEvent[]) => {
+              if (events.length === 0) return;
+              receivedAnyEvent = true;
+              pendingEvents.push(...events);
+              if (events.some((event) => event.event === "done" || event.event === "error")) {
+                flushPending();
+                return;
+              }
+              if (frameId === null) {
+                frameId = window.requestAnimationFrame(flushPending);
+              }
+            };
+
+            try {
+              while (true) {
+                const { done, value } = await reader.read();
+                if (done) {
+                  break;
                 }
-                receivedAnyEvent = true;
-                onEventRef.current(event);
+
+                buffer += decoder.decode(value, { stream: true });
+                const parsed = parseSseFrames(buffer);
+                buffer = parsed.remainder;
+                enqueueEvents(parsed.events);
+              }
+
+              if (buffer.trim()) {
+                const parsed = parseSseFrames(`${buffer}\n\n`);
+                enqueueEvents(parsed.events);
+              }
+              flushPending();
+            } finally {
+              // Preserve any complete SSE frames received just before a transport
+              // interruption. The scheduled animation frame may not run before
+              // the reader throws (for example in a throttled or background tab).
+              flushPending();
+              if (frameId !== null) {
+                window.cancelAnimationFrame(frameId);
+                frameId = null;
               }
             }
 

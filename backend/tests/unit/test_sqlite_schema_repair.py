@@ -1,5 +1,6 @@
 import pytest
 from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.exc import IntegrityError
 
 from app.platform.database.sqlite_compat import repair_local_schema_drift
 
@@ -75,4 +76,53 @@ def test_repair_local_schema_drift_adds_team_task_write_scopes() -> None:
             text("SELECT id, title, write_scopes FROM deepspace_team_tasks")
         ).one()
     assert tuple(row) == ("task-1", "Keep me", "[]")
+    assert repair_local_schema_drift(engine) is False
+
+
+def test_repair_local_schema_drift_repairs_duplicate_session_sequences_and_guards_future_writes() -> (
+    None
+):
+    engine = create_engine("sqlite://")
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "CREATE TABLE deepspace_session_events ("
+                "id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL, seq INTEGER NOT NULL, "
+                "created_at TEXT NOT NULL)"
+            )
+        )
+        connection.execute(
+            text(
+                "CREATE INDEX ix_deepspace_session_events_seq " "ON deepspace_session_events (seq)"
+            )
+        )
+        connection.execute(
+            text(
+                "INSERT INTO deepspace_session_events (id, conversation_id, seq, created_at) "
+                "VALUES ('later', 'conversation-a', 4, '2026-01-02'), "
+                "('earlier', 'conversation-a', 4, '2026-01-01'), "
+                "('untouched', 'conversation-b', 7, '2026-01-03')"
+            )
+        )
+
+    assert repair_local_schema_drift(engine) is True
+    with engine.connect() as connection:
+        sequences = connection.execute(
+            text("SELECT id, seq FROM deepspace_session_events " "ORDER BY conversation_id, seq")
+        ).all()
+        assert sequences == [("earlier", 1), ("later", 2), ("untouched", 7)]
+
+    indexes = {
+        index["name"]: index for index in inspect(engine).get_indexes("deepspace_session_events")
+    }
+    assert indexes["uq_deepspace_session_events_conversation_seq"]["unique"] == 1
+    assert "ix_deepspace_session_events_seq" not in indexes
+    with engine.connect() as connection:
+        with pytest.raises(IntegrityError):
+            connection.execute(
+                text(
+                    "INSERT INTO deepspace_session_events (id, conversation_id, seq, created_at) "
+                    "VALUES ('duplicate', 'conversation-a', 1, '2026-01-04')"
+                )
+            )
     assert repair_local_schema_drift(engine) is False

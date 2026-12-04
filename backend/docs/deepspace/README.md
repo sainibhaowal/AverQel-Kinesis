@@ -97,6 +97,7 @@ for** section names those boundaries and the checks that provide evidence.
 | 71 | [Reasoning Capability Discovery](71-reasoning-capability-discovery.md) | Per-model metadata, durable cache, provider defaults, and native effort serialization. |
 | 72 | [Auto-Formatter, MCP Events, Worktrees & Voice](72-formatter-mcp-events-worktree-voice.md) | Post-edit formatting, live MCP events, git worktree isolation, and voice dictation. |
 | 73 | [Media Gen, Multi-File Patch, Persistent PTYs & Figma](73-media-patch-pty-figma-renderers.md) | Image/video generation, `apply_patch`, daemonized PTYs, inline renderers, and Figma plugin. |
+| 74 | [Provider Health and Request Metrics](74-provider-health-request-metrics.md) | Recorded request counts, failure rates, latency percentiles, and realtime refresh behavior. |
 
 ## Where to start
 

@@ -17,11 +17,19 @@ describe("query thread reducer", () => {
     expect(submitted.messages[1].status).toBe("streaming");
     expect(submitted.activeAssistantId).toBe(submitted.messages[1].id);
 
-    const withDelta = queryThreadReducer(submitted, {
+    const withFirstDelta = queryThreadReducer(submitted, {
       type: "stream_event",
-      event: { event: "delta", data: { text: "Hello" } },
+      event: { event: "delta", data: { text: "Hel" } },
+    });
+    expect(withFirstDelta.messages[1].content).toBe("Hel");
+    expect(withFirstDelta.isStreaming).toBe(true);
+
+    const withDelta = queryThreadReducer(withFirstDelta, {
+      type: "stream_event",
+      event: { event: "delta", data: { text: "lo" } },
     });
     expect(withDelta.messages[1].content).toBe("Hello");
+    expect(withDelta.isStreaming).toBe(true);
 
     const withFollowups = queryThreadReducer(withDelta, {
       type: "stream_event",
@@ -116,7 +124,7 @@ describe("query thread reducer", () => {
     expect(state.messages[1].status).toBe("ready");
   });
 
-  it("stores streamed thinking content separately from the final answer", () => {
+  it("stores streamed thinking content for the visible investigation timeline", () => {
     let state = queryThreadReducer(initialQueryThreadState, {
       type: "submit_query",
       query: "think about this",
@@ -136,6 +144,113 @@ describe("query thread reducer", () => {
     expect(state.messages[1].content).toBe("Final answer");
   });
 
+  it("upserts Query agent events by id and preserves their order", () => {
+    let state = queryThreadReducer(initialQueryThreadState, {
+      type: "submit_query",
+      query: "investigate the refund policy",
+    });
+
+    state = queryThreadReducer(state, {
+      type: "stream_event",
+      event: {
+        event: "agent_event",
+        data: {
+          id: "tool_1",
+          sequence: 2,
+          kind: "tool_call",
+          status: "running",
+          title: "Preparing search_documents",
+          tool_name: "search_documents",
+          tool_input: '{"query":"refund"}',
+        } as never,
+      },
+    });
+    state = queryThreadReducer(state, {
+      type: "stream_event",
+      event: {
+        event: "agent_event",
+        data: {
+          id: "think_1",
+          sequence: 1,
+          kind: "thinking",
+          status: "completed",
+          title: "Thinking · Step 1",
+          detail: "The policy is likely in the handbook.",
+        } as never,
+      },
+    });
+    state = queryThreadReducer(state, {
+      type: "stream_event",
+      event: {
+        event: "agent_event",
+        data: {
+          id: "tool_1",
+          sequence: 2,
+          kind: "tool_call",
+          status: "completed",
+          title: "Searched documents",
+          tool_name: "search_documents",
+          tool_input: '{"query":"refund"}',
+          tool_output: "Found 4 scoped evidence chunks",
+          duration_ms: 120,
+        } as never,
+      },
+    });
+
+    expect(state.messages[1].agentEvents).toHaveLength(2);
+    expect(state.messages[1].agentEvents!.map((event) => event.id)).toEqual(["think_1", "tool_1"]);
+    expect(state.messages[1].agentEvents![1]).toMatchObject({
+      status: "completed",
+      title: "Searched documents",
+      toolOutput: "Found 4 scoped evidence chunks",
+      durationMs: 120,
+    });
+    expect(state.messages[1].thinkingContent).toBe("The policy is likely in the handbook.");
+  });
+
+  it("restores persisted agent events and metrics from history", () => {
+    const state = queryThreadReducer(initialQueryThreadState, {
+      type: "load_history",
+      conversationId: "conversation-1",
+      messages: [
+        {
+          id: "assistant-1",
+          role: "assistant",
+          content: "Answer",
+          created_at: "2026-01-01T00:00:00Z",
+          metadata_json: {
+            agent_events: [
+              {
+                id: "answer_1",
+                sequence: 1,
+                kind: "answer",
+                status: "completed",
+                title: "Answer ready",
+                detail: "Generated 6 characters with 1 citation(s).",
+              },
+            ],
+            metrics: {
+              modelName: "test-model",
+              providerType: "openai",
+              completionTokens: 6,
+              ttftMs: 400,
+              agenticMode: "native_tools",
+            },
+          },
+        },
+      ],
+    });
+
+    expect(state.messages[0].agentEvents).toHaveLength(1);
+    expect(state.messages[0].agentEvents![0].kind).toBe("answer");
+    expect(state.messages[0].metrics).toMatchObject({
+      modelName: "test-model",
+      completionTokens: 6,
+      ttftMs: 400,
+      agenticMode: "native_tools",
+    });
+  });
+
   it("stores streamed status history, files, and output payloads", () => {
     let state = queryThreadReducer(initialQueryThreadState, {
       type: "submit_query",
@@ -146,7 +261,15 @@ describe("query thread reducer", () => {
       type: "stream_event",
       event: {
         event: "status",
-        data: { label: "Answering", state: "running", detail: "Drafting response" },
+        data: {
+          code: "query_rag_tool_1",
+          label: "Semantic and embedding search",
+          state: "running",
+          detail: "Searching the current scope",
+          activity_kind: "tool",
+          tool_name: "search_documents",
+          tool_request: '{"query":"refund policy"}',
+        },
       },
     });
     state = queryThreadReducer(state, {
@@ -173,12 +296,15 @@ describe("query thread reducer", () => {
         timestamp: expect.any(String),
       },
       {
-        code: undefined,
-        label: "Answering",
+        code: "query_rag_tool_1",
+        label: "Semantic and embedding search",
         state: "running",
-        detail: "Drafting response",
+        detail: "Searching the current scope",
         timestamp: undefined,
         durationMs: undefined,
+        activityKind: "tool",
+        toolName: "search_documents",
+        toolRequest: '{"query":"refund policy"}',
       },
     ]);
     expect(state.messages[1].files).toEqual([
@@ -410,6 +536,17 @@ describe("query thread reducer", () => {
           content: "fallback plain text",
           created_at: new Date().toISOString(),
           metadata_json: {
+            status_history: [
+              {
+                code: "query_rag_tool_1",
+                label: "Semantic and embedding search",
+                state: "completed",
+                activity_kind: "tool",
+                tool_name: "search_documents",
+                tool_request: '{"query":"refund policy"}',
+                tool_result: "Found 2 scoped chunks",
+              },
+            ],
             structured_answer: {
               key_findings: ["First point", "Second point"],
               detailed_analysis: "",
@@ -447,6 +584,11 @@ describe("query thread reducer", () => {
     expect(state.messages[0].blocks[0]).toMatchObject({
       type: "card",
       title: "Key Findings",
+    });
+    expect(state.messages[0].statusHistory[0]).toMatchObject({
+      activityKind: "tool",
+      toolName: "search_documents",
+      toolResult: "Found 2 scoped chunks",
     });
   });
 });

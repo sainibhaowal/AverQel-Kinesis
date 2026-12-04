@@ -235,6 +235,7 @@ function normalizeMarkdownText(
   options?: { streaming?: boolean; skipLastLineStrongRepair?: boolean },
 ): string {
   const skipLastLineStrongRepair = Boolean(options?.skipLastLineStrongRepair);
+  const omitPartialLastRow = Boolean(options?.streaming);
   const rawLines = content
     .replace(/<br\s*\/?\s*>/gi, "\n")
     .replace(/([^#\n])(#{1,6}\s)/g, "$1\n\n$2")
@@ -261,14 +262,16 @@ function normalizeMarkdownText(
     if (repairedCitations.length > 1) return repairedCitations;
     const repairedListLine = repairCompactOrderedListLine(line);
     if (repairedListLine.length > 1) return repairedListLine;
-    if (!line.trim().startsWith("|") || recoverCompactTable(line)) return [line];
+    if (!line.trim().startsWith("|") || recoverCompactTable(line, omitPartialLastRow)) {
+      return [line];
+    }
     return normalizeCompactPipeLine(line).split("\n");
   });
   const normalizedLines: string[] = [];
 
   for (let index = 0; index < lines.length; ) {
     const line = lines[index]!;
-    const recoveredTable = recoverCompactTable(line);
+    const recoveredTable = recoverCompactTable(line, omitPartialLastRow);
     if (recoveredTable) {
       if (normalizedLines.length && normalizedLines[normalizedLines.length - 1]?.trim()) {
         normalizedLines.push("");
@@ -528,7 +531,7 @@ function normalizeCompactPipeLine(line: string): string {
   );
 }
 
-function recoverCompactTable(line: string): string | null {
+function recoverCompactTable(line: string, omitPartialLastRow = false): string | null {
   if (!line.trim().startsWith("|")) return null;
 
   const cells = pipeCells(line);
@@ -557,7 +560,7 @@ function recoverCompactTable(line: string): string | null {
         /^\d+$/.test(remainder[rowIndex * indexedRowWidth] ?? ""),
       ).every(Boolean);
     if (indexedRows) rowWidth = indexedRowWidth;
-    else return null;
+    else if (!omitPartialLastRow) return null;
   }
 
   const outputHeader = indexedRows ? ["#", ...header] : header;
@@ -565,7 +568,10 @@ function recoverCompactTable(line: string): string | null {
     `| ${outputHeader.join(" | ")} |`,
     `| ${outputHeader.map(() => "---").join(" | ")} |`,
   ];
-  for (let index = 0; index < remainder.length; index += rowWidth) {
+  const visibleRemainderLength = omitPartialLastRow
+    ? remainder.length - (remainder.length % rowWidth)
+    : remainder.length;
+  for (let index = 0; index < visibleRemainderLength; index += rowWidth) {
     const row = remainder.slice(index, index + rowWidth);
     rows.push(`| ${row.join(" | ")} |`);
   }

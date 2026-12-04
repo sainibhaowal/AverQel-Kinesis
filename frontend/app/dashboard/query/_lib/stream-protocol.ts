@@ -15,19 +15,25 @@ export function estimateTokens(text: string): number {
 
 export interface MessageMetrics {
   tokensPerSec?: number;
+  promptTokens?: number;
   totalTokens?: number;
+  completionTokens?: number;
+  reasoningTokens?: number;
+  tokenUsageSource?: "provider" | "estimated" | string;
   ttftMs?: number;
   modelName?: string;
   providerType?: string;
   activeTools?: string[];
   startedAt?: string;
   firstTokenAt?: string;
+  durationMs?: number;
   contextLimit?: number;
   contextLimitSource?: string | null;
   contextUsedTokens?: number;
   contextRemainingTokens?: number;
   contextUsage?: number;
   phase?: string;
+  agenticMode?: "native_tools" | "degraded_retrieval" | string;
   latencyTimeline?: Array<{
     label: string;
     atMs: number;
@@ -287,6 +293,43 @@ export interface QueryStatusEntry {
   detail?: string;
   timestamp?: string;
   durationMs?: number;
+  activityKind?: "commentary" | "tool" | "agent";
+  toolName?: string;
+  toolRequest?: string;
+  toolResult?: string;
+  toolCallId?: string;
+  agentId?: string;
+  parentToolCallId?: string;
+}
+
+export type QueryAgentEventKind =
+  | "turn_start"
+  | "thinking"
+  | "tool_call"
+  | "tool_result"
+  | "agent_start"
+  | "agent_end"
+  | "answer"
+  | "error";
+
+export interface QueryAgentEvent {
+  id: string;
+  sequence: number;
+  kind: QueryAgentEventKind;
+  status: "pending" | "running" | "completed" | "error";
+  title: string;
+  detail?: string;
+  toolName?: string;
+  toolInput?: string;
+  toolOutput?: string;
+  toolCallId?: string;
+  agentId?: string;
+  parentAgentId?: string;
+  parentToolCallId?: string;
+  startedAt?: string;
+  completedAt?: string;
+  durationMs?: number;
+  metadata?: Record<string, unknown>;
 }
 
 export type QueryStreamEvent =
@@ -302,6 +345,7 @@ export type QueryStreamEvent =
         cached: boolean;
         query_type?: string;
         source_count?: number;
+        search_degraded?: boolean;
         model_name?: string;
         provider_type?: string;
       };
@@ -322,6 +366,7 @@ export type QueryStreamEvent =
       };
     }
   | { event: "thinking"; data: { text: string } }
+  | { event: "agent_event"; data: QueryAgentEvent }
   | { event: "delta"; data: { text: string } }
   | {
       event: "replace";
@@ -341,6 +386,13 @@ export type QueryStreamEvent =
         detail?: string;
         timestamp?: string;
         duration_ms?: number;
+        activity_kind?: "commentary" | "tool" | "agent";
+        tool_name?: string;
+        tool_request?: string;
+        tool_result?: string;
+        tool_call_id?: string;
+        agent_id?: string;
+        parent_tool_call_id?: string;
       };
     }
   | {
@@ -399,6 +451,8 @@ export interface QueryThreadMessageVersion {
   followups: string[];
   /** Persisted stream lifecycle entries such as search, answer, and follow-up stages. */
   statusHistory: QueryStatusEntry[];
+  /** Query-owned ordered agent timeline: thinking, tools, and child researchers. */
+  agentEvents?: QueryAgentEvent[];
   /** Explicit generated file outputs emitted by the backend stream or restored from history. */
   output: Array<Record<string, unknown>>;
   /** Explicit generated file links emitted by the backend stream or restored from history. */
@@ -407,6 +461,7 @@ export interface QueryThreadMessageVersion {
   confidence?: number;
   traceId?: string;
   cached?: boolean;
+  searchDegraded?: boolean;
   structured?: StructuredAnswerShape | null;
   error?: { code: string; message: string } | null;
   status: "ready" | "streaming" | "error";
@@ -440,6 +495,8 @@ export interface QueryThreadMessage {
   followups: string[];
   /** Persisted stream lifecycle entries such as search, answer, and follow-up stages. */
   statusHistory: QueryStatusEntry[];
+  /** Query-owned ordered agent timeline: thinking, tools, and child researchers. */
+  agentEvents?: QueryAgentEvent[];
   /** Explicit generated output metadata emitted by the backend stream or restored from history. */
   output: Array<Record<string, unknown>>;
   /** Explicit generated file links emitted by the backend stream or restored from history. */
@@ -448,6 +505,7 @@ export interface QueryThreadMessage {
   confidence?: number;
   traceId?: string;
   cached?: boolean;
+  searchDegraded?: boolean;
   structured?: StructuredAnswerShape | null;
   error?: { code: string; message: string } | null;
   metrics?: MessageMetrics;

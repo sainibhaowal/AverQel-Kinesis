@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import DeepSpaceThread from "@/app/dashboard/deepspace/_components/DeepSpaceThread";
 
@@ -163,7 +163,9 @@ describe("DeepSpaceThread virtualization", () => {
     );
 
     expect(screen.queryByText(/^Message 1$/)).not.toBeInTheDocument();
-    expect(screen.getByText(/^Message 31$/)).toBeInTheDocument();
+    expect(screen.queryByText(/^Message 36$/)).not.toBeInTheDocument();
+    expect(screen.getByText(/^Message 37$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Message 39$/)).toBeInTheDocument();
     expect(screen.queryByText(/^Message 80$/)).not.toBeInTheDocument();
   });
 
@@ -194,7 +196,7 @@ describe("DeepSpaceThread virtualization", () => {
     expect(screen.queryByText(/^Message 1$/)).not.toBeInTheDocument();
   });
 
-  it("keeps the complete thread in a stable layout while an answer streams", () => {
+  it("keeps the active answer mounted while streaming, then resumes virtualization", () => {
     const messages = Array.from({ length: 80 }, (_, index) => ({
       id: `stream-msg-${index + 1}`,
       role: "assistant" as const,
@@ -204,7 +206,7 @@ describe("DeepSpaceThread virtualization", () => {
       status: (index === 79 ? "streaming" : "ready") as "streaming" | "ready",
     }));
 
-    render(
+    const { rerender } = render(
       <DeepSpaceThread
         messages={messages}
         emptyPrompts={[]}
@@ -215,10 +217,25 @@ describe("DeepSpaceThread virtualization", () => {
     );
 
     expect(screen.getByText(/^Message 1$/)).toBeInTheDocument();
+    expect(screen.getByText(/^Message 39$/)).toBeInTheDocument();
     expect(screen.getByText(/^Message 80$/)).toBeInTheDocument();
+
+    rerender(
+      <DeepSpaceThread
+        messages={messages.map((message) => ({ ...message, status: "ready" as const }))}
+        emptyPrompts={[]}
+        scrollMetrics={{ scrollTop: 7000, viewportHeight: 900 }}
+        onPromptSelect={() => {}}
+        onInsertLatestAnswer={() => {}}
+      />,
+    );
+
+    expect(screen.queryByText(/^Message 1$/)).not.toBeInTheDocument();
+    expect(screen.getByText(/^Message 39$/)).toBeInTheDocument();
+    expect(screen.queryByText(/^Message 80$/)).not.toBeInTheDocument();
   });
 
-  it("keeps agent timelines in the normal flow while scrolling", () => {
+  it("virtualizes agent timelines to viewport plus 2 overscan rows until scrolled back", () => {
     const messages = Array.from({ length: 80 }, (_, index) => ({
       id: `agent-msg-${index + 1}`,
       role: "assistant" as const,
@@ -237,7 +254,7 @@ describe("DeepSpaceThread virtualization", () => {
       ],
     }));
 
-    render(
+    const { rerender } = render(
       <DeepSpaceThread
         messages={messages}
         emptyPrompts={[]}
@@ -247,8 +264,62 @@ describe("DeepSpaceThread virtualization", () => {
       />,
     );
 
+    expect(screen.queryByText(/^Agent message 1$/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Agent message 80$/)).not.toBeInTheDocument();
+
+    // Scroll back to top: row 1 mounts again
+    rerender(
+      <DeepSpaceThread
+        messages={messages}
+        emptyPrompts={[]}
+        scrollMetrics={{ scrollTop: 0, viewportHeight: 900 }}
+        onPromptSelect={() => {}}
+        onInsertLatestAnswer={() => {}}
+      />,
+    );
+
     expect(screen.getByText(/^Agent message 1$/)).toBeInTheDocument();
-    expect(screen.getByText(/^Agent message 80$/)).toBeInTheDocument();
+    expect(screen.queryByText(/^Agent message 80$/)).not.toBeInTheDocument();
+  });
+
+  it("triggers automatic 200px-from-top history paging only within threshold", () => {
+    const onLoadOlderHistory = vi.fn();
+    const messages = Array.from({ length: 28 }, (_, index) => ({
+      id: `paged-msg-${index + 1}`,
+      role: "assistant" as const,
+      content: `Paged ${index + 1}`,
+      rawContent: `Paged ${index + 1}`,
+      createdAt: new Date().toISOString(),
+      status: "ready" as const,
+    }));
+
+    const { rerender } = render(
+      <DeepSpaceThread
+        messages={messages}
+        emptyPrompts={[]}
+        scrollMetrics={{ scrollTop: 500, viewportHeight: 900 }}
+        hasMoreHistory
+        onLoadOlderHistory={onLoadOlderHistory}
+        onPromptSelect={() => {}}
+        onInsertLatestAnswer={() => {}}
+      />,
+    );
+
+    expect(onLoadOlderHistory).not.toHaveBeenCalled();
+
+    rerender(
+      <DeepSpaceThread
+        messages={messages}
+        emptyPrompts={[]}
+        scrollMetrics={{ scrollTop: 200, viewportHeight: 900 }}
+        hasMoreHistory
+        onLoadOlderHistory={onLoadOlderHistory}
+        onPromptSelect={() => {}}
+        onInsertLatestAnswer={() => {}}
+      />,
+    );
+
+    expect(onLoadOlderHistory).toHaveBeenCalledTimes(1);
   });
 
   it("hides the response indicator as soon as any streamed progress begins", () => {

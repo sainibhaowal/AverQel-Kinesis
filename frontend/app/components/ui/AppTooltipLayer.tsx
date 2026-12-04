@@ -21,13 +21,6 @@ function removeNativeTitleAttribute(element: Element) {
   element.removeAttribute("title");
 }
 
-function processNativeTitles(root: ParentNode) {
-  if (root instanceof Element && root.hasAttribute("title")) {
-    moveNativeTitleToTooltip(root);
-  }
-  root.querySelectorAll("[title]").forEach(moveNativeTitleToTooltip);
-}
-
 function clearManagedTitle(element: Element) {
   const managedLabel = element.getAttribute("data-averqel-tooltip");
   if (element.getAttribute("data-averqel-native-title") !== "true") return;
@@ -253,21 +246,16 @@ export default function AppTooltipLayer() {
 
     const observer = new MutationObserver((mutations) => {
       for (const mutation of mutations) {
-        if (mutation.type === "attributes" && mutation.target instanceof Element) {
-          if (
-            !mutation.target.hasAttribute("title") &&
-            pendingManagedTitleRemovals.has(mutation.target)
-          ) {
-            pendingManagedTitleRemovals.delete(mutation.target);
-          } else if (!mutation.target.hasAttribute("title")) {
-            clearManagedTitle(mutation.target);
-          } else {
-            moveNativeTitleToTooltip(mutation.target);
-          }
-        } else if (mutation.type === "childList") {
-          mutation.addedNodes.forEach((node) => {
-            if (node instanceof Element) processNativeTitles(node);
-          });
+        if (mutation.type !== "attributes" || !(mutation.target instanceof Element)) continue;
+        if (
+          !mutation.target.hasAttribute("title") &&
+          pendingManagedTitleRemovals.has(mutation.target)
+        ) {
+          pendingManagedTitleRemovals.delete(mutation.target);
+        } else if (!mutation.target.hasAttribute("title")) {
+          clearManagedTitle(mutation.target);
+        } else {
+          moveNativeTitleToTooltip(mutation.target);
         }
       }
 
@@ -281,11 +269,9 @@ export default function AppTooltipLayer() {
       }
     });
 
-    processNativeTitles(document.documentElement);
     observer.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ["title"],
-      childList: true,
       subtree: true,
     });
     document.addEventListener("pointerover", onPointerOver);

@@ -19,7 +19,7 @@
     "pretest": "bash ./scripts/ensure-runtime-dirs.sh",
     "test": "vitest run",
     "e2e": "playwright test",
-    "e2e:smoke": "playwright test homepage.spec.ts profile-onboarding.spec.ts dashboard-route-matrix.spec.ts",
+    "e2e:smoke": "playwright test login-brand.spec.ts profile-onboarding.spec.ts dashboard-route-matrix.spec.ts",
     "e2e:deepspace": "playwright test --grep 'DeepSpace'",
     "e2e:documents": "playwright test documents-hub-workflows.spec.ts",
     "e2e:debug": "playwright test --headed --trace on",

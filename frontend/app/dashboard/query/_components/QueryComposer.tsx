@@ -24,6 +24,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import ProviderLogo from "@/app/components/providers/ProviderLogo";
 import { fetchWithAuth } from "@/lib/api";
 import { MAX_QUERY_ATTACHMENTS } from "../_lib/query-limits";
+import PastedTextChip, { type PastedTextBlock } from "./PastedTextChip";
 
 export interface QueryComposerAttachment {
   id: string;
@@ -66,7 +67,7 @@ interface QueryComposerProps {
   onCollectionChange: (value: string) => void;
   onToggleFilters: () => void;
   onThinkingChange: (value: boolean) => void;
-  onSubmit: (attachments: QueryComposerAttachment[]) => void;
+  onSubmit: (attachments: QueryComposerAttachment[], queryOverride?: string) => void;
   onStop: () => void;
   modelName?: string | null;
   selectedProviderId?: string | null;
@@ -276,11 +277,24 @@ export default function QueryComposer({
   const queueFull =
     (requestActive || queuePaused || queueItems.length > 0) &&
     queueItems.length >= MAX_QUERY_QUEUE_ITEMS;
+  const [pastedBlocks, setPastedBlocks] = useState<PastedTextBlock[]>([]);
   const canSubmit =
-    Boolean(query.trim()) &&
+    Boolean(query.trim() || pastedBlocks.length > 0) &&
     !attachmentsBusy &&
     readyAttachments.length === attachments.length &&
     !queueFull;
+
+  const submitComposer = () => {
+    if (!canSubmit) return;
+    if (pastedBlocks.length === 0) {
+      onSubmit(readyAttachments);
+      return;
+    }
+    const combinedPasted = pastedBlocks.map((block) => block.text).join("\n\n");
+    const combinedQuery = query.trim() ? `${combinedPasted}\n\n${query.trim()}` : combinedPasted;
+    setPastedBlocks([]);
+    onSubmit(readyAttachments, combinedQuery.slice(0, 4000));
+  };
   const modelSelectionLocked = requestActive || queueItems.length > 0 || queuePaused;
 
   return (
@@ -380,14 +394,50 @@ export default function QueryComposer({
           </div>
         ) : null}
 
+        {pastedBlocks.length > 0 ? (
+          <div className="mb-2 flex flex-wrap gap-1.5 px-1" aria-label="Pasted text snippets">
+            {pastedBlocks.map((block) => (
+              <PastedTextChip
+                key={block.id}
+                block={block}
+                onExpandToInput={(id) => {
+                  const target = pastedBlocks.find((item) => item.id === id);
+                  if (!target) return;
+                  setPastedBlocks((current) => current.filter((item) => item.id !== id));
+                  const next = query.trim() ? `${target.text}\n\n${query}` : target.text;
+                  onQueryChange(next.slice(0, 4000));
+                }}
+                onRemove={(id) =>
+                  setPastedBlocks((current) => current.filter((item) => item.id !== id))
+                }
+              />
+            ))}
+          </div>
+        ) : null}
+
         <textarea
           ref={textareaRef}
           value={query}
           onChange={(event) => onQueryChange(event.target.value.slice(0, 4000))}
+          onPaste={(event) => {
+            const pasted = event.clipboardData?.getData("text/plain") ?? "";
+            const lines = pasted ? pasted.split(/\r?\n/).length : 0;
+            if (pasted.length >= 800 || lines >= 12) {
+              event.preventDefault();
+              setPastedBlocks((current) => [
+                ...current,
+                {
+                  id: `paste-${Date.now()}-${current.length + 1}`,
+                  text: pasted.slice(0, 4000),
+                  lineCount: lines,
+                },
+              ]);
+            }
+          }}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
               event.preventDefault();
-              if (canSubmit) onSubmit(readyAttachments);
+              submitComposer();
             }
           }}
           placeholder="Ask a question about your documents..."
@@ -764,7 +814,7 @@ export default function QueryComposer({
             ) : null}
             <motion.button
               type="button"
-              onClick={() => onSubmit(readyAttachments)}
+              onClick={submitComposer}
               disabled={!canSubmit}
               aria-label={requestActive ? "Queue query" : "Send query"}
               title={

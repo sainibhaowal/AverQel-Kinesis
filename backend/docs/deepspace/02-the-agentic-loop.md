@@ -86,6 +86,11 @@ The model-round count itself is informational unless `deepspace_agent_max_steps`
 5. **Record.** `tool/call` is written before the call runs, and `tool/result` is written after it ends, with the status and the duration.
 6. **Feed back.** The results are appended to the conversation as tool messages.
 
+If the model repeats an identical tool call beyond its duplicate threshold, the
+repeated call is denied and the turn switches to a text-only summary. The model
+receives a duplicate-call notice, not the maximum-step notice; earlier
+successful tool results remain available in the conversation.
+
 The phase ends with a `step/end` event, and the loop returns to phase 2 unless the turn is finished.
 
 ### Phase 4: settle the turn

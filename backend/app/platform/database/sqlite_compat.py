@@ -159,6 +159,59 @@ def repair_local_schema_drift(engine: Any) -> bool:
                 )
             changed = True
 
+    if inspector.has_table("deepspace_session_events"):
+        event_indexes = {
+            index["name"]: index for index in inspector.get_indexes("deepspace_session_events")
+        }
+        event_unique_constraints = inspector.get_unique_constraints("deepspace_session_events")
+        has_sequence_guard = any(
+            constraint.get("column_names") == ["conversation_id", "seq"]
+            for constraint in event_unique_constraints
+        ) or bool(
+            event_indexes.get("uq_deepspace_session_events_conversation_seq", {}).get("unique")
+        )
+        with engine.begin() as connection:
+            duplicate_conversations = connection.execute(
+                text(
+                    "SELECT conversation_id "
+                    "FROM deepspace_session_events "
+                    "GROUP BY conversation_id, seq "
+                    "HAVING COUNT(*) > 1"
+                )
+            ).all()
+            if duplicate_conversations:
+                connection.execute(
+                    text(
+                        "WITH ranked_events AS ("
+                        " SELECT id, ROW_NUMBER() OVER ("
+                        "  PARTITION BY conversation_id ORDER BY seq, created_at, id"
+                        " ) AS repaired_seq"
+                        " FROM deepspace_session_events"
+                        " WHERE conversation_id IN ("
+                        "  SELECT conversation_id FROM deepspace_session_events"
+                        "  GROUP BY conversation_id, seq HAVING COUNT(*) > 1"
+                        " )"
+                        ") UPDATE deepspace_session_events"
+                        " SET seq = ranked_events.repaired_seq"
+                        " FROM ranked_events"
+                        " WHERE deepspace_session_events.id = ranked_events.id"
+                    )
+                )
+                changed = True
+
+            if not has_sequence_guard:
+                connection.execute(
+                    text(
+                        "CREATE UNIQUE INDEX uq_deepspace_session_events_conversation_seq "
+                        "ON deepspace_session_events (conversation_id, seq)"
+                    )
+                )
+                changed = True
+
+            if "ix_deepspace_session_events_seq" in event_indexes:
+                connection.execute(text("DROP INDEX ix_deepspace_session_events_seq"))
+                changed = True
+
     return changed
 
 

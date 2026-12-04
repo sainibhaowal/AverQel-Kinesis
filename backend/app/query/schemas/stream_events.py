@@ -252,6 +252,45 @@ class StreamDeltaPayload(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class StreamThinkingPayload(BaseModel):
+    text: str
+
+    model_config = ConfigDict(extra="forbid")
+
+
+class StreamAgentEventPayload(BaseModel):
+    """One Query-owned event in the ordered investigation timeline."""
+
+    id: str
+    sequence: int = 0
+    kind: Literal[
+        "turn_start",
+        "thinking",
+        "tool_call",
+        "tool_result",
+        "agent_start",
+        "agent_end",
+        "answer",
+        "error",
+    ]
+    status: Literal["pending", "running", "completed", "error"] = "running"
+    title: str
+    detail: str = ""
+    tool_name: str | None = None
+    tool_input: str | None = None
+    tool_output: str | None = None
+    tool_call_id: str | None = None
+    agent_id: str | None = None
+    parent_agent_id: str | None = None
+    parent_tool_call_id: str | None = None
+    started_at: str | None = None
+    completed_at: str | None = None
+    duration_ms: float | None = Field(default=None, ge=0.0)
+    metadata: dict[str, Any] = Field(default_factory=dict)
+
+    model_config = ConfigDict(extra="forbid")
+
+
 class StreamReplacePayload(BaseModel):
     content: str
     format: Literal["markdown", "structured"] = "markdown"

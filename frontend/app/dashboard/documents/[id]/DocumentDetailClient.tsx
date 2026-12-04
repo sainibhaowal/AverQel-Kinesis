@@ -39,7 +39,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { fetchWithAuth } from "@/lib/api";
 import { useRealtimeEvents } from "@/lib/realtime";
-import { saveDocumentContentToDeepSpace } from "@/app/lib/deepspace-document-notes";
+import { saveDocumentContentToDeepSpace } from "@/lib/deepspace-document-notes";
 import toast from "react-hot-toast";
 import Link from "next/link";
 import { averqelAlert, averqelConfirm, averqelPrompt } from "@/app/components/ui/AverQelDialogHost";

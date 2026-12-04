@@ -142,6 +142,10 @@ Feedback recorded as `feedback/given` event:
 }
 ```
 
+Feedback reads use the stored feedback UUID when it is valid. For older or
+malformed event payloads, the stable session-event row UUID is returned as the
+feedback identifier; the all-zero UUID is never fabricated as a fallback.
+
 ### UI integration
 
 The DeepSpace message actions include **Helpful**, **Needs Work**, and

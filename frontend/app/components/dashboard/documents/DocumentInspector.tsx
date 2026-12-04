@@ -28,7 +28,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { fetchWithAuth } from "@/lib/api";
-import { readApiErrorMessage } from "@/app/lib/api/documents";
+import { readApiErrorMessage } from "@/lib/api/documents";
 
 interface DocumentInspectorProps {
   isOpen: boolean;

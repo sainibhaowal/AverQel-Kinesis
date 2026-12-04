@@ -6,6 +6,7 @@ import asyncio
 import uuid
 from types import SimpleNamespace
 from typing import Any
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -139,6 +140,39 @@ def test_summarize_history_respects_disabled_and_cancel_signal() -> None:
     )
     assert out2 == history
     assert meta2 == {}
+
+
+def test_model_selection_uses_authenticated_owner_ids() -> None:
+    async def _run() -> None:
+        provider = _FakeProvider("## Objective\n- Scoped summary")
+        selection = SimpleNamespace(select=AsyncMock(return_value=provider))
+        tenant_id = uuid.uuid4()
+        user_id = uuid.uuid4()
+        settings = Settings(deepspace_compaction_llm_enabled=True, llm_model="test-model")
+
+        await summarize_history(
+            _long_history(8),
+            settings=settings,
+            model_selection=selection,
+            tenant_id=tenant_id,
+            user_id=user_id,
+        )
+
+        selection.select.assert_awaited_once_with(
+            tenant_id=tenant_id,
+            user_id=user_id,
+            task_type="summarization",
+        )
+
+        unscoped_selection = SimpleNamespace(select=AsyncMock(return_value=provider))
+        await summarize_history(
+            _long_history(8),
+            settings=settings,
+            model_selection=unscoped_selection,
+        )
+        unscoped_selection.select.assert_not_awaited()
+
+    asyncio.run(_run())
 
 
 def test_compaction_precomputer_schedules_holds_and_consumes() -> None:

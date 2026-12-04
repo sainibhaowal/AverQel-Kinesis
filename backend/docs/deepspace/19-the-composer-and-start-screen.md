@@ -56,6 +56,11 @@ The three cards are disabled until the conversation exists. A conversation
 that has not been created has no directory to list, no shell to run in, and
 no workspace for the agent to work in.
 
+The reserved zero-UUID row used to store a user's default agent preset is not
+a chat and is excluded from the visible conversation list. If the list has no
+real chats, the workspace creates a normal conversation with its own ID before
+enabling conversation tools.
+
 ### The side panel
 
 The side panel is a resizable workbench. It opens on the surface the user

@@ -28,7 +28,10 @@ it("keeps AverQel above the Kinesis word throughout shared brand components", ()
     resolve(process.cwd(), "app/components/ui/AverQelLogo.tsx"),
     "utf8",
   );
-  const titleBar = readFileSync(resolve(process.cwd(), "components/layout/TitleBar.tsx"), "utf8");
+  const titleBar = readFileSync(
+    resolve(process.cwd(), "app/components/layout/TitleBar.tsx"),
+    "utf8",
+  );
   const docsShell = readFileSync(
     resolve(process.cwd(), "app/documentation/_components/DocsShell.tsx"),
     "utf8",

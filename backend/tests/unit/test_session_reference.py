@@ -5,6 +5,7 @@ from __future__ import annotations
 import dataclasses
 import uuid
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
@@ -185,6 +186,61 @@ class TestSessionReferenceServiceNonDB:
         assert str(source_id)[:8] in context
         assert "turn 1" in context
 
+    def test_snapshot_event_lookup_requires_and_uses_authenticated_owner(self) -> None:
+        tenant_id = uuid.uuid4()
+        user_id = uuid.uuid4()
+        conversation_id = uuid.uuid4()
+        conversation = SimpleNamespace(
+            id=conversation_id,
+            kind="deepspace",
+            tenant_id=tenant_id,
+            user_id=user_id,
+        )
+        db = MagicMock()
+        db.execute.return_value.scalar_one_or_none.return_value = conversation
+        service = SessionReferenceService(db)
+        service.event_store.events = MagicMock(return_value=[])
+
+        assert (
+            service.create_snapshot_ref(
+                conversation_id, turn=1, tenant_id=tenant_id, user_id=user_id
+            )
+            is None
+        )
+        service.event_store.events.assert_called_once_with(
+            tenant_id=tenant_id,
+            user_id=user_id,
+            conversation_id=conversation_id,
+            limit=2000,
+        )
+
+    def test_cross_session_reference_rejects_conversation_not_owned_by_caller(self) -> None:
+        tenant_id = uuid.uuid4()
+        user_id = uuid.uuid4()
+        db = MagicMock()
+        db.execute.return_value.scalar_one_or_none.return_value = None
+        service = SessionReferenceService(db)
+
+        with pytest.raises(ValueError, match="Conversation not found"):
+            service.create_cross_session_reference(
+                uuid.uuid4(), uuid.uuid4(), source_turn=1, tenant_id=tenant_id, user_id=user_id
+            )
+
+    def test_reference_lookup_is_scoped_to_tenant_and_user(self) -> None:
+        tenant_id = uuid.uuid4()
+        user_id = uuid.uuid4()
+        db = MagicMock()
+        db.execute.return_value.scalar_one_or_none.return_value = None
+        service = SessionReferenceService(db)
+
+        assert (
+            service.resolve_reference("reference-1", tenant_id=tenant_id, user_id=user_id) is None
+        )
+
+        statement = db.execute.call_args.args[0]
+        assert tenant_id in statement.compile().params.values()
+        assert user_id in statement.compile().params.values()
+
 
 class TestCreateSessionReferenceService:
     """Tests for the factory function."""
@@ -234,7 +290,3 @@ class TestDataclassImmutability:
 
         with pytest.raises(dataclasses.FrozenInstanceError):
             reference.access_count = 1
-
-
-if __name__ == "__main__":
-    pytest.main([__file__, "-v"])

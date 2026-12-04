@@ -8,6 +8,7 @@ import {
   type CitationItem,
   type QueryHistoryMessage,
   type QueryStatusEntry,
+  type QueryAgentEvent,
   type QueryHistoryVersion,
   type QueryStreamEvent,
   type QueryThreadMessage,
@@ -98,19 +99,219 @@ function normalizeDetail(v?: string): string {
   return v ?? "";
 }
 
+function normalizeAgentEvents(value: unknown): QueryAgentEvent[] {
+  if (!Array.isArray(value)) return [];
+  const allowedKinds = new Set<QueryAgentEvent["kind"]>([
+    "turn_start",
+    "thinking",
+    "tool_call",
+    "tool_result",
+    "agent_start",
+    "agent_end",
+    "answer",
+    "error",
+  ]);
+  return value
+    .filter(
+      (entry): entry is Record<string, unknown> => typeof entry === "object" && entry !== null,
+    )
+    .map((entry, index) => {
+      const kind = typeof entry.kind === "string" ? entry.kind : "thinking";
+      const status = entry.status;
+      const metadata =
+        entry.metadata && typeof entry.metadata === "object"
+          ? (entry.metadata as Record<string, unknown>)
+          : {};
+      return {
+        id: typeof entry.id === "string" ? entry.id : `agent-event-${index}`,
+        sequence: typeof entry.sequence === "number" ? entry.sequence : index,
+        kind: allowedKinds.has(kind as QueryAgentEvent["kind"])
+          ? (kind as QueryAgentEvent["kind"])
+          : "thinking",
+        status:
+          status === "pending" ||
+          status === "running" ||
+          status === "completed" ||
+          status === "error"
+            ? (status as QueryAgentEvent["status"])
+            : "completed",
+        title: typeof entry.title === "string" ? entry.title : "Query activity",
+        detail: typeof entry.detail === "string" ? entry.detail : undefined,
+        toolName:
+          typeof entry.toolName === "string"
+            ? entry.toolName
+            : typeof entry.tool_name === "string"
+              ? entry.tool_name
+              : undefined,
+        toolInput:
+          typeof entry.toolInput === "string"
+            ? entry.toolInput
+            : typeof entry.tool_input === "string"
+              ? entry.tool_input
+              : undefined,
+        toolOutput:
+          typeof entry.toolOutput === "string"
+            ? entry.toolOutput
+            : typeof entry.tool_output === "string"
+              ? entry.tool_output
+              : undefined,
+        toolCallId:
+          typeof entry.toolCallId === "string"
+            ? entry.toolCallId
+            : typeof entry.tool_call_id === "string"
+              ? entry.tool_call_id
+              : undefined,
+        agentId:
+          typeof entry.agentId === "string"
+            ? entry.agentId
+            : typeof entry.agent_id === "string"
+              ? entry.agent_id
+              : undefined,
+        parentAgentId:
+          typeof entry.parentAgentId === "string"
+            ? entry.parentAgentId
+            : typeof entry.parent_agent_id === "string"
+              ? entry.parent_agent_id
+              : undefined,
+        parentToolCallId:
+          typeof entry.parentToolCallId === "string"
+            ? entry.parentToolCallId
+            : typeof entry.parent_tool_call_id === "string"
+              ? entry.parent_tool_call_id
+              : undefined,
+        startedAt:
+          typeof entry.startedAt === "string"
+            ? entry.startedAt
+            : typeof entry.started_at === "string"
+              ? entry.started_at
+              : undefined,
+        completedAt:
+          typeof entry.completedAt === "string"
+            ? entry.completedAt
+            : typeof entry.completed_at === "string"
+              ? entry.completed_at
+              : undefined,
+        durationMs:
+          typeof entry.durationMs === "number"
+            ? entry.durationMs
+            : typeof entry.duration_ms === "number"
+              ? entry.duration_ms
+              : undefined,
+        metadata,
+      };
+    })
+    .sort((a, b) => a.sequence - b.sequence);
+}
+
+function upsertAgentEvent(events: QueryAgentEvent[], incoming: QueryAgentEvent): QueryAgentEvent[] {
+  const index = events.findIndex((event) => event.id === incoming.id);
+  if (index === -1) {
+    return [...events, incoming].sort((a, b) => a.sequence - b.sequence);
+  }
+  const next = [...events];
+  next[index] = { ...events[index], ...incoming };
+  return next;
+}
+
+function coerceMetrics(value: unknown): QueryThreadMessageVersion["metrics"] {
+  return value && typeof value === "object"
+    ? (value as QueryThreadMessageVersion["metrics"])
+    : undefined;
+}
+
+function normalizeStatusHistory(value: unknown): QueryStatusEntry[] {
+  if (!Array.isArray(value)) return [];
+  return value
+    .filter(
+      (entry): entry is Record<string, unknown> => typeof entry === "object" && entry !== null,
+    )
+    .map((entry) => {
+      const state = entry.state;
+      return {
+        code: typeof entry.code === "string" ? entry.code : undefined,
+        label: typeof entry.label === "string" ? entry.label : "Activity",
+        state:
+          state === "pending" || state === "running" || state === "completed" || state === "error"
+            ? state
+            : "completed",
+        detail: typeof entry.detail === "string" ? entry.detail : undefined,
+        timestamp: typeof entry.timestamp === "string" ? entry.timestamp : undefined,
+        durationMs:
+          typeof entry.durationMs === "number"
+            ? entry.durationMs
+            : typeof entry.duration_ms === "number"
+              ? entry.duration_ms
+              : undefined,
+        activityKind:
+          entry.activityKind === "tool" ||
+          entry.activityKind === "commentary" ||
+          entry.activityKind === "agent"
+            ? entry.activityKind
+            : entry.activity_kind === "tool" ||
+                entry.activity_kind === "commentary" ||
+                entry.activity_kind === "agent"
+              ? entry.activity_kind
+              : undefined,
+        toolName:
+          typeof entry.toolName === "string"
+            ? entry.toolName
+            : typeof entry.tool_name === "string"
+              ? entry.tool_name
+              : undefined,
+        toolRequest:
+          typeof entry.toolRequest === "string"
+            ? entry.toolRequest
+            : typeof entry.tool_request === "string"
+              ? entry.tool_request
+              : undefined,
+        toolResult:
+          typeof entry.toolResult === "string"
+            ? entry.toolResult
+            : typeof entry.tool_result === "string"
+              ? entry.tool_result
+              : undefined,
+        toolCallId:
+          typeof entry.toolCallId === "string"
+            ? entry.toolCallId
+            : typeof entry.tool_call_id === "string"
+              ? entry.tool_call_id
+              : undefined,
+        agentId:
+          typeof entry.agentId === "string"
+            ? entry.agentId
+            : typeof entry.agent_id === "string"
+              ? entry.agent_id
+              : undefined,
+        parentToolCallId:
+          typeof entry.parentToolCallId === "string"
+            ? entry.parentToolCallId
+            : typeof entry.parent_tool_call_id === "string"
+              ? entry.parent_tool_call_id
+              : undefined,
+      };
+    });
+}
+
 function appendStatusEntry(
   history: QueryThreadMessageVersion["statusHistory"],
   entry: QueryStatusEntry,
 ): QueryThreadMessageVersion["statusHistory"] {
-  const last = history[history.length - 1];
-  if (
-    last &&
-    (last.code ?? "") === (entry.code ?? "") &&
-    last.label === entry.label &&
-    last.state === entry.state &&
-    normalizeDetail(last.detail) === normalizeDetail(entry.detail)
-  ) {
-    return history;
+  if (entry.code) {
+    const index = history.findIndex((previous) => previous.code === entry.code);
+    if (index >= 0) {
+      const previous = history[index];
+      if (
+        previous.label === entry.label &&
+        previous.state === entry.state &&
+        normalizeDetail(previous.detail) === normalizeDetail(entry.detail) &&
+        previous.toolResult === entry.toolResult
+      ) {
+        return history;
+      }
+      return history.map((previousEntry, itemIndex) =>
+        itemIndex === index ? { ...previousEntry, ...entry } : previousEntry,
+      );
+    }
   }
   return [...history, entry];
 }
@@ -185,9 +386,9 @@ function versionFromHistory(
     followups: Array.isArray(metadata.follow_up_suggestions)
       ? (metadata.follow_up_suggestions as string[])
       : [],
-    statusHistory: Array.isArray(metadata.status_history)
-      ? (metadata.status_history as QueryThreadMessageVersion["statusHistory"])
-      : [],
+    statusHistory: normalizeStatusHistory(metadata.status_history),
+    agentEvents: normalizeAgentEvents(metadata.agent_events),
+    metrics: coerceMetrics(metadata.metrics),
     output: Array.isArray(metadata.output)
       ? (metadata.output as QueryThreadMessageVersion["output"])
       : [],
@@ -201,6 +402,8 @@ function versionFromHistory(
     confidence: typeof metadata.confidence === "number" ? metadata.confidence : undefined,
     traceId: typeof metadata.trace_id === "string" ? metadata.trace_id : undefined,
     cached: typeof metadata.cached === "boolean" ? metadata.cached : undefined,
+    searchDegraded:
+      typeof metadata.search_degraded === "boolean" ? metadata.search_degraded : undefined,
     structured: assistantPayload.structured,
     error: null,
     status: "ready",
@@ -223,12 +426,15 @@ function applyVersionToMessage(
     trace: version.trace,
     followups: version.followups,
     statusHistory: version.statusHistory,
+    agentEvents: version.agentEvents ?? [],
+    metrics: version.metrics,
     output: version.output,
     files: version.files,
     thinkingContent: version.thinkingContent,
     confidence: version.confidence,
     traceId: version.traceId,
     cached: version.cached,
+    searchDegraded: version.searchDegraded,
     structured: version.structured,
     error: version.error,
     activeVersionId: version.id,
@@ -273,6 +479,7 @@ function fromHistoryMessage(message: QueryHistoryMessage): QueryThreadMessage {
       trace: null,
       followups: [],
       statusHistory: [],
+      agentEvents: [],
       output: [],
       files: [],
       thinkingContent: undefined,
@@ -305,6 +512,8 @@ function captureActiveVersion(message: QueryThreadMessage): QueryThreadMessageVe
     trace: message.trace,
     followups: message.followups,
     statusHistory: message.statusHistory,
+    agentEvents: message.agentEvents,
+    metrics: message.metrics,
     output: message.output,
     files: message.files,
     thinkingContent: message.thinkingContent,
@@ -333,6 +542,7 @@ function createUserMessage(query: string): QueryThreadMessage {
     trace: null,
     followups: [],
     statusHistory: [],
+    agentEvents: [],
     output: [],
     files: [],
     thinkingContent: undefined,
@@ -354,6 +564,7 @@ function createUserMessage(query: string): QueryThreadMessage {
     trace: null,
     followups: [],
     statusHistory: [],
+    agentEvents: [],
     output: [],
     files: [],
     thinkingContent: undefined,
@@ -385,6 +596,7 @@ function createAssistantPlaceholder(messageId?: string): QueryThreadMessage {
     trace: null,
     followups: [],
     statusHistory: [initialStatus],
+    agentEvents: [],
     output: [],
     files: [],
     thinkingContent: undefined,
@@ -408,6 +620,7 @@ function createAssistantPlaceholder(messageId?: string): QueryThreadMessage {
     trace: null,
     followups: [],
     statusHistory: version.statusHistory,
+    agentEvents: [],
     output: [],
     files: [],
     structured: null,
@@ -486,6 +699,7 @@ function appendAssistantVersion(
     trace: null,
     followups: [],
     statusHistory: [createInitialStatusEntry(createdAt)],
+    agentEvents: [],
     output: [],
     files: [],
     structured: null,
@@ -731,8 +945,15 @@ export function queryThreadReducer(
         }
 
         case "meta": {
-          const { conversation_id, confidence, trace_id, cached, model_name, provider_type } =
-            action.event.data;
+          const {
+            conversation_id,
+            confidence,
+            trace_id,
+            cached,
+            search_degraded,
+            model_name,
+            provider_type,
+          } = action.event.data;
           if (!targetAssistantId) return state;
           const nextState = {
             ...state,
@@ -746,16 +967,13 @@ export function queryThreadReducer(
               confidence: confidence,
               traceId: trace_id,
               cached: cached,
+              searchDegraded: Boolean(search_degraded),
               streamPhase: "grounding",
               metrics: {
                 ...version.metrics,
                 modelName: model_name,
                 providerType: provider_type,
               },
-              statusHistory: appendStatusEntry(version.statusHistory, {
-                label: "Grounding",
-                state: "running",
-              }),
             })),
           );
         }
@@ -771,18 +989,27 @@ export function queryThreadReducer(
         }
 
         case "thinking": {
-          const thinking = action.event.data;
-          if (!targetAssistantId) return state;
+          const text = action.event.data.text;
+          if (!targetAssistantId || !text) return state;
           return updateMessage(state, targetAssistantId, (message) =>
             updateActiveVersion(message, (version) => ({
               ...version,
-              thinkingContent: `${version.thinkingContent ?? ""}${thinking.text}`,
-              status: "streaming",
-              streamPhase: "grounding",
-              statusHistory: appendStatusEntry(version.statusHistory, {
-                label: "Thinking",
-                state: "running",
-              }),
+              thinkingContent: `${version.thinkingContent ?? ""}${text}`.slice(-16000),
+            })),
+          );
+        }
+
+        case "agent_event": {
+          const incoming = normalizeAgentEvents([action.event.data])[0];
+          if (!targetAssistantId || !incoming) return state;
+          return updateMessage(state, targetAssistantId, (message) =>
+            updateActiveVersion(message, (version) => ({
+              ...version,
+              agentEvents: upsertAgentEvent(version.agentEvents ?? [], incoming),
+              thinkingContent:
+                incoming.kind === "thinking" && incoming.detail
+                  ? incoming.detail
+                  : version.thinkingContent,
             })),
           );
         }
@@ -971,6 +1198,13 @@ export function queryThreadReducer(
                   detail: status.detail,
                   timestamp: status.timestamp,
                   durationMs: status.duration_ms,
+                  activityKind: status.activity_kind,
+                  toolName: status.tool_name,
+                  toolRequest: status.tool_request,
+                  toolResult: status.tool_result,
+                  toolCallId: status.tool_call_id,
+                  agentId: status.agent_id,
+                  parentToolCallId: status.parent_tool_call_id,
                 }),
               };
             }),

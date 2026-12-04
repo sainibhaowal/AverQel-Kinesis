@@ -47,6 +47,10 @@ export function isRealConversationId(conversationId: string | null): conversatio
   return Boolean(conversationId && conversationId !== EMPTY_CONVERSATION_ID);
 }
 
+export function firstRealConversationId(...conversationIds: Array<string | null>): string | null {
+  return conversationIds.find(isRealConversationId) ?? null;
+}
+
 export function DeepSpaceGoalBar({ conversationId, alwaysShow = false }: DeepSpaceGoalBarProps) {
   const [goals, setGoals] = useState<Goal[]>([]);
   const [loading, setLoading] = useState(false);

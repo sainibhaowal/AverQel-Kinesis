@@ -44,6 +44,11 @@ logger = logging.getLogger(__name__)
 
 
 _PLAN_INSPECTION_TOOLS = frozenset({"bash", "powershell", "ssh_exec"})
+DUPLICATE_TOOL_CALL_PROMPT = (
+    "A repeated identical tool call was stopped. The latest repeated call was not executed. "
+    "Do not retry it. Use the tool results already available to summarize what completed and "
+    "what did not. Tools are disabled for the rest of this turn; this is not a step-limit stop."
+)
 _GH_READ_SUBCOMMANDS = frozenset(
     {
         ("pr", "view"),
@@ -720,6 +725,7 @@ class _ToolCallValidationMixin:
                     reason=(
                         f"The same {state.tool_name} call was requested repeatedly without progress."
                     ),
+                    instruction=DUPLICATE_TOOL_CALL_PROMPT,
                 )
                 break
             resolved_binding = state.resolved_binding

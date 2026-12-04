@@ -7,7 +7,7 @@ import {
   isRetryableStreamStatus,
   isRetryableStreamTransportError,
   normalizeStreamTransportMessage,
-} from "@/app/lib/streaming/sseTransport";
+} from "@/lib/streaming/sseTransport";
 
 import { retryAfterDelayMs } from "../_lib/queue-api";
 import { parseSseFrames, type DeepSpaceStreamEvent } from "../_lib/deepspace-stream";

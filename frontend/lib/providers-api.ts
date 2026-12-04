@@ -213,7 +213,10 @@ async function parseJson<T>(response: Response): Promise<T> {
   return data as T;
 }
 
-async function request<T>(endpoint: string, options?: RequestInit): Promise<T> {
+async function request<T>(
+  endpoint: string,
+  options?: RequestInit & { timeoutMs?: number; silentTimeout?: boolean },
+): Promise<T> {
   const response = (await fetchWithAuth(endpoint, options)) as Response;
   return parseJson<T>(response);
 }
@@ -275,8 +278,11 @@ export async function getModelReasoningCapabilities(
   return data;
 }
 
-export async function listProviderModels(id: string): Promise<ProviderModel[]> {
-  const data = await request<{ items: ProviderModel[] }>(`/providers/${id}/models`);
+export async function listProviderModels(
+  id: string,
+  options?: { timeoutMs?: number; silentTimeout?: boolean },
+): Promise<ProviderModel[]> {
+  const data = await request<{ items: ProviderModel[] }>(`/providers/${id}/models`, options);
   return data.items;
 }
 

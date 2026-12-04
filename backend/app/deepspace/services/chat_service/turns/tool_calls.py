@@ -77,6 +77,7 @@ class _TurnToolCallsMixin(_ToolCallValidationMixin):
         *,
         reason: str,
         mark_blocked: bool = True,
+        instruction: str = MAX_STEPS_PROMPT,
     ) -> None:
         """Stop further tool execution and let the model write the final answer."""
         state.disable_tools_for_final_answer = True
@@ -86,7 +87,7 @@ class _TurnToolCallsMixin(_ToolCallValidationMixin):
             state.conversation_messages,
             key="stop_tools_final_answer",
             content=(
-                f"{MAX_STEPS_PROMPT}\n\n"
+                f"{instruction}\n\n"
                 f"Reason tools were stopped: {reason}\n"
                 "Base your summary strictly on the tool results and errors already observed above."
             ),

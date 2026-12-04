@@ -29,6 +29,9 @@ class _Result:
     def scalar(self):
         return 0
 
+    def scalar_one_or_none(self):
+        return uuid.uuid4()
+
 
 class _FakeDb:
     """The session surface the store writes through."""
