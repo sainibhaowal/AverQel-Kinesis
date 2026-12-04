@@ -19,7 +19,7 @@ archives. Desktop installers are published separately. See the
 
 | Version | Released | Summary |
 | --- | --- | --- |
-| [v0.3.0](v0.3.0.md) | 2026-12-04 | Initial source-only release baseline. |
+| [v0.3.0](v0.3.0.md) | 2026-12-04 | First source release of the Kinesis desktop workspace, including DeepSpace, project tools, provider connections, rich outputs, and the local runtime. |
 
 The [v0.3.0 GitHub release](https://github.com/sainibhaowal/AverQel-Kinesis/releases/tag/v0.3.0)
 contains GitHub-generated source archives and no desktop installers.
