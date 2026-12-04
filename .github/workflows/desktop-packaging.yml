@@ -45,6 +45,7 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Select requested native build targets
@@ -100,8 +101,24 @@ jobs:
               tag = os.environ["RELEASE_TAG"]
               if not re.fullmatch(r"v\d+\.\d+\.\d+", tag):
                   raise SystemExit("Release tags must use the stable vMAJOR.MINOR.PATCH format.")
+              if not re.fullmatch(r"v[1-9]\d*\.\d+\.\d+", tag):
+                  raise SystemExit("Desktop releases must use a nonzero major version; v0.x tags are source-only.")
               if not (root / ".github/scripts/stamp-desktop-version.mjs").is_file():
                   raise SystemExit("The desktop release version-stamping script is missing.")
+
+              import subprocess
+
+              if subprocess.run(
+                  ["git", "show-ref", "--verify", "--quiet", "refs/remotes/origin/main"],
+                  check=False,
+              ).returncode != 0:
+                  raise SystemExit("The complete checkout must include origin/main for release provenance validation.")
+              reachable = subprocess.run(
+                  ["git", "merge-base", "--is-ancestor", os.environ["GITHUB_SHA"], "origin/main"],
+                  check=False,
+              )
+              if reachable.returncode != 0:
+                  raise SystemExit("Desktop release tags must point to a commit reachable from protected main.")
 
               credential_names = (
                   "APPLE_ID",
@@ -370,12 +387,47 @@ jobs:
     needs: [validate, build]
     runs-on: ubuntu-24.04
     permissions:
+      actions: write
       contents: write
+      issues: write
+      pull-requests: write
     steps:
-      - name: Check out source for release manifest
+      - name: Check out complete release history
         uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
+
+      - name: Select the previous desktop tag and generate categorized notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_API_URL: ${{ github.api_url }}
+        run: |
+          set -euo pipefail
+          previous_tag="$(bash .github/scripts/latest-release-tag.sh desktop "$GITHUB_SHA" "$GITHUB_REF_NAME")"
+          printf '%s\n' "$previous_tag" > "$RUNNER_TEMP/previous-desktop-tag.txt"
+          python .github/scripts/backfill-release-labels.py \
+            --repository "$GITHUB_REPOSITORY" \
+            --target-sha "$GITHUB_SHA" \
+            --previous-tag "$previous_tag"
+          args=(
+            --method POST
+            "repos/${GITHUB_REPOSITORY}/releases/generate-notes"
+            --field "tag_name=${GITHUB_REF_NAME}"
+            --field "target_commitish=${GITHUB_SHA}"
+            --field "configuration_file_path=.github/release.yml"
+          )
+          if [[ -n "$previous_tag" ]]; then
+            args+=(--field "previous_tag_name=${previous_tag}")
+          fi
+          gh api "${args[@]}" > "$RUNNER_TEMP/generated-desktop-notes.json"
+          jq -er '.body | select(type == "string" and length > 0)' \
+            "$RUNNER_TEMP/generated-desktop-notes.json" > "$RUNNER_TEMP/generated-desktop-notes.md"
+          mkdir -p release-output
+          cp "$RUNNER_TEMP/generated-desktop-notes.md" release-output/generated-notes.md
+          cp "$RUNNER_TEMP/previous-desktop-tag.txt" release-output/previous-tag.txt
+          date -u +%F > release-output/release-date.txt
 
       - name: Download all verified installers
         uses: actions/download-artifact@v4
@@ -390,19 +442,109 @@ jobs:
             --version "$GITHUB_REF_NAME" \
             --git-sha "$GITHUB_SHA" \
             --asset-dir artifacts \
-            --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/latest/download" \
+            --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}" \
             --output artifacts/release-manifest.json
+
+      - name: Build versioned desktop changelog and release body
+        run: |
+          set -euo pipefail
+          cp CHANGELOGS/CHANGELOG.md release-output/CHANGELOG.md
+          python .github/scripts/prepare-release-notes.py \
+            --tag "$GITHUB_REF_NAME" \
+            --channel desktop \
+            --repository "$GITHUB_REPOSITORY" \
+            --target-sha "$GITHUB_SHA" \
+            --previous-tag "$(cat release-output/previous-tag.txt)" \
+            --release-date "$(cat release-output/release-date.txt)" \
+            --generated-notes release-output/generated-notes.md \
+            --changelog-output "release-output/CHANGELOG-${GITHUB_REF_NAME}.md" \
+            --release-body-output release-output/release-body.md \
+            --index release-output/CHANGELOG.md
 
       - name: Publish release with verified installers
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
           name: AverQel Kinesis ${{ github.ref_name }}
-          generate_release_notes: true
-          body: |
-            Verified Linux, Windows, and macOS installers are attached. The
-            `release-manifest.json` file contains SHA-256 hashes for the stable
-            Linux x64 and Windows x64 download assets.
+          body_path: release-output/release-body.md
           draft: false
           prerelease: false
-          files: artifacts/*
+          make_latest: true
+          files: |
+            artifacts/*
+            release-output/CHANGELOG-${{ github.ref_name }}.md
+
+      - name: Check out main for the reviewed changelog update
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main-checkout
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Generate the versioned changelog against current main
+        run: |
+          set -euo pipefail
+          cp .github/scripts/prepare-release-notes.py main-checkout/.github/scripts/prepare-release-notes.py
+          python main-checkout/.github/scripts/prepare-release-notes.py \
+            --tag "$GITHUB_REF_NAME" \
+            --channel desktop \
+            --repository "$GITHUB_REPOSITORY" \
+            --target-sha "$GITHUB_SHA" \
+            --previous-tag "$(cat release-output/previous-tag.txt)" \
+            --release-date "$(cat release-output/release-date.txt)" \
+            --generated-notes release-output/generated-notes.md \
+            --changelog-output "main-checkout/CHANGELOGS/${GITHUB_REF_NAME}.md" \
+            --release-body-output "$RUNNER_TEMP/release-body.md" \
+            --index main-checkout/CHANGELOGS/CHANGELOG.md
+
+      - name: Ensure the generated changelog PR exclusion label exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/ensure-changelog-label.sh
+
+      - name: Open a protected-branch changelog pull request
+        id: changelog-pr
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ github.token }}
+          path: main-checkout
+          base: main
+          branch: changelog/${{ github.ref_name }}
+          delete-branch: true
+          add-paths: |
+            CHANGELOGS/CHANGELOG.md
+            CHANGELOGS/${{ github.ref_name }}.md
+          commit-message: "docs(changelog): add notes for ${{ github.ref_name }}"
+          title: "docs(changelog): publish ${{ github.ref_name }} notes"
+          body: |
+            This pull request adds the versioned changelog generated for the published desktop release.
+
+            - Release: https://github.com/${{ github.repository }}/releases/tag/${{ github.ref_name }}
+            - Source commit: ${{ github.sha }}
+            - Generated from merged pull requests and `.github/release.yml`.
+
+            Please review the generated changelog before merging into protected `main`.
+          labels: skip-changelog
+
+      - name: Run required CI for the generated changelog pull request
+        if: steps.changelog-pr.outputs.pull-request-number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_BRANCH: changelog/${{ github.ref_name }}
+        run: gh workflow run .github/workflows/ci.yml --ref "$HEAD_BRANCH"
+
+      - name: Summarize release and changelog review
+        if: always()
+        env:
+          PR_URL: ${{ steps.changelog-pr.outputs.pull-request-url }}
+        run: |
+          {
+            echo "## Desktop release published"
+            echo
+            echo "- **Release:** https://github.com/${GITHUB_REPOSITORY}/releases/tag/${GITHUB_REF_NAME}"
+            if [[ -n "$PR_URL" ]]; then
+              echo "- **Versioned changelog PR:** $PR_URL"
+              echo "- **Main branch:** The changelog change is submitted through review; the workflow does not write directly to protected main."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

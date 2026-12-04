@@ -3,6 +3,7 @@ set -Eeuo pipefail
 
 repo_root="$(git rev-parse --show-toplevel)"
 script="$repo_root/.github/scripts/next-semver.sh"
+latest_tag_script="$repo_root/.github/scripts/latest-release-tag.sh"
 temp_root="$(mktemp -d "${TMPDIR:-/tmp}/averqel-semver-test.XXXXXX")"
 trap 'rm -rf -- "$temp_root"' EXIT
 
@@ -95,6 +96,10 @@ new_repo performance
 add_commit "perf(search): reduce query latency"
 expect_version "v0.3.1"
 
+new_repo security
+add_commit "security(auth): reject unsafe redirect targets"
+expect_version "v0.3.1"
+
 new_repo revert
 add_commit "revert: restore previous navigation behavior"
 expect_version "v0.3.1"
@@ -150,4 +155,21 @@ git -C "$repo" tag v1.0.0
 add_commit "fix(auth): handle expired sessions"
 expect_auto_version "v0.3.1"
 
-echo "SemVer regression checks passed (14 cases; source tags stay on v0.3.x)."
+new_repo release_channel_tags
+git -C "$repo" tag v0.3.4
+git -C "$repo" tag v1.2.0
+git -C "$repo" tag v2.0.0
+source_tag="$(cd "$repo" && bash "$latest_tag_script" source HEAD)"
+desktop_tag="$(cd "$repo" && bash "$latest_tag_script" desktop HEAD)"
+previous_desktop_tag="$(cd "$repo" && bash "$latest_tag_script" desktop HEAD v2.0.0)"
+if [[ "$source_tag" != v0.3.4 || "$desktop_tag" != v2.0.0 || "$previous_desktop_tag" != v1.2.0 ]]; then
+  echo "Release channel tag selection failed: source=$source_tag desktop=$desktop_tag previous=$previous_desktop_tag" >&2
+  exit 1
+fi
+nonzero_source_tag="$(cd "$repo" && bash "$latest_tag_script" source HEAD)"
+if [[ "$nonzero_source_tag" != v0.3.4 ]]; then
+  echo "Source tag selection included a desktop or unrelated tag: $nonzero_source_tag" >&2
+  exit 1
+fi
+
+echo "SemVer regression checks passed, including separate source and desktop tag selection."

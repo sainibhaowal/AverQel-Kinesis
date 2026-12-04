@@ -150,6 +150,8 @@ workflow_lint_job() {
   actionlint -color
   git diff --check
   bash .github/scripts/tests/test-pre-push-checks.sh
+  bash .github/scripts/tests/test-conventional-pr-title.sh
+  python3 -m unittest discover -s .github/scripts/tests -p 'test_*.py'
 }
 
 backend_quality_job() {

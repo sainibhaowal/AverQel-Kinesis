@@ -1,6 +1,11 @@
 ## Summary
 
-Describe the user-visible behavior and why this change is needed.
+Describe the user-visible behavior and why this change is needed. The PR title
+is included in generated release notes, so make it a concise description of the
+change (for example, `feat(workspaces): add project folder search`).
+
+Maintainers can apply `release:highlight` to call out a release highlight, or
+`skip-changelog` to omit an internal-only change from public release notes.
 
 ## Scope
 

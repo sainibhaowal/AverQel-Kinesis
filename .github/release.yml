@@ -2,33 +2,83 @@ changelog:
   exclude:
     labels:
       - skip-changelog
-      - dependencies
-    authors:
-      - github-actions[bot]
   categories:
     - title: Breaking Changes
       labels:
-        - breaking-change
-    - title: Features
+        - release:breaking
+    - title: Highlights
       labels:
-        - feat
-        - feature
-        - enhancement
+        - release:highlight
+      exclude:
+        labels:
+          - release:breaking
+    - title: New Features
+      labels:
+        - release:feature
+      exclude:
+        labels:
+          - release:breaking
+          - release:highlight
+    - title: Improvements
+      labels:
+        - release:improvement
+      exclude:
+        labels:
+          - release:breaking
+          - release:highlight
     - title: Bug Fixes
       labels:
-        - fix
-        - bug
-        - bugfix
+        - release:bug-fix
+      exclude:
+        labels:
+          - release:breaking
+          - release:highlight
     - title: Security
       labels:
-        - security
+        - release:security
+      exclude:
+        labels:
+          - release:breaking
+          - release:highlight
     - title: Performance
       labels:
-        - performance
+        - release:performance
+      exclude:
+        labels:
+          - release:breaking
+          - release:highlight
     - title: Documentation
       labels:
-        - documentation
-        - docs
+        - release:documentation
+      exclude:
+        labels:
+          - release:breaking
+          - release:highlight
+    - title: Dependencies
+      labels:
+        - release:dependencies
+      exclude:
+        labels:
+          - release:breaking
+          - release:highlight
+    - title: Build and Release
+      labels:
+        - release:build
+      exclude:
+        labels:
+          - release:breaking
+          - release:highlight
+    - title: Maintenance
+      labels:
+        - release:maintenance
+      exclude:
+        labels:
+          - release:breaking
+          - release:highlight
     - title: Other Changes
       labels:
         - "*"
+      exclude:
+        labels:
+          - release:breaking
+          - release:highlight

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: Preview the next version or publish its source-only release
+        description: Preview the next version and notes, or publish the source release
         type: choice
         required: true
         default: preview
@@ -28,6 +28,7 @@ jobs:
     outputs:
       release_needed: ${{ steps.version.outputs.release_needed }}
       tag: ${{ steps.version.outputs.tag }}
+      previous_tag: ${{ steps.version.outputs.previous_tag }}
     steps:
       - name: Check out complete main history and tags
         uses: actions/checkout@v4
@@ -52,7 +53,7 @@ jobs:
               {
                 echo "## Source semantic release preview"
                 echo
-                echo "No release-worthy Conventional Commits were found since the latest stable release tag. No tag or release will be created."
+                echo "No release-worthy Conventional Commits were found since the latest stable source release. No tag or release will be created."
               } >> "$GITHUB_STEP_SUMMARY"
               cat "$error_file"
               exit 0
@@ -66,31 +67,191 @@ jobs:
             exit 1
           fi
 
+          previous_tag="$(bash .github/scripts/latest-release-tag.sh source "$GITHUB_SHA")"
           echo "release_needed=true" >> "$GITHUB_OUTPUT"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "previous_tag=$previous_tag" >> "$GITHUB_OUTPUT"
           {
             echo "## Source semantic release ${RELEASE_MODE}"
             echo
             echo "- **Version tag:** \`$tag\`"
+            echo "- **Previous source tag:** \`${previous_tag:-none}\`"
             echo "- **Target commit:** \`$GITHUB_SHA\` on \`main\`"
-            echo "- **Release contents:** GitHub-generated source ZIP and tarball; no desktop installers or uploaded build artifacts."
-            echo "- **Desktop release pipeline:** Not triggered by \`v0.*\` tags."
+            echo "- **Release contents:** GitHub-generated source ZIP/tarball, categorized merged PR notes, and a downloadable versioned Markdown changelog."
+            echo "- **Desktop installers:** Not included in the v0.3.x source release."
           } >> "$GITHUB_STEP_SUMMARY"
+
+  prepare:
+    name: Generate and preview release notes
+    needs: plan
+    if: needs.plan.outputs.release_needed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: read
+    steps:
+      - name: Check out release source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Generate categorized notes from merged pull requests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_API_URL: ${{ github.api_url }}
+          RELEASE_TAG: ${{ needs.plan.outputs.tag }}
+          PREVIOUS_TAG: ${{ needs.plan.outputs.previous_tag }}
+        run: |
+          set -euo pipefail
+          python .github/scripts/backfill-release-labels.py \
+            --repository "$GITHUB_REPOSITORY" \
+            --target-sha "$GITHUB_SHA" \
+            --previous-tag "$PREVIOUS_TAG"
+          args=(
+            --method POST
+            "repos/${GITHUB_REPOSITORY}/releases/generate-notes"
+            --field "tag_name=${RELEASE_TAG}"
+            --field "target_commitish=${GITHUB_SHA}"
+            --field "configuration_file_path=.github/release.yml"
+          )
+          if [[ -n "$PREVIOUS_TAG" ]]; then
+            args+=(--field "previous_tag_name=${PREVIOUS_TAG}")
+          fi
+          gh api "${args[@]}" > "$RUNNER_TEMP/generated-release-notes.json"
+          jq -er '.body | select(type == "string" and length > 0)' \
+            "$RUNNER_TEMP/generated-release-notes.json" > release-output-generated-notes.md
+          mkdir -p release-output
+          mv release-output-generated-notes.md release-output/generated-notes.md
+          date -u +%F > release-output/release-date.txt
+
+      - name: Build versioned source changelog and release body
+        env:
+          RELEASE_TAG: ${{ needs.plan.outputs.tag }}
+          PREVIOUS_TAG: ${{ needs.plan.outputs.previous_tag }}
+        run: |
+          set -euo pipefail
+          cp CHANGELOGS/CHANGELOG.md release-output/CHANGELOG.md
+          python .github/scripts/prepare-release-notes.py \
+            --tag "$RELEASE_TAG" \
+            --channel source \
+            --repository "$GITHUB_REPOSITORY" \
+            --target-sha "$GITHUB_SHA" \
+            --previous-tag "$PREVIOUS_TAG" \
+            --release-date "$(cat release-output/release-date.txt)" \
+            --generated-notes release-output/generated-notes.md \
+            --changelog-output "release-output/CHANGELOG-${RELEASE_TAG}.md" \
+            --release-body-output release-output/release-body.md \
+            --index release-output/CHANGELOG.md
+          {
+            echo "## Generated source release notes: $RELEASE_TAG"
+            echo
+            cat release-output/release-body.md
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Preserve generated release content for publishing
+        uses: actions/upload-artifact@v4
+        with:
+          name: source-release-${{ needs.plan.outputs.tag }}
+          path: release-output/
+          if-no-files-found: error
+          retention-days: 7
 
   publish:
     name: Publish source-only GitHub Release
-    needs: plan
+    needs: [plan, prepare]
     if: needs.plan.outputs.release_needed == 'true' && inputs.mode == 'publish'
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 30
     permissions:
+      actions: write
       contents: write
+      issues: write
+      pull-requests: write
     steps:
-      - name: Create semantic source release
+      - name: Check out main for the generated changelog pull request
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Download generated release notes
+        uses: actions/download-artifact@v4
+        with:
+          name: source-release-${{ needs.plan.outputs.tag }}
+          path: release-output
+
+      - name: Publish source release with generated notes and changelog
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.plan.outputs.tag }}
           target_commitish: ${{ github.sha }}
           name: AverQel Kinesis ${{ needs.plan.outputs.tag }} (source only)
-          generate_release_notes: true
+          body_path: release-output/release-body.md
+          files: release-output/CHANGELOG-${{ needs.plan.outputs.tag }}.md
           make_latest: false
+
+      - name: Prepare the reviewed changelog update
+        env:
+          RELEASE_TAG: ${{ needs.plan.outputs.tag }}
+          PREVIOUS_TAG: ${{ needs.plan.outputs.previous_tag }}
+        run: |
+          set -euo pipefail
+          cp "release-output/CHANGELOG-${RELEASE_TAG}.md" "CHANGELOGS/${RELEASE_TAG}.md"
+          cp release-output/CHANGELOG.md CHANGELOGS/CHANGELOG.md
+
+      - name: Ensure the generated changelog PR exclusion label exists
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/ensure-changelog-label.sh
+
+      - name: Open a protected-branch changelog pull request
+        id: changelog-pr
+        uses: peter-evans/create-pull-request@v7
+        with:
+          token: ${{ github.token }}
+          base: main
+          branch: changelog/${{ needs.plan.outputs.tag }}
+          delete-branch: true
+          add-paths: |
+            CHANGELOGS/CHANGELOG.md
+            CHANGELOGS/${{ needs.plan.outputs.tag }}.md
+          commit-message: "docs(changelog): add notes for ${{ needs.plan.outputs.tag }}"
+          title: "docs(changelog): publish ${{ needs.plan.outputs.tag }} notes"
+          body: |
+            This pull request adds the versioned changelog generated for the published source release.
+
+            - Release: https://github.com/${{ github.repository }}/releases/tag/${{ needs.plan.outputs.tag }}
+            - Source commit: ${{ github.sha }}
+            - Generated from merged pull requests and `.github/release.yml`.
+
+            Please review the generated changelog before merging into protected `main`.
+          labels: skip-changelog
+
+      - name: Run required CI for the generated changelog pull request
+        if: steps.changelog-pr.outputs.pull-request-number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_BRANCH: changelog/${{ needs.plan.outputs.tag }}
+        run: gh workflow run .github/workflows/ci.yml --ref "$HEAD_BRANCH"
+
+      - name: Summarize release and changelog review
+        if: always()
+        env:
+          RELEASE_TAG: ${{ needs.plan.outputs.tag }}
+          PR_URL: ${{ steps.changelog-pr.outputs.pull-request-url }}
+        run: |
+          {
+            echo "## Source release published"
+            echo
+            echo "- **Release:** https://github.com/${GITHUB_REPOSITORY}/releases/tag/${RELEASE_TAG}"
+            if [[ -n "$PR_URL" ]]; then
+              echo "- **Versioned changelog PR:** $PR_URL"
+              echo "- **Main branch:** The changelog change is submitted through review; the workflow does not write directly to protected main."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

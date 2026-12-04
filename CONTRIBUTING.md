@@ -109,6 +109,11 @@ CI; see `.github/RELEASE_SECURITY.md` for their triggers and signing needs.
   working branch.
 - Use a title such as `feat: add provider health summary`, `fix: prevent ...`,
   or `docs: explain ...`.
+- Keep the title concise and user-facing: GitHub includes it in release notes.
+  CI validates Conventional Commit syntax, and the release-label workflow
+  assigns the release category from the title. Maintainers may apply
+  `release:highlight` to surface a notable change or `skip-changelog` to omit
+  internal-only work.
 - Describe the user-visible behavior, implementation, tests, migrations, and
   operational impact.
 - Include screenshots or logs for UI and workflow changes when useful.
@@ -148,13 +153,20 @@ ordinary pull request merge.
 
 After a merge, a maintainer may run **Actions → Source semantic release** on
 `main`. Use `preview` to inspect the next version; use `publish` to create a
-source-only GitHub Release with a `v0.3.PATCH` tag and GitHub's generated
-ZIP/tarball. The first source release establishes `v0.3.0`; later
+source-only GitHub Release with a `v0.3.PATCH` tag, categorized merged PRs,
+GitHub-generated ZIP/tarball, and a downloadable per-version Markdown
+changelog. Publishing also opens a changelog pull request for the protected
+`main` branch; review and merge that PR to update `CHANGELOGS/`. The first
+source release establishes `v0.3.0`; later
 release-worthy Conventional Commits increment only the patch number, including
 features and breaking changes. This project keeps source releases on the
 `v0.3.x` line. Docs-only and maintenance-only changes do not create a release.
 These tags do not build desktop installers. See
 [.github/RELEASE_SECURITY.md](.github/RELEASE_SECURITY.md).
+
+For generated changelog pull requests to work, repository settings must allow
+GitHub Actions to create pull requests. The automation runs the required CI on
+the generated branch and does not bypass branch protection or approval.
 
 ## Commit style
 

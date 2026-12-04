@@ -17,6 +17,22 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  pull-request-title:
+    name: Pull request title
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Validate Conventional Commit title for versioning and release notes
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: bash .github/scripts/validate-conventional-pr-title.sh "$PR_TITLE"
+
   workflow-lint:
     name: Workflow lint
     runs-on: ubuntu-24.04
@@ -349,6 +365,7 @@ jobs:
     name: CI Passed
     if: always()
     needs:
+      - pull-request-title
       - workflow-lint
       - backend
       - frontend
@@ -362,6 +379,8 @@ jobs:
     steps:
       - name: Require every applicable CI job to pass
         env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_TITLE: ${{ needs.pull-request-title.result }}
           WORKFLOW_LINT: ${{ needs.workflow-lint.result }}
           BACKEND: ${{ needs.backend.result }}
           FRONTEND: ${{ needs.frontend.result }}
@@ -374,6 +393,7 @@ jobs:
         run: |
           failed=0
           for check in \
+            "pull-request-title:$PR_TITLE" \
             "workflow-lint:$WORKFLOW_LINT" \
             "backend:$BACKEND" \
             "frontend:$FRONTEND" \
@@ -385,6 +405,9 @@ jobs:
             "dependency-review:$DEPENDENCY_REVIEW"; do
             name="${check%%:*}"
             result="${check#*:}"
+            if [[ "$name" == pull-request-title && "$EVENT_NAME" != pull_request && "$result" == skipped ]]; then
+              continue
+            fi
             if [[ "$name" == dependency-review* && "$result" == skipped ]]; then
               continue
             fi

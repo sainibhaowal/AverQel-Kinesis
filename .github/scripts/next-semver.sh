@@ -56,9 +56,9 @@ fi
 
 COMMIT_SUBJECTS="$(git log "$COMMIT_RANGE" --format='%s')"
 COMMIT_BODIES="$(git log "$COMMIT_RANGE" --format='%b')"
-if ! grep -Eq '^[[:alnum:]_-]+(\([^)]*\))?!:[[:space:]]|^(feat|fix|perf|revert)(\([^)]*\))?:[[:space:]]' <<< "$COMMIT_SUBJECTS" \
+if ! grep -Eq '^[[:alnum:]_-]+(\([^)]*\))?!:[[:space:]]|^(feat|fix|perf|revert|security)(\([^)]*\))?:[[:space:]]' <<< "$COMMIT_SUBJECTS" \
   && ! grep -Eq '^[[:space:]]*BREAKING[ -]CHANGE:' <<< "$COMMIT_BODIES"; then
-  echo "No release-worthy Conventional Commit found since ${LAST_TAG:-the start of history}. Use feat:, fix:, perf:, revert:, or a BREAKING CHANGE marker." >&2
+  echo "No release-worthy Conventional Commit found since ${LAST_TAG:-the start of history}. Use feat:, fix:, perf:, revert:, security:, or a BREAKING CHANGE marker." >&2
   exit 3
 fi
 

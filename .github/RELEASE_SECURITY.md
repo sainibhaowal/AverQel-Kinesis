@@ -6,11 +6,10 @@ tag builds every supported target and publishes a GitHub Release only after
 package verification, release-asset checks, and required code-signing steps.
 It never starts a VPS deployment.
 
-The tag-triggered workflow validates the stable tag format and required signing
-credentials, then verifies the build and release assets. It does not prove that
-the tag commit is reachable from protected `main`. Administrators must enforce
-release-tag creation and provenance with repository rules; those external
-settings are not represented or verified by this workflow.
+The tag-triggered workflow validates the stable tag format, requires the tag
+commit to be reachable from `main`, checks signing credentials, and verifies
+the build and release assets. Repository rules should still restrict creation
+of release tags to authorized maintainers.
 
 Pull requests use `.github/workflows/ci.yml` instead. The required `CI Passed`
 check covers source quality, dependency audits, backend and frontend tests,
@@ -26,16 +25,57 @@ release** with the `main` branch selected. If no reachable `v0.3.x` tag exists,
 `preview` proposes the initial `v0.3.0` baseline. After that tag exists, preview
 uses release-worthy Conventional Commits since the latest reachable `v0.3.x`
 tag and proposes the next patch version. `feat:`, `fix:`, `perf:`, `revert:`,
-and breaking changes all increment the patch while keeping the source series on
+`security:`, and breaking changes all increment the patch while keeping the source series on
 `v0.3.x`; docs-only and maintenance-only changes produce no release. `publish`
-creates the source-only GitHub Release and its `v0.3.x` tag.
+creates the source-only GitHub Release and its `v0.3.x` tag. The release
+preview renders categorized notes for its selected `main` commit. A later
+publish run calculates and renders the notes again for the `main` commit
+selected by that run, so review the publish run's summary before treating its
+notes as final.
 
-This source release has no uploaded binaries or installer artifacts. GitHub
-provides the repository source ZIP and tarball for the release tag. The
-`v0.*` tags are excluded from the desktop workflow, and the source release is
-not marked as the repository's latest release, preserving desktop download
-links. The desktop workflow remains available for explicitly selected nonzero
-major release tags and retains its native build and signing requirements.
+Each source release includes the generated category-based notes, GitHub source
+ZIP and tarball, and a downloadable `CHANGELOG-vX.Y.Z.md` asset. After
+publishing, the workflow opens a pull request with that version file and the
+updated changelog index. It does not write directly to protected `main`; the
+generated pull request receives the required CI run and still needs review.
+Source releases contain no desktop installers. The `v0.*` tags are excluded
+from the desktop workflow and source releases are not marked as latest, which
+preserves the latest desktop download link.
+
+## Release-note categories and pull-request titles
+
+GitHub generates the change list from merged pull requests between the current
+tag and the previous tag. `.github/release.yml` groups the PRs by labels. The
+`Classify pull request for release notes` workflow applies one category label
+from the Conventional Commit PR title and adds a breaking-change label when the
+title uses `!` or the PR body contains a `BREAKING CHANGE:` marker. The CI
+`Pull request title` check enforces the title format used for both release
+version calculation and release-note grouping. Immediately before generating
+release notes, the workflow reconciles labels for every merged PR in the exact
+tag range, including older PRs that predate automatic labeling.
+
+Categories include Breaking Changes, optional Highlights, New Features,
+Improvements, Bug Fixes, Security, Performance, Documentation, Dependencies,
+Build and Release, Maintenance, and Other Changes. Maintainers can apply
+`release:highlight` to a notable PR. Apply `skip-changelog` to internal-only
+changes. The generator preserves GitHub's PR links, contributor credits, and
+full comparison link so every entry can be checked against the merged work.
+
+The generated changelog update is a normal PR. Repository Actions settings
+must allow workflows to create pull requests. The release workflow dispatches
+`CI` for the generated branch; required branch protection and human review
+remain in force.
+
+## Desktop release notes and assets
+
+A validated nonzero-major desktop tag generates notes from merged PRs since the
+previous desktop tag, attaches `CHANGELOG-vX.Y.Z.md`, and publishes the
+verified Linux, Windows, and macOS installers plus `release-manifest.json`.
+That manifest contains version-specific download URLs and SHA-256 checksums for
+the stable Linux x64 `.deb` and Windows x64 `.exe` assets. The release page
+states that remaining platform/architecture packages are attached there; it
+does not claim checksums for files the manifest does not cover. A reviewed
+changelog PR updates `CHANGELOGS/` and the index after publication.
 
 ## Desktop release contents
 
@@ -48,7 +88,7 @@ major release tags and retains its native build and signing requirements.
 | Installer size       | Includes local API and machine-learning dependencies; inspect built artifacts rather than applying the old 160 MiB frontend-only ceiling |
 | Signing              | Manual artifacts are unsigned; tag releases require Windows signing and macOS signing/notarization secrets                               |
 | Build workflow       | Manual native-architecture artifact builds or complete six-target tag releases                                                           |
-| Source-only workflow | Manual preview/publish on `main`; `v0.*` tag with GitHub-generated ZIP/tarball only                                                      |
+| Source-only workflow | Manual preview/publish on `main`; `v0.*` source archive, generated notes, and versioned Markdown changelog asset                           |
 | Runtime              | Fully local app process; no Docker/VPS runtime is part of the release                                                                    |
 
 The desktop artifact contains AverQel Kinesis, its local static frontend, and

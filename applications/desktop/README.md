@@ -135,12 +135,20 @@ publishes a GitHub Release only after every target and the release manifest
 pass validation. It does not deploy the VPS. Artifact names follow
 `AverQel-Kinesis-<platform>-<architecture>-<format>`:
 
+Tagged desktop releases include categorized merged-PR notes and a downloadable
+`CHANGELOG-vX.Y.Z.md` asset alongside the verified installers and
+`release-manifest.json`. The workflow opens a reviewed changelog pull request
+for the versioned file and `CHANGELOGS/CHANGELOG.md`; it does not push directly
+to protected `main`.
+
 For a source-only release after merging to `main`, use the separate **Source
 semantic release** workflow. The initial source release is `v0.3.0`; later
 releases stay on `v0.3.x`. Run `preview` first, then `publish` to create the
-source release with GitHub-generated ZIP and tarball only. These tags do not
-build installers, upload binaries, change the latest desktop release, or trigger
-this desktop workflow. See
+source release with GitHub-generated ZIP and tarball, categorized merged-PR
+notes, and a versioned Markdown changelog. These tags do not build installers.
+The workflow opens a reviewed PR to update the repository changelog index.
+Source releases do not change the latest desktop release or trigger this
+desktop workflow. See
 [release security and source release instructions](../../.github/RELEASE_SECURITY.md).
 
 | Platform | Architecture | Separate artifact |

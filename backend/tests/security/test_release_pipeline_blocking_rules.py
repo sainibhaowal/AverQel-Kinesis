@@ -41,9 +41,17 @@ def test_source_release_is_manual_previewable_and_does_not_build_desktop_package
     assert "softprops/action-gh-release@v3" in source_workflow
     assert "tag_name: ${{ needs.plan.outputs.tag }}" in source_workflow
     assert "target_commitish: ${{ github.sha }}" in source_workflow
-    assert "generate_release_notes: true" in source_workflow
+    assert "repos/${GITHUB_REPOSITORY}/releases/generate-notes" in source_workflow
+    assert "configuration_file_path=.github/release.yml" in source_workflow
+    assert "backfill-release-labels.py" in source_workflow
+    assert "prepare-release-notes.py" in source_workflow
+    assert "CHANGELOG-${{ needs.plan.outputs.tag }}.md" in source_workflow
+    assert "name: source-release-${{ needs.plan.outputs.tag }}" in source_workflow
+    assert "## Generated source release notes: $RELEASE_TAG" in source_workflow
+    assert "generate_release_notes: true" not in source_workflow
     assert "make_latest: false" in source_workflow
-    assert "files:" not in source_workflow
+    assert "files: release-output/CHANGELOG-${{ needs.plan.outputs.tag }}.md" in source_workflow
+    assert "peter-evans/create-pull-request@v7" in source_workflow
     assert "source-v" not in source_workflow
     assert 'next-semver.sh "$GITHUB_SHA" "" v' in source_workflow
     assert "build:" not in source_workflow
@@ -117,8 +125,12 @@ def test_desktop_release_requires_signing_and_native_target_validation() -> None
     assert "xcrun stapler validate" in workflow
     assert "create-release-manifest.py" in workflow
     assert (
-        '--base-url "https://github.com/${GITHUB_REPOSITORY}/releases/latest/download"' in workflow
+        '--base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}"'
+        in workflow
     )
+    assert "repos/${GITHUB_REPOSITORY}/releases/generate-notes" in workflow
+    assert "CHANGELOG-${{ github.ref_name }}.md" in workflow
+    assert "peter-evans/create-pull-request@v7" in workflow
     assert "contents: write" in workflow
     assert "id-token: write" not in workflow
 

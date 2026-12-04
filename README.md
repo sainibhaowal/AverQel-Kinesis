@@ -80,8 +80,10 @@ installer matrix.
 
 For a source-only release, run **Actions → Source semantic release** on
 `main`: preview the version, then publish it after merge. The source series
-starts at `v0.3.0` and remains on `v0.3.x`; releases provide GitHub-generated
-source ZIP and tarball archives without desktop installers. See
+starts at `v0.3.0` and remains on `v0.3.x`; releases provide categorized notes,
+GitHub-generated source ZIP and tarball archives, and a downloadable
+version-specific Markdown changelog without desktop installers. Publishing
+opens a reviewed changelog PR to update `CHANGELOGS/`. See
 [release security and artifact boundaries](.github/RELEASE_SECURITY.md).
 
 ## Develop from source
