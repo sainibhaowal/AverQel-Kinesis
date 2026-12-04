@@ -202,6 +202,7 @@ jobs:
       - name: Build installer
         run: pnpm --dir applications/desktop ${{ matrix.build_script }}
         env:
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ github.event_name == 'push' && 'true' || 'false' }}
           CSC_LINK: ${{ github.event_name == 'push' && matrix.platform == 'macos' && secrets.MACOS_CSC_LINK || '' }}
           CSC_KEY_PASSWORD: ${{ github.event_name == 'push' && matrix.platform == 'macos' && secrets.MACOS_CSC_KEY_PASSWORD || '' }}
           WIN_CSC_LINK: ${{ github.event_name == 'push' && matrix.platform == 'windows' && secrets.WINDOWS_CSC_LINK || '' }}
