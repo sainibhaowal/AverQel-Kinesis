@@ -176,11 +176,14 @@ test.describe("DeepSpace workspace surfaces", () => {
 
     await panel.getByRole("button", { name: "Go back" }).click();
     await expect(frame).toHaveAttribute("src", "http://localhost:3000/");
+    await expect(frame).toHaveAttribute("aria-label", "Browser preview");
 
     await panel.getByRole("button", { name: "Go forward" }).click();
     await expect(frame).toHaveAttribute("src", "http://localhost:4000/");
+    await expect(frame).toHaveAttribute("aria-label", "Browser preview");
 
     await panel.getByRole("button", { name: "Reload the page" }).click();
     await expect(frame).toHaveAttribute("src", "http://localhost:4000/");
+    await expect(frame).toHaveAttribute("aria-label", "Browser preview");
   });
 });
