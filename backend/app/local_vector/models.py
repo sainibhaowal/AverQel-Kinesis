@@ -387,10 +387,15 @@ def insert_embedding(engine: Engine, chunk_id: str, embedding: list[float]) -> N
     vec_bytes = struct.pack(f"{len(embedding)}f", *embedding)
 
     with engine.connect() as conn:
-        use_vec0 = (
-            _has_vec_chunks_table(conn)
-            and _ensure_sqlite_vec_loaded(conn)
-            and _ensure_sqlite_vec_loaded(conn)
+        vec_table_exists = _has_vec_chunks_table(conn)
+        vec_table_is_virtual = False
+        if vec_table_exists:
+            table_sql = conn.execute(
+                sa_text("SELECT sql FROM sqlite_master WHERE type='table' AND name='vec_chunks'")
+            ).scalar_one_or_none()
+            vec_table_is_virtual = "CREATE VIRTUAL TABLE" in str(table_sql or "").upper()
+        use_vec0 = vec_table_exists and (
+            not vec_table_is_virtual or _ensure_sqlite_vec_loaded(conn)
         )
         target_table = "vec_chunks" if use_vec0 else "vec_chunks_fallback"
         conn.execute(

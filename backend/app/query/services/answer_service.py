@@ -413,6 +413,8 @@ class AnswerService:
             if sanitized:
                 return sanitized
         extracted = self._extract_markdown_suggestions(answer_text)
+        if not extracted:
+            extracted = self._extract_followups_from_text(answer_text)
         if extracted:
             sanitized = self._sanitize_followup_candidates(extracted, query_text=query_text)
             if sanitized:

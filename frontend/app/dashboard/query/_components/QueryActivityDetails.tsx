@@ -302,7 +302,7 @@ export function ToolPayloadDetails({
     <div className="mt-1 min-w-0 overflow-hidden rounded-lg border border-black/[0.08] bg-black/[0.025] dark:border-white/[0.08] dark:bg-white/[0.025]">
       <DisclosureSection
         label="Request"
-        summary={requestSummary(request, toolName)}
+        summary="Input parameters"
         forceExpanded={forceExpanded}
         onManualToggle={onManualToggle}
       >

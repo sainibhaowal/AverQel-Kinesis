@@ -41,6 +41,9 @@ class SQLiteQueryRetrievalService(RetrievalService):
 
     @staticmethod
     def _vector(value: Any) -> list[float]:
+        tolist = getattr(value, "tolist", None)
+        if not isinstance(value, list | tuple) and callable(tolist):
+            value = tolist()
         if isinstance(value, str):
             try:
                 value = json.loads(value)

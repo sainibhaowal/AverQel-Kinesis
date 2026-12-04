@@ -120,6 +120,13 @@ const PLUMBING_STATUS_CODES = new Set([
 
 function filterDisplayTimeline(entries: QueryStatusEntry[]): QueryStatusEntry[] {
   return entries.filter((entry) => {
+    const label = entry.label.trim().toLowerCase();
+    if (
+      entry.activityKind === "commentary" &&
+      /\b(internal thinking|reasoning|thought process)\b/.test(label)
+    ) {
+      return false;
+    }
     if (
       entry.activityKind === "tool" ||
       entry.activityKind === "commentary" ||
@@ -129,7 +136,6 @@ function filterDisplayTimeline(entries: QueryStatusEntry[]): QueryStatusEntry[] 
     }
     const code = entry.code ?? "";
     const activeSynthesis = code === "synthesis" && entry.state === "running";
-    const label = entry.label.trim().toLowerCase();
     if (label === "grounding" || label === "thinking" || label.includes("thought process")) {
       return false;
     }
@@ -230,7 +236,9 @@ function ToolActivity({
         )}
         <span className="text-foreground/45 font-mono text-[10px]">{formatStepIndex(index)}</span>
         <span className={`font-semibold ${entry.state === "running" ? "animate-pulse" : ""}`}>
-          {queryToolLabel(entry.toolName, entry.toolRequest)}
+          {entry.activityKind === "agent" && entry.label.trim()
+            ? entry.label.trim()
+            : queryToolLabel(entry.toolName, entry.toolRequest)}
         </span>
         <span className="bg-foreground/[0.06] text-foreground/75 min-w-0 truncate rounded-md px-1.5 py-0.5 font-mono text-[11px] tracking-normal normal-case">
           {requestChip(entry)}

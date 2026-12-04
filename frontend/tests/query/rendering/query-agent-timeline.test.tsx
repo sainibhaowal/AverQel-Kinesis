@@ -101,13 +101,14 @@ it("shows the ordered investigation, nested subagents, and expandable tool paylo
   fireEvent.click(toolRow);
   expect(screen.getByText("Research subagent")).toBeInTheDocument();
   expect(screen.getByText("Read document pages")).toBeInTheDocument();
-  expect(
-    screen.getByRole("button", { name: /Request Search for “refund policy”/i }),
-  ).toHaveAttribute("aria-expanded", "false");
+  expect(screen.getByRole("button", { name: /Request Input parameters/i })).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
   expect(
     screen.getByRole("button", { name: /Result Found 4 scoped evidence chunks/i, hidden: true }),
   ).toHaveAttribute("aria-expanded", "false");
-  fireEvent.click(screen.getByRole("button", { name: /Request Search for “refund policy”/i }));
+  fireEvent.click(screen.getByRole("button", { name: /Request Input parameters/i }));
   expect(screen.getByText(/"query": "refund policy"/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: /Result Found 4 scoped evidence chunks/i }));
   expect(screen.getAllByText("No additional result details were recorded.")).not.toHaveLength(0);

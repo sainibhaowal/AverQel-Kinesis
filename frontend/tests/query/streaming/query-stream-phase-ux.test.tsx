@@ -87,7 +87,9 @@ describe("stream phase UX", () => {
     );
 
     expect(screen.getByText("Query activity…")).toBeInTheDocument();
-    const searchStepButton = screen.getByRole("button", { name: /Searching documents/i });
+    const searchStepButton = screen.getByRole("button", {
+      name: /Semantic document search/i,
+    });
     expect(searchStepButton).toBeInTheDocument();
     fireEvent.click(searchStepButton);
     expect(screen.getByText("Request")).toBeInTheDocument();
@@ -138,9 +140,9 @@ describe("stream phase UX", () => {
     expect(
       screen.getByText("Next: BM25 keyword search → Reading evidence chunks."),
     ).toBeInTheDocument();
-    expect(screen.getByText("BM25 keyword search")).toBeInTheDocument();
-    expect(screen.getByText("INV-2026")).toBeInTheDocument();
-    expect(screen.getByText("Analyzed tabular dataset")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Search exact terms/i })).toBeInTheDocument();
+    expect(screen.getAllByText(/INV-2026/)).toHaveLength(2);
+    expect(screen.getByRole("button", { name: /Analyze table data/i })).toBeInTheDocument();
     expect(screen.getByText(/1\s+plan\s+·\s+2 tools/i)).toBeInTheDocument();
   });
 
@@ -198,6 +200,6 @@ describe("stream phase UX", () => {
     );
 
     expect(screen.queryByText("PRIVATE REASONING MUST NOT RENDER")).not.toBeInTheDocument();
-    expect(screen.getByText("BM25 keyword search")).toBeInTheDocument();
+    expect(screen.getByText("BM25 keyword search", { selector: "p" })).toBeInTheDocument();
   });
 });

@@ -155,7 +155,7 @@ describe("StatusHistoryPanel", () => {
     expect(screen.queryByText("search_documents")).not.toBeInTheDocument();
 
     fireEvent.click(toolRow);
-    const request = screen.getByRole("button", { name: /Request Search for “release decision”/i });
+    const request = screen.getByRole("button", { name: /Request Input parameters/i });
     const result = screen.getByRole("button", {
       name: /Result Found 3 authorized evidence passages/i,
     });

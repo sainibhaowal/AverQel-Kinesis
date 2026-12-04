@@ -757,22 +757,17 @@ class QueryService:
                     for call in raw_calls
                     if isinstance(call, dict)
                 ]
-                planner_thought = (
-                    getattr(planner_result, "thinking_content", None)
-                    or getattr(planner_result, "content", None)
-                    or ""
-                ).strip()
-                thought_event = self._status_event(
+                plan_event = self._status_event(
                     code=f"query_rag_plan_{round_number + 1}",
-                    label=f"Internal thinking · Step {round_number + 1}",
+                    label=f"Evidence plan · Round {round_number + 1}",
                     state="completed",
-                    detail=planner_thought or ("Next: " + " → ".join(planned_labels) + "."),
+                    detail="Next: " + " → ".join(planned_labels) + ".",
                 )
-                thought_event.data["activity_kind"] = "commentary"
+                plan_event.data["activity_kind"] = "commentary"
                 pre_stream_status_history = self._append_status_history_entry(
-                    pre_stream_status_history, thought_event.data
+                    pre_stream_status_history, plan_event.data
                 )
-                yield AnswerService.encode_sse_event(thought_event)
+                yield AnswerService.encode_sse_event(plan_event)
                 tool_messages.append(
                     {
                         "role": "assistant",
