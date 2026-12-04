@@ -19,7 +19,7 @@ Unicode true
 ; Compression
 SetCompressor lzma
 SetCompressor /SOLID lzma
-SetCompress /auto
+SetCompress auto
 
 ; Modern UI
 !define MUI_ICON "${NSISDIR}\assets\installer.ico"

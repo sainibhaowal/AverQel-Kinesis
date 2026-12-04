@@ -115,7 +115,10 @@ test("file drag expiration and synchronous disposal release staged files", async
   t.after(() => fs.rm(tempRoot, { recursive: true, force: true }));
   const drag = new DesktopFileDrag({ tempRoot, ttlMs: 5 });
   const expired = await drag.prepare(3, { name: "expires.txt", bytes: new Uint8Array([1]) });
-  await new Promise((resolve) => setTimeout(resolve, 20));
+  const cleanupDeadline = Date.now() + 2_000;
+  while ((await fs.readdir(tempRoot)).length > 0 && Date.now() < cleanupDeadline) {
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
   assert.equal(await drag.release(3, expired.handle), false);
   assert.deepEqual(await fs.readdir(tempRoot), []);
 

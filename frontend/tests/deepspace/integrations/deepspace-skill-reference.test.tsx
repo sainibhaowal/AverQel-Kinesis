@@ -87,13 +87,13 @@ describe("DeepSpaceSkillReference", () => {
     renderPicker("@", onSelect);
     await screen.findByText("office");
 
-    fireEvent.keyDown(window, { key: "ArrowDown" });
-    fireEvent.keyDown(window, { key: "Enter" });
+    fireEvent.keyDown(document.body, { key: "ArrowDown" });
+    fireEvent.keyDown(document.body, { key: "Enter" });
     expect(onSelect).toHaveBeenLastCalledWith("/review ");
 
     onSelect.mockClear();
-    fireEvent.keyDown(window, { key: "ArrowUp" });
-    fireEvent.keyDown(window, { key: "Tab" });
+    fireEvent.keyDown(document.body, { key: "ArrowUp" });
+    fireEvent.keyDown(document.body, { key: "Tab" });
     expect(onSelect).toHaveBeenLastCalledWith("/office ");
   });
 

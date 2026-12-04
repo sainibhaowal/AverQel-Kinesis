@@ -16,6 +16,14 @@ const appstream = readFileSync(
   path.join(desktopRoot, "assets/com.averqel.kinesis.metainfo.xml"),
   "utf8",
 );
+const installerScript = readFileSync(
+  path.join(desktopRoot, "assets/installer.nsi"),
+  "utf8",
+);
+const packagingWorkflow = readFileSync(
+  path.resolve(desktopRoot, "../../.github/workflows/desktop-packaging.yml"),
+  "utf8",
+);
 const frontendBrandRoot = path.resolve(
   desktopRoot,
   "..",
@@ -58,6 +66,15 @@ test("uses readable ASCII installer text and matching AppStream identity", () =>
   assert.match(
     appstream,
     /<launchable type="desktop-id">AverQel Kinesis\.desktop<\/launchable>/,
+  );
+});
+
+test("keeps NSIS compression syntax valid and disables signing discovery for manual builds", () => {
+  assert.match(installerScript, /^SetCompress auto$/m);
+  assert.doesNotMatch(installerScript, /^SetCompress \/auto$/m);
+  assert.match(
+    packagingWorkflow,
+    /CSC_IDENTITY_AUTO_DISCOVERY: \$\{\{ github\.event_name == 'push' && 'true' \|\| 'false' \}\}/,
   );
 });
 
