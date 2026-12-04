@@ -62,8 +62,9 @@ import { formatWorkspaceBytes, workspaceFileBadge } from "./DeepSpaceLibraryForm
 const LARGE_THREAD_THRESHOLD = 28;
 const RECENT_MESSAGE_WINDOW = 14;
 const HISTORY_REVEAL_BATCH = 20;
-const VIRTUAL_WINDOW_MIN_MESSAGES = 14;
-const VIRTUAL_WINDOW_OVERSCAN_PX = 1200;
+const HISTORY_SCROLL_THRESHOLD = 200;
+const VIRTUAL_WINDOW_MIN_MESSAGES = 6;
+const VIRTUAL_WINDOW_OVERSCAN_ROWS = 2;
 const EMPTY_RETRYABLE_REQUEST_IDS: ReadonlySet<string> = new Set();
 const THREAD_METRIC_PILL_CLASS =
   "inline-flex items-center gap-1.5 rounded-full border border-slate-200/90 bg-white/95 px-2.5 py-1 font-medium text-slate-700 shadow-2xs outline-none focus-visible:ring-2 focus-visible:ring-teal-500/50 dark:border-white/10 dark:bg-white/[0.06] dark:text-slate-300 dark:shadow-none dark:focus-visible:ring-cyan-300/50";
@@ -229,6 +230,9 @@ interface DeepSpaceThreadProps {
     scrollTop: number;
     viewportHeight: number;
   } | null;
+  hasMoreHistory?: boolean;
+  isLoadingOlderHistory?: boolean;
+  onLoadOlderHistory?: () => void;
 }
 
 type MessageWindow = {
@@ -1434,7 +1438,7 @@ function areMessageBubblesEqual(previous: DeepSpaceMessage, next: DeepSpaceMessa
 }
 
 function estimateMessageHeight(message: DeepSpaceMessage): number {
-  // More accurate height estimation to prevent jumping during virtualization
+  // Initial height estimate before ResizeObserver measures the actual DOM row.
   const bodyLength =
     (message.content?.length ?? 0) +
     (message.thinkingContent?.length ?? 0) +
@@ -1447,16 +1451,27 @@ function estimateMessageHeight(message: DeepSpaceMessage): number {
     message.metrics?.timeToFirstTokenMs !== undefined
       ? 24
       : 0;
-  return baseHeight + estimatedLines * lineHeight + responseMetricsHeight;
+  const agentChromeHeight =
+    (message.agentSteps?.length ?? 0) * 44 +
+    (message.timeline?.length ?? 0) * 36 +
+    (message.blocks?.length ?? 0) * 140 +
+    (message.artifacts?.length ?? 0) * 56;
+  return baseHeight + estimatedLines * lineHeight + responseMetricsHeight + agentChromeHeight;
 }
 
-function buildMessageLayout(messages: DeepSpaceMessage[]): MessageLayout {
+function buildMessageLayout(
+  messages: DeepSpaceMessage[],
+  measuredHeights?: ReadonlyMap<string, number>,
+): MessageLayout {
   const heights = new Array<number>(messages.length);
   const offsets = new Array<number>(messages.length);
   let runningTop = 0;
 
   for (let index = 0; index < messages.length; index += 1) {
-    const height = estimateMessageHeight(messages[index]);
+    const message = messages[index];
+    const measured = measuredHeights?.get(message.id);
+    const height =
+      measured !== undefined && measured > 0 ? measured : estimateMessageHeight(message);
     heights[index] = height;
     offsets[index] = runningTop;
     runningTop += height;
@@ -1513,6 +1528,7 @@ function findFirstInvisibleIndex(
 function buildWindowedMessages(
   messages: DeepSpaceMessage[],
   scrollMetrics: { scrollTop: number; viewportHeight: number } | null | undefined,
+  measuredHeights?: ReadonlyMap<string, number>,
 ): MessageWindow {
   if (messages.length === 0) {
     return {
@@ -1534,45 +1550,26 @@ function buildWindowedMessages(
     };
   }
 
-  const { heights, offsets, totalHeight } = buildMessageLayout(messages);
-  const overscan = Math.max(
-    VIRTUAL_WINDOW_OVERSCAN_PX,
-    Math.round(scrollMetrics.viewportHeight * 1.5),
-  );
-  const visibleStart = Math.max(0, scrollMetrics.scrollTop - overscan);
-  const visibleEnd = Math.min(
-    totalHeight,
-    scrollMetrics.scrollTop + scrollMetrics.viewportHeight + overscan,
-  );
+  const { heights, offsets, totalHeight } = buildMessageLayout(messages, measuredHeights);
+  const visibleStart = Math.max(0, scrollMetrics.scrollTop);
+  const visibleEnd = Math.min(totalHeight, scrollMetrics.scrollTop + scrollMetrics.viewportHeight);
 
-  const startIndex = findFirstVisibleIndex(offsets, heights, visibleStart);
-  const endIndex = findFirstInvisibleIndex(offsets, visibleEnd, startIndex);
-
-  if (startIndex >= messages.length) {
-    const lastIndex = messages.length - 1;
-    return {
-      startIndex: lastIndex,
-      endIndex: messages.length,
-      topSpacerHeight: offsets[lastIndex] ?? 0,
-      bottomSpacerHeight: 0,
-      visibleMessages: messages.slice(lastIndex),
-    };
-  }
-
-  if (startIndex === endIndex) {
-    const fallbackEnd = Math.min(messages.length, startIndex + 1);
-    const lastVisibleIndex = Math.max(0, fallbackEnd - 1);
+  const rawStart = findFirstVisibleIndex(offsets, heights, visibleStart);
+  if (rawStart >= messages.length) {
+    const startIndex = Math.max(0, messages.length - 1 - VIRTUAL_WINDOW_OVERSCAN_ROWS);
     return {
       startIndex,
-      endIndex: fallbackEnd,
+      endIndex: messages.length,
       topSpacerHeight: offsets[startIndex] ?? 0,
-      bottomSpacerHeight: Math.max(
-        0,
-        totalHeight - (offsets[lastVisibleIndex] ?? 0) - (heights[lastVisibleIndex] ?? 0),
-      ),
-      visibleMessages: messages.slice(startIndex, fallbackEnd),
+      bottomSpacerHeight: 0,
+      visibleMessages: messages.slice(startIndex),
     };
   }
+
+  const rawEnd = findFirstInvisibleIndex(offsets, visibleEnd, rawStart);
+  const startIndex = Math.max(0, rawStart - VIRTUAL_WINDOW_OVERSCAN_ROWS);
+  const clampedRawEnd = Math.max(rawStart + 1, rawEnd);
+  const endIndex = Math.min(messages.length, clampedRawEnd + VIRTUAL_WINDOW_OVERSCAN_ROWS);
 
   const lastVisibleIndex = Math.min(messages.length - 1, endIndex - 1);
   return {
@@ -1628,8 +1625,82 @@ export default function DeepSpaceThread({
   retryActionDisabled = false,
   queuedAssistantId = null,
   scrollMetrics = null,
+  hasMoreHistory = false,
+  isLoadingOlderHistory = false,
+  onLoadOlderHistory,
 }: DeepSpaceThreadProps) {
   const [revealedHistoryCount, setRevealedHistoryCount] = useState(RECENT_MESSAGE_WINDOW);
+  const [measuredHeights, setMeasuredHeights] = useState<ReadonlyMap<string, number>>(
+    () => new Map(),
+  );
+  const pendingHeightsRef = useRef<Map<string, number>>(new Map());
+  const measureRafRef = useRef<number | null>(null);
+  const rowObserversRef = useRef<Map<string, ResizeObserver>>(new Map());
+
+  const scheduleHeightCommit = useCallback(() => {
+    if (measureRafRef.current !== null || typeof window === "undefined") return;
+    measureRafRef.current = window.requestAnimationFrame(() => {
+      measureRafRef.current = null;
+      const pending = pendingHeightsRef.current;
+      if (pending.size === 0) return;
+      const batch = new Map(pending);
+      pending.clear();
+      setMeasuredHeights((prev) => {
+        let changed = false;
+        const next = new Map(prev);
+        for (const [id, height] of batch) {
+          const existing = next.get(id);
+          if (existing === undefined || Math.abs(existing - height) >= 2) {
+            next.set(id, height);
+            changed = true;
+          }
+        }
+        return changed ? next : prev;
+      });
+    });
+  }, []);
+
+  useEffect(() => {
+    const observers = rowObserversRef.current;
+    return () => {
+      if (measureRafRef.current !== null && typeof window !== "undefined") {
+        window.cancelAnimationFrame(measureRafRef.current);
+      }
+      for (const observer of observers.values()) {
+        observer.disconnect();
+      }
+      observers.clear();
+    };
+  }, []);
+
+  const attachRowObserver = useCallback(
+    (messageId: string) => (node: HTMLDivElement | null) => {
+      const existing = rowObserversRef.current.get(messageId);
+      if (existing) {
+        existing.disconnect();
+        rowObserversRef.current.delete(messageId);
+      }
+      if (!node || typeof ResizeObserver === "undefined") return;
+      const recordHeight = (height: number) => {
+        if (!Number.isFinite(height) || height <= 0) return;
+        pendingHeightsRef.current.set(messageId, Math.round(height));
+        scheduleHeightCommit();
+      };
+      const initialRect = node.getBoundingClientRect();
+      if (initialRect.height > 0) {
+        recordHeight(initialRect.height);
+      }
+      const observer = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          const h = entry.contentRect?.height || node.getBoundingClientRect().height;
+          recordHeight(h);
+        }
+      });
+      observer.observe(node);
+      rowObserversRef.current.set(messageId, observer);
+    },
+    [scheduleHeightCommit],
+  );
 
   const compactedHistoryMessages = useMemo(() => {
     if (messages.length <= LARGE_THREAD_THRESHOLD) {
@@ -1644,35 +1715,33 @@ export default function DeepSpaceThread({
     !scrollMetrics &&
     messages.length > LARGE_THREAD_THRESHOLD &&
     compactedHistoryMessages.length < messages.length;
-  // While a response is streaming, the active message grows on every token.
-  // Virtualization estimates would therefore change the spacer heights on
-  // every render, making the viewport visibly jump and occasionally repaint
-  // the active text. Keep the live turn in a stable, non-virtualized layout;
-  // normal virtualization resumes as soon as generation finishes.
+
+  // Keep the live answer mounted while it grows. Its height changes on every
+  // streamed update, so virtualizing the thread can hide the answer or shift
+  // the viewport before auto-follow has a chance to keep it in view.
   const hasStreamingMessage = renderSourceMessages.some(
     (message) => message.status === "streaming",
   );
-  // Agent turns contain variable-height thinking panels, tool payloads,
-  // question cards, media, and markdown blocks. The lightweight height
-  // estimator cannot safely represent those rows; virtualizing them causes
-  // spacer drift while the user scrolls, making content appear to vanish.
-  // Keep agentic turns in the normal flow and retain virtualization for
-  // simple text-only history where the estimate is stable.
-  const hasDynamicAgentContent = renderSourceMessages.some(
-    (message) =>
-      (message.agentSteps?.length ?? 0) > 0 ||
-      (message.timeline?.length ?? 0) > 0 ||
-      Boolean(message.thinkingContent?.trim()) ||
-      (message.blocks?.length ?? 0) > 0 ||
-      (message.artifacts?.length ?? 0) > 0,
-  );
+
+  useEffect(() => {
+    if (!scrollMetrics) return;
+    if (scrollMetrics.scrollTop > HISTORY_SCROLL_THRESHOLD) return;
+    if (hasMoreHistory && !isLoadingOlderHistory && onLoadOlderHistory) {
+      onLoadOlderHistory();
+    }
+  }, [hasMoreHistory, isLoadingOlderHistory, onLoadOlderHistory, scrollMetrics]);
+
+  // Keep the full thread mounted during streaming because the active answer's
+  // height changes on every token. Otherwise, virtualize against measured row
+  // heights so agentic, tool, and markdown rows can unmount off-screen safely.
   const windowedMessages = useMemo(
     () =>
       buildWindowedMessages(
         renderSourceMessages,
-        hasStreamingMessage || hasDynamicAgentContent ? null : scrollMetrics,
+        hasStreamingMessage ? null : scrollMetrics,
+        measuredHeights,
       ),
-    [hasDynamicAgentContent, hasStreamingMessage, renderSourceMessages, scrollMetrics],
+    [hasStreamingMessage, measuredHeights, renderSourceMessages, scrollMetrics],
   );
   const shouldVirtualize = windowedMessages.visibleMessages.length < renderSourceMessages.length;
   const prefersReducedMotion = useReducedMotion();
@@ -1841,7 +1910,12 @@ export default function DeepSpaceThread({
         );
 
         return (
-          <div key={message.id} data-message-id={message.id} data-role={message.role}>
+          <div
+            key={message.id}
+            ref={attachRowObserver(message.id)}
+            data-message-id={message.id}
+            data-role={message.role}
+          >
             <div>{bubble}</div>
           </div>
         );

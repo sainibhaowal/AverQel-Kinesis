@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import PDFPreviewModal from "@/app/components/query/PDFPreviewModal";
+import PDFPreviewModal from "@/app/dashboard/query/_components/PDFPreviewModal";
 
 const apiMocks = vi.hoisted(() => ({
   fetchWithAuth: vi.fn(),

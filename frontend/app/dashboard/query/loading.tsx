@@ -8,7 +8,7 @@ export default function LoadingQuery() {
     <div className="flex min-h-[calc(100svh-160px)] flex-col gap-6 lg:h-[calc(100svh-160px)] lg:flex-row lg:gap-8">
       <AverQelLoadingStatus
         label="Loading Query…"
-        className="lg:absolute lg:top-4 lg:left-1/2 lg:z-10 lg:-translate-x-1/2"
+        className="lg:absolute lg:top-4 lg:left-1/2 lg:z-30 lg:-translate-x-1/2"
       />
       {/* Main Query Area */}
       <div className="flex-1 space-y-8 lg:pr-4">

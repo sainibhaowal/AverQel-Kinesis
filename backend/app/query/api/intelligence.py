@@ -74,6 +74,7 @@ async def intelligence_query(
         max_extraction_coverage=payload.filters.max_extraction_coverage,
         conversation_id=payload.conversation_id,
         search_mode=payload.search_mode,
+        retrieval_depth=payload.retrieval_depth,
     )
     return _map_query_response(result)
 

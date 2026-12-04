@@ -119,6 +119,57 @@ describe("query block actions", () => {
     expect(clickDownload).toHaveBeenCalledTimes(1);
   });
 
+  it("omits blank leading and trailing rows from Query table blocks", () => {
+    const { container } = render(
+      <TableBlock
+        block={{
+          headers: ["Snapshot", "Hash, path"],
+          rows: [
+            ["", ""],
+            ["snapshot-1", "abc123 /src/file.py"],
+            ["  ", ""],
+          ],
+        }}
+      />,
+    );
+
+    expect(container.querySelectorAll("tbody tr")).toHaveLength(1);
+    expect(screen.getByText("snapshot-1")).toBeInTheDocument();
+  });
+
+  it("re-renders an updated middle row while a table is streaming", () => {
+    const { rerender } = render(
+      <TableBlock
+        isStreaming
+        block={{
+          headers: ["Step", "Result"],
+          rows: [
+            ["1", "Started"],
+            ["2", "Working"],
+            ["3", "Pending"],
+          ],
+        }}
+      />,
+    );
+
+    rerender(
+      <TableBlock
+        isStreaming
+        block={{
+          headers: ["Step", "Result"],
+          rows: [
+            ["1", "Started"],
+            ["2", "Completed"],
+            ["3", "Pending"],
+          ],
+        }}
+      />,
+    );
+
+    expect(screen.getByText("Completed")).toBeInTheDocument();
+    expect(screen.queryByText("Working")).not.toBeInTheDocument();
+  });
+
   it("floats table actions without adding a layout row", () => {
     const onSaveToLibrary = vi.fn();
     render(
@@ -133,13 +184,7 @@ describe("query block actions", () => {
 
     const actions = screen.getByRole("group", { name: "Table actions" });
 
-    expect(actions.parentElement).toHaveClass(
-      "absolute",
-      "top-0",
-      "right-2",
-      "-translate-y-3/4",
-      "z-20",
-    );
+    expect(actions.parentElement).toHaveClass("absolute", "top-2", "right-2", "z-20");
     expect(screen.getByRole("button", { name: "Save table to Library" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Export table" })).toBeEnabled();
   });

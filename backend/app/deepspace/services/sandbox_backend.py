@@ -200,16 +200,26 @@ def _bwrap_system_binds() -> list[str]:
 def _bwrap_extra_binds(paths: Sequence[str]) -> list[str]:
     """Return the read-only binds for the extra system paths a caller asked for.
 
+    File symlinks (such as ``~/.local/bin/python3.12`` -> ``uv/python/...``)
+    must remain symlinks inside the sandbox so Python's ``pyvenv.cfg`` and
+    ``base_prefix`` resolution follows them to the real interpreter directory.
+
     Args:
-        paths: The system directories the confined command may read.
+        paths: The system directories or interpreter links the confined command
+            may read.
 
     Returns:
-        The ``--ro-bind`` arguments for the paths that exist on this host.
+        The ``--ro-bind`` or ``--symlink`` arguments for the paths that exist
+        on this host.
     """
     binds: list[str] = []
     for path in paths:
         candidate = str(path)
-        if candidate and os.path.exists(candidate):
+        if not candidate or not os.path.exists(candidate):
+            continue
+        if os.path.islink(candidate) and not os.path.isdir(candidate):
+            binds.extend(["--symlink", os.path.realpath(candidate), candidate])
+        else:
             binds.extend(["--ro-bind", candidate, candidate])
     return binds
 

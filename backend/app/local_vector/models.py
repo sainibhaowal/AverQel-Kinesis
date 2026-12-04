@@ -224,6 +224,17 @@ LOCAL_TABLES_DDL = f"""
 
 _SQLITE_VEC_PROBED = False
 _SQLITE_VEC_PATH: str | None = None
+_VECTOR_TABLES_LOCK: Any = None
+_INITIALIZED_VECTOR_ENGINES: set[int] = set()
+
+
+def _get_vector_tables_lock() -> Any:
+    global _VECTOR_TABLES_LOCK
+    if _VECTOR_TABLES_LOCK is None:
+        import threading
+
+        _VECTOR_TABLES_LOCK = threading.Lock()
+    return _VECTOR_TABLES_LOCK
 
 
 def _resolve_sqlite_vec_path() -> str | None:
@@ -241,18 +252,40 @@ def _resolve_sqlite_vec_path() -> str | None:
     return _SQLITE_VEC_PATH
 
 
+def _ensure_sqlite_vec_loaded(conn: Any) -> bool:
+    vec_extension_path = _resolve_sqlite_vec_path()
+    if not vec_extension_path:
+        return False
+    try:
+        from sqlalchemy import text as sa_text
+
+        conn.execute(sa_text("SELECT load_extension(:path)"), {"path": vec_extension_path})
+        return True
+    except Exception as exc:
+        logger.warning("Could not load sqlite_vec extension from %s: %s", vec_extension_path, exc)
+        return False
+
+
 def create_local_vector_tables(engine: Engine) -> None:
-    """Create sqlite-vec and FTS5 virtual tables.
+    """Create sqlite-vec and FTS5 virtual tables once per engine.
 
     Must be called after engine creation, before any queries.
     """
+    engine_key = id(engine)
+    if engine_key in _INITIALIZED_VECTOR_ENGINES:
+        return
+    with _get_vector_tables_lock():
+        if engine_key in _INITIALIZED_VECTOR_ENGINES:
+            return
+        _create_local_vector_tables_impl(engine)
+        _INITIALIZED_VECTOR_ENGINES.add(engine_key)
+
+
+def _create_local_vector_tables_impl(engine: Engine) -> None:
     from sqlalchemy import text as sa_text
 
     from app.local_vector.models import LocalChunkEmbedding, LocalDocument, LocalDocumentChunk
     from app.platform.database.base import Base
-
-    # Get the sqlite-vec extension path (probed once per process)
-    vec_extension_path = _resolve_sqlite_vec_path()
 
     # First, create the regular SQLAlchemy tables
     Base.metadata.create_all(
@@ -268,17 +301,10 @@ def create_local_vector_tables(engine: Engine) -> None:
         # Enable sqlite-vec extension when available; otherwise fall back to
         # standard SQLite blob storage + pure-Python cosine similarity so RAG
         # queries never crash with "no such module: vec0".
-        vec_loaded = False
-        if vec_extension_path:
-            try:
-                conn.execute(sa_text(f"SELECT load_extension('{vec_extension_path}')"))
-                conn.commit()
-                vec_loaded = True
-                logger.info(f"Loaded sqlite_vec extension from {vec_extension_path}")
-            except Exception as exc:
-                logger.warning(
-                    f"Could not load sqlite_vec extension from {vec_extension_path}: {exc}"
-                )
+        vec_loaded = _ensure_sqlite_vec_loaded(conn)
+        if vec_loaded:
+            conn.commit()
+            logger.info("Loaded sqlite_vec extension from %s", _resolve_sqlite_vec_path())
 
         if vec_loaded:
             conn.execute(sa_text("""
@@ -361,7 +387,17 @@ def insert_embedding(engine: Engine, chunk_id: str, embedding: list[float]) -> N
     vec_bytes = struct.pack(f"{len(embedding)}f", *embedding)
 
     with engine.connect() as conn:
-        target_table = "vec_chunks" if _has_vec_chunks_table(conn) else "vec_chunks_fallback"
+        vec_table_exists = _has_vec_chunks_table(conn)
+        vec_table_is_virtual = False
+        if vec_table_exists:
+            table_sql = conn.execute(
+                sa_text("SELECT sql FROM sqlite_master WHERE type='table' AND name='vec_chunks'")
+            ).scalar_one_or_none()
+            vec_table_is_virtual = "CREATE VIRTUAL TABLE" in str(table_sql or "").upper()
+        use_vec0 = vec_table_exists and (
+            not vec_table_is_virtual or _ensure_sqlite_vec_loaded(conn)
+        )
+        target_table = "vec_chunks" if use_vec0 else "vec_chunks_fallback"
         conn.execute(
             sa_text(
                 f"INSERT OR REPLACE INTO {target_table}(chunk_id, embedding) "
@@ -403,7 +439,7 @@ def search_similar_chunks(
     vec_bytes = struct.pack(f"{len(query_embedding)}f", *query_embedding)
 
     with engine.connect() as conn:
-        use_vec0 = _has_vec_chunks_table(conn)
+        use_vec0 = _has_vec_chunks_table(conn) and _ensure_sqlite_vec_loaded(conn)
         params: dict[str, Any] = {}
         where_clauses = ["1=1"]
         if tenant_id:

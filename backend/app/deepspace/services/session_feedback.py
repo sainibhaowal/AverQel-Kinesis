@@ -77,6 +77,19 @@ class SessionFeedback:
         }
 
 
+def _feedback_id_from_event(payload: dict[str, Any], event_id: UUID) -> UUID:
+    """Return the persisted feedback ID, falling back to the event's stable ID."""
+    raw_id = payload.get("id")
+    if isinstance(raw_id, UUID):
+        return raw_id
+    if isinstance(raw_id, str):
+        try:
+            return uuid.UUID(raw_id)
+        except ValueError:
+            pass
+    return event_id
+
+
 # ──────────────────────────────────────────────────────────────────────
 # Feedback Service
 # ──────────────────────────────────────────────────────────────────────
@@ -205,12 +218,7 @@ class SessionFeedbackService:
         feedback: list[SessionFeedback] = []
         for event in events:
             payload = event.payload if isinstance(event.payload, dict) else {}
-            raw_id = payload.get("id")
-            feedback_id = (
-                uuid.UUID(raw_id)
-                if isinstance(raw_id, str)
-                else uuid.UUID("00000000-0000-0000-0000-000000000000")
-            )
+            feedback_id = _feedback_id_from_event(payload, event.id)
             raw_rating = payload.get("rating")
             if raw_rating == "positive":
                 rating: Literal["positive", "negative", "neutral"] = "positive"

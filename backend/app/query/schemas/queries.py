@@ -46,6 +46,7 @@ class QueryRequest(BaseModel):
     conversation_id: UUID | None = None
     conversation_kind: Literal["query"] = "query"
     search_mode: str = Field(default="hybrid", pattern="^(hybrid|semantic|keyword)$")
+    retrieval_depth: Literal["adaptive", "quick", "standard", "deep", "ultra"] = "adaptive"
     thinking_enabled: bool = False
     filters: QueryFilters = Field(default_factory=QueryFilters)
 

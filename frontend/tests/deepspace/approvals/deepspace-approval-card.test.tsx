@@ -238,6 +238,68 @@ describe("DeepSpaceApprovalCard", () => {
     expect(findPendingApprovalPrompt(clearedState.messages)).toBeNull();
   });
 
+  it("preserves awaiting_approval on stream done and restores completed approval steps from awaiting_approval history", () => {
+    let state = deepSpaceThreadReducer(initialDeepSpaceThreadState, {
+      type: "submit_query",
+      query: "Run script",
+    });
+    state = deepSpaceThreadReducer(state, {
+      type: "stream_event",
+      event: {
+        event: "permission_request",
+        data: {
+          approval_id: "appr-live-1",
+          step_id: "step-20",
+          tool_name: "bash",
+          tool_input: { command: "find /home/AverQel -name python*" },
+          message: "bash wants to run.",
+          risk_level: "high",
+        },
+      },
+    });
+    state = deepSpaceThreadReducer(state, {
+      type: "stream_event",
+      event: {
+        event: "done",
+        data: { status: "awaiting_approval" },
+      },
+    });
+
+    expect(findPendingApprovalPrompt(state.messages)?.approvalId).toBe("appr-live-1");
+
+    const hydrated = deepSpaceThreadReducer(initialDeepSpaceThreadState, {
+      type: "load_history",
+      conversationId: "conv-live",
+      messages: [
+        {
+          id: "a-hydrated",
+          role: "assistant",
+          content: "DeepSpace is waiting for your approval before running bash.",
+          created_at: "2026-12-04T02:00:00Z",
+          metadata_json: {
+            status: "awaiting_approval",
+            agent_steps: [
+              {
+                id: "step-20",
+                type: "permission_request",
+                tool_name: "bash",
+                status: "completed",
+                data: { approval_id: "appr-live-1", tool_name: "bash" },
+              },
+            ],
+            pending_approval: {
+              approval_id: "appr-live-1",
+              tool_name: "bash",
+              tool_input: { command: "find /home/AverQel -name python*" },
+            },
+          },
+        },
+      ],
+    });
+
+    expect(findPendingApprovalPrompt(hydrated.messages)?.approvalId).toBe("appr-live-1");
+  });
+
   it("renders high-contrast emerald Approve action instead of white-on-white button styling", () => {
     render(
       <DeepSpaceApprovalCard

@@ -129,4 +129,48 @@ describe("useQueryStream", () => {
       message: "net::ERR_NETWORK_CHANGED",
     });
   });
+
+  it("delivers each answer delta before the response stream closes", async () => {
+    const onEvent = vi.fn<(event: QueryStreamEvent) => void>();
+    const onTransportError = vi.fn();
+    let controller: ReadableStreamDefaultController<Uint8Array> | undefined;
+    const body = new ReadableStream<Uint8Array>({
+      start(streamController) {
+        controller = streamController;
+      },
+    });
+    fetchWithAuthMock.mockResolvedValueOnce(
+      new Response(body, { status: 200, headers: { "Content-Type": "text/event-stream" } }),
+    );
+
+    const { result } = renderHook(() =>
+      useQueryStream({
+        onEvent,
+        onTransportError,
+      }),
+    );
+    let startPromise: Promise<void>;
+    await act(async () => {
+      startPromise = result.current.start({ body: { query: "hello" } });
+      await Promise.resolve();
+    });
+
+    await act(async () => {
+      controller?.enqueue(new TextEncoder().encode('event: delta\ndata: {"text":"First"}\n\n'));
+      await vi.advanceTimersByTimeAsync(20);
+    });
+    expect(onEvent).toHaveBeenCalledWith({ event: "delta", data: { text: "First" } });
+    expect(onTransportError).not.toHaveBeenCalled();
+
+    await act(async () => {
+      controller?.enqueue(new TextEncoder().encode('event: delta\ndata: {"text":" second"}\n\n'));
+      await vi.advanceTimersByTimeAsync(20);
+    });
+    expect(onEvent).toHaveBeenCalledWith({ event: "delta", data: { text: " second" } });
+
+    await act(async () => {
+      controller?.close();
+      await startPromise!;
+    });
+  });
 });

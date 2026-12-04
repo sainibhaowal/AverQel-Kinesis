@@ -24,6 +24,7 @@ import {
   Briefcase,
   FileCode,
   GitBranch,
+  HeartPulse,
   History,
   Package,
   Users,
@@ -113,10 +114,14 @@ import {
 } from "../_lib/workspace-api";
 import type { Workspace } from "../_lib/workspace-api";
 import DeepSpaceScrollTracker from "./DeepSpaceScrollTracker";
-import DeepSpaceOperationalSummary, {
+import {
+  DeepSpaceOperationalSummaryContent,
   type OperationalSummary,
 } from "./DeepSpaceOperationalSummary";
-import DeepSpaceGoalBar from "./DeepSpaceGoalBar";
+import DeepSpaceGoalBar, {
+  firstRealConversationId,
+  isRealConversationId,
+} from "./DeepSpaceGoalBar";
 import { forkConversation } from "../_lib/conversation-api";
 
 // Deep links name a conversation with this query parameter. The DeepSpace
@@ -358,6 +363,17 @@ function isLatency(value: unknown): value is number | null {
   return value === null || (typeof value === "number" && Number.isFinite(value) && value >= 0);
 }
 
+function normalizedPercentiles(
+  sampleSize: number,
+  p50: number | null,
+  p95: number | null,
+): Pick<OperationalSummary, "p50_latency_ms" | "p95_latency_ms"> {
+  if (sampleSize === 0 || p50 === null || p95 === null || p95 < p50) {
+    return { p50_latency_ms: null, p95_latency_ms: null };
+  }
+  return { p50_latency_ms: p50, p95_latency_ms: p95 };
+}
+
 function isProviderOperationalSummary(value: unknown): value is ProviderOperationalSummary {
   if (!value || typeof value !== "object" || Array.isArray(value)) return false;
   const metric = value as Record<string, unknown>;
@@ -385,12 +401,17 @@ function parseOperationalSummary(value: unknown): OperationalSummary | null {
   }
   const providers = summary.providers;
   if (!providers.every(isProviderOperationalSummary)) return null;
+  if (providers.reduce((total, metric) => total + metric.sample_size, 0) !== summary.sample_size) {
+    return null;
+  }
   return {
     sample_size: summary.sample_size,
     failure_rate: summary.failure_rate,
-    p50_latency_ms: summary.p50_latency_ms,
-    p95_latency_ms: summary.p95_latency_ms,
-    providers,
+    ...normalizedPercentiles(summary.sample_size, summary.p50_latency_ms, summary.p95_latency_ms),
+    providers: providers.map((metric) => ({
+      ...metric,
+      ...normalizedPercentiles(metric.sample_size, metric.p50_latency_ms, metric.p95_latency_ms),
+    })),
   };
 }
 
@@ -411,13 +432,16 @@ export default function DeepSpaceChatClient({
   onConversationRenamed,
   onConversationForked,
   onConversationUnavailable,
-  activeConversationId,
+  activeConversationId: requestedConversationId,
   isMobileStacked,
   isHistoryOpen,
   onSetHistoryOpen,
   isSidePanelOpen,
   onSetSidePanelOpen,
 }: DeepSpaceChatClientProps) {
+  const activeConversationId = isRealConversationId(requestedConversationId)
+    ? requestedConversationId
+    : null;
   const { user } = useAuth();
   const [state, dispatch] = useReducer(deepSpaceThreadReducer, initialDeepSpaceThreadState);
   const [query, setQuery] = useState("");
@@ -441,7 +465,14 @@ export default function DeepSpaceChatClient({
   const historyOpen = isHistoryOpen !== undefined ? isHistoryOpen : localHistoryOpen;
   const setHistoryOpen = onSetHistoryOpen !== undefined ? onSetHistoryOpen : setLocalHistoryOpen;
   const [activeAppOverlay, setActiveAppOverlay] = useState<
-    "jobs" | "agent-team" | "workflows" | "workflow-editor" | "trajectory" | "deliverables" | null
+    | "jobs"
+    | "agent-team"
+    | "workflows"
+    | "workflow-editor"
+    | "trajectory"
+    | "deliverables"
+    | "health"
+    | null
   >(null);
   const [overlayMaximized, setOverlayMaximized] = useState(false);
   // These surfaces must be outside the animated chat panel. A transformed
@@ -477,6 +508,7 @@ export default function DeepSpaceChatClient({
   const [linkCopyStatus, setLinkCopyStatus] = useState<LinkCopyStatus>("idle");
   const linkCopyTimerRef = useRef<number | null>(null);
   const manualCopyFieldRef = useRef<HTMLTextAreaElement | null>(null);
+  const operationalSummaryRequestRef = useRef(0);
 
   useEffect(() => {
     if (!state.isStreaming) return;
@@ -484,36 +516,44 @@ export default function DeepSpaceChatClient({
     return () => window.clearInterval(interval);
   }, [state.isStreaming]);
 
-  useEffect(() => {
-    let active = true;
-    const loadSummary = async () => {
-      try {
-        const response = await fetchWithAuth("/deepspace/chats/operational-summary");
-        if (!response.ok) return;
-        const summary = parseOperationalSummary(await response.json());
-        if (active) setOperationalSummary(summary);
-      } catch {
-        // Operational visibility is optional; chat must remain usable if it is unavailable.
+  const refreshOperationalSummary = useCallback(async () => {
+    const requestId = ++operationalSummaryRequestRef.current;
+    try {
+      const response = await fetchWithAuth("/deepspace/chats/operational-summary");
+      if (!response.ok || requestId !== operationalSummaryRequestRef.current) return;
+      const summary = parseOperationalSummary(await response.json());
+      if (requestId === operationalSummaryRequestRef.current && summary) {
+        setOperationalSummary(summary);
       }
-    };
-    void loadSummary();
-    return () => {
-      active = false;
-    };
+    } catch {
+      // Keep the last authoritative snapshot during a transient API failure.
+    }
   }, []);
 
-  useRealtimeEvents(() => {
-    void fetchWithAuth("/deepspace/chats/operational-summary")
-      .then(async (response) => {
-        if (!response.ok) return;
-        const summary = parseOperationalSummary(await response.json());
-        if (summary) setOperationalSummary(summary);
-      })
-      .catch(() => {
-        // The last known operational snapshot remains visible during a
-        // transient gateway or API reconnect.
-      });
-  }, ["deepspace", "queues"]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => void refreshOperationalSummary(), 0);
+    return () => {
+      window.clearTimeout(timer);
+      operationalSummaryRequestRef.current += 1;
+    };
+  }, [refreshOperationalSummary]);
+
+  const realtimeConnectionState = useRealtimeEvents(
+    (event) => {
+      if (event.type === "deepspace.metric.recorded") {
+        void refreshOperationalSummary();
+      }
+    },
+    ["metrics"],
+  );
+
+  useEffect(() => {
+    if (realtimeConnectionState === "connected") {
+      const timer = window.setTimeout(() => void refreshOperationalSummary(), 0);
+      return () => window.clearTimeout(timer);
+    }
+    return undefined;
+  }, [realtimeConnectionState, refreshOperationalSummary]);
 
   const [availableModels, setAvailableModels] = useState<
     Array<{
@@ -3766,6 +3806,42 @@ export default function DeepSpaceChatClient({
       ),
     [state.messages],
   );
+  const [historyLimitsByConversation, setHistoryLimitsByConversation] = useState<
+    Record<string, number>
+  >({});
+  const historyKey = activeConversationId ?? state.currentConversationId ?? "__active__";
+  const visibleHistoryLimit = historyLimitsByConversation[historyKey] ?? 28;
+  const pagedRenderableMessages = useMemo(
+    () =>
+      renderableMessages.length > visibleHistoryLimit
+        ? renderableMessages.slice(-visibleHistoryLimit)
+        : renderableMessages,
+    [renderableMessages, visibleHistoryLimit],
+  );
+  const hasMoreHistory = renderableMessages.length > visibleHistoryLimit;
+  const handleLoadOlderHistory = useCallback(() => {
+    const container = scrollContainerRef.current;
+    const prevHeight = container?.scrollHeight ?? 0;
+    const prevTop = container?.scrollTop ?? 0;
+    setHistoryLimitsByConversation((prev) => {
+      const current = prev[historyKey] ?? 28;
+      if (current >= renderableMessages.length) return prev;
+      return {
+        ...prev,
+        [historyKey]: Math.min(renderableMessages.length, current + 20),
+      };
+    });
+    if (container) {
+      window.requestAnimationFrame(() => {
+        const nextHeight = container.scrollHeight;
+        const delta = nextHeight - prevHeight;
+        if (delta > 0) {
+          container.scrollTop = prevTop + delta;
+        }
+      });
+    }
+  }, [historyKey, renderableMessages.length]);
+
   const promptHistory = useMemo(
     () =>
       state.messages.flatMap((message) => {
@@ -3777,6 +3853,10 @@ export default function DeepSpaceChatClient({
   );
   const isConversationSwitching = Boolean(
     activeConversationId && state.currentConversationId !== activeConversationId,
+  );
+  const operationalSummaryConversationId = firstRealConversationId(
+    activeConversationId,
+    state.currentConversationId,
   );
   const selectedConversationLoadFailed = Boolean(
     isConversationSwitching && historyLoadErrorId === activeConversationId,
@@ -4108,9 +4188,9 @@ export default function DeepSpaceChatClient({
           >
             {/* Top Bar: sits inline naturally at top, pins automatically when scrolled (solid, non-transparent) */}
             {(activeConversationId ?? state.currentConversationId) && !isConversationSwitching && (
-              <div className="bg-surface-0 border-border-subtle/50 pointer-events-none sticky top-0 z-20 -mr-12 mb-2 -ml-3 border-b pt-2.5 pr-12 pb-2 pl-3 shadow-xs transition-colors sm:-ml-4 sm:pl-4 dark:bg-[#0b0f0c]">
-                <div className="pointer-events-auto mx-auto flex w-full max-w-4xl flex-col gap-1.5 px-2 sm:px-0">
-                  <div className="flex w-full items-center justify-start gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <div className="bg-surface-0 border-border-subtle/50 pointer-events-none sticky top-0 z-20 -mr-12 mb-2 -ml-3 rounded-xl border-b pt-2.5 pr-12 pb-2 pl-3 shadow-xs transition-colors sm:-ml-4 sm:pl-4 dark:bg-[#0b0f0c]">
+                <div className="pointer-events-auto mx-auto flex w-full max-w-5xl flex-col gap-1.5 px-2 sm:px-0">
+                  <div className="flex w-full flex-wrap items-center justify-start gap-1.5">
                     <button
                       type="button"
                       onClick={() =>
@@ -4199,14 +4279,23 @@ export default function DeepSpaceChatClient({
                       <Package size={12} className="shrink-0" />
                       <span>Deliverables</span>
                     </button>
+                    {operationalSummary && !isConversationSwitching && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setActiveAppOverlay((prev) => (prev === "health" ? null : "health"))
+                        }
+                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                          activeAppOverlay === "health"
+                            ? "border-primary/60 bg-primary/20 text-primary shadow-xs"
+                            : "border-border-subtle bg-surface-1 text-muted-foreground hover:bg-surface-2 hover:text-foreground dark:bg-[#131c16] dark:hover:bg-[#1a271f]"
+                        }`}
+                      >
+                        <HeartPulse size={12} className="shrink-0" />
+                        <span>Provider health</span>
+                      </button>
+                    )}
                   </div>
-                  {operationalSummary && !isConversationSwitching && (
-                    <DeepSpaceOperationalSummary
-                      summary={operationalSummary}
-                      conversationId={activeConversationId ?? state.currentConversationId}
-                      className="mb-0"
-                    />
-                  )}
                 </div>
               </div>
             )}
@@ -4243,8 +4332,10 @@ export default function DeepSpaceChatClient({
               className={`transition-opacity duration-200 ${isConversationSwitching ? "pointer-events-none opacity-45" : "opacity-100"}`}
             >
               <DeepSpaceThread
-                messages={renderableMessages}
+                messages={pagedRenderableMessages}
                 conversationId={activeConversationId ?? state.currentConversationId}
+                hasMoreHistory={hasMoreHistory}
+                onLoadOlderHistory={handleLoadOlderHistory}
                 emptyPrompts={EMPTY_PROMPTS}
                 userName={user?.display_name?.trim() || user?.email}
                 queuedAssistantId={activeRequestIsQueued ? state.activeAssistantId : null}
@@ -4640,7 +4731,9 @@ export default function DeepSpaceChatClient({
                             ? "Workflows"
                             : activeAppOverlay === "trajectory"
                               ? "Trajectory"
-                              : "Deliverables"
+                              : activeAppOverlay === "health"
+                                ? "Provider Health"
+                                : "Deliverables"
                     }
                     className={`border-border-subtle/80 bg-surface-0 relative flex min-h-0 w-full min-w-0 transform-gpu flex-col overflow-hidden rounded-2xl border shadow-2xl ring-1 ring-black/[0.06] transition-all duration-200 will-change-transform dark:bg-neutral-950 dark:ring-white/[0.08] ${
                       overlayMaximized
@@ -4734,6 +4827,21 @@ export default function DeepSpaceChatClient({
                             </div>
                           </>
                         )}
+                        {activeAppOverlay === "health" && (
+                          <>
+                            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/15 p-2 text-emerald-700 shadow-2xs dark:text-emerald-300">
+                              <HeartPulse size={16} />
+                            </div>
+                            <div>
+                              <h2 className="text-foreground text-sm font-semibold">
+                                Provider Health
+                              </h2>
+                              <p className="text-muted-foreground text-[11px]">
+                                Recent account latency and failure rates by provider and model
+                              </p>
+                            </div>
+                          </>
+                        )}
                       </div>
 
                       <div className="flex shrink-0 items-center gap-1.5">
@@ -4788,6 +4896,14 @@ export default function DeepSpaceChatClient({
                       )}
                       {activeAppOverlay === "deliverables" && (
                         <DeliverablesTab conversationId={activeConversationId} />
+                      )}
+                      {activeAppOverlay === "health" && operationalSummary && (
+                        <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
+                          <DeepSpaceOperationalSummaryContent
+                            summary={operationalSummary}
+                            conversationId={operationalSummaryConversationId}
+                          />
+                        </div>
                       )}
                     </div>
                   </motion.div>

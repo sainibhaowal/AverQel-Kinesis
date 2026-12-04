@@ -15,7 +15,7 @@ from collections.abc import Mapping
 from datetime import UTC, datetime
 from typing import Any, cast
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String
+from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.engine import Dialect
 from sqlalchemy.orm import Mapped, mapped_column
@@ -72,6 +72,11 @@ class DeepSpaceSessionEvent(Base):
     """One structured event in a DeepSpace conversation's session log."""
 
     __tablename__ = "deepspace_session_events"
+    __table_args__ = (
+        UniqueConstraint(
+            "conversation_id", "seq", name="uq_deepspace_session_events_conversation_seq"
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
@@ -94,7 +99,7 @@ class DeepSpaceSessionEvent(Base):
         UUID(as_uuid=True), nullable=True, index=True
     )
     #: The per-conversation sequence number, monotonic and gap-free.
-    seq: Mapped[int] = mapped_column(Integer, nullable=False, index=True)
+    seq: Mapped[int] = mapped_column(Integer, nullable=False)
     #: The event name, such as ``turn/start`` or ``tool/call``.
     event_type: Mapped[str] = mapped_column(String(48), nullable=False, index=True)
     #: The turn the event belongs to.

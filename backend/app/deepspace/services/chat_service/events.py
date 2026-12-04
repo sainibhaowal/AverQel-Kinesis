@@ -506,9 +506,13 @@ class _EventsMixin:
 
             # Get current turn number (approximate from round_index)
             turn_number = int(getattr(state, "round_index", 1) or 1)
+            tenant_id = getattr(getattr(state, "auth", None), "tenant_id", None)
+            if tenant_id is None:
+                return
 
             new_title = await self.session_title_service.maybe_update_title(
                 conversation_id=state.conversation_id,
+                tenant_id=tenant_id,
                 messages=message_list,
                 turn_number=turn_number,
             )

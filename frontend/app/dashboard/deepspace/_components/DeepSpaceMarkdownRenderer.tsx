@@ -90,6 +90,80 @@ function DeepSpaceTableCell({
 }
 DeepSpaceTableCell.displayName = "td";
 
+function parseCssColorLuminance(raw: string | null | undefined): number | null {
+  if (!raw) return null;
+  const value = raw.trim().toLowerCase();
+  if (!value || value === "none" || value === "transparent") return null;
+  let r: number;
+  let g: number;
+  let b: number;
+  const hexMatch = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value);
+  if (hexMatch) {
+    const hex = hexMatch[1];
+    if (hex.length === 3) {
+      r = parseInt(hex[0] + hex[0], 16);
+      g = parseInt(hex[1] + hex[1], 16);
+      b = parseInt(hex[2] + hex[2], 16);
+    } else {
+      r = parseInt(hex.slice(0, 2), 16);
+      g = parseInt(hex.slice(2, 4), 16);
+      b = parseInt(hex.slice(4, 6), 16);
+    }
+  } else {
+    const rgbMatch = /^rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})/.exec(value);
+    if (!rgbMatch) return null;
+    r = Number(rgbMatch[1]);
+    g = Number(rgbMatch[2]);
+    b = Number(rgbMatch[3]);
+  }
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+}
+
+function readFillColor(element: Element): string | null {
+  const styleAttr = element.getAttribute("style") || "";
+  const styleMatch = /(?:^|;)\s*fill\s*:\s*([^;]+)/i.exec(styleAttr);
+  if (styleMatch?.[1]) return styleMatch[1].replace(/!important/gi, "").trim();
+  return element.getAttribute("fill");
+}
+
+export function ensureDarkMermaidNodeContrast(svg: string): string {
+  if (typeof DOMParser === "undefined" || !svg.includes("<svg")) return svg;
+  try {
+    const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
+    if (doc.querySelector("parsererror")) return svg;
+    const groups = doc.querySelectorAll("g.node, g.cluster");
+    for (const group of groups) {
+      const shape = group.querySelector(
+        ":scope > rect, :scope > polygon, :scope > path, :scope > circle, :scope > ellipse, :scope > g.basic > rect, :scope > g.basic > polygon, :scope > g.basic > path",
+      );
+      if (!shape) continue;
+      const luminance = parseCssColorLuminance(readFillColor(shape));
+      if (luminance === null || luminance <= 0.55) continue;
+
+      const labelScope = group.classList.contains("cluster")
+        ? group.querySelector(":scope > g.cluster-label")
+        : group;
+      if (!labelScope) continue;
+      const textElements = labelScope.querySelectorAll("text, tspan");
+      for (const textEl of textElements) {
+        const existingStyle = textEl.getAttribute("style") || "";
+        const cleanedStyle = existingStyle
+          .replace(/(?:^|;)\s*(?:fill|color)\s*:[^;]*/gi, "")
+          .replace(/^;|;$/g, "")
+          .trim();
+        textEl.setAttribute(
+          "style",
+          `${cleanedStyle ? `${cleanedStyle}; ` : ""}fill: #0f172a !important; color: #0f172a !important;`,
+        );
+        textEl.setAttribute("fill", "#0f172a");
+      }
+    }
+    return new XMLSerializer().serializeToString(doc.documentElement);
+  } catch {
+    return svg;
+  }
+}
+
 function MermaidPreview({ source }: { source: string }) {
   const id = useId().replace(/:/g, "");
   const [svg, setSvg] = useState<string | null>(null);
@@ -130,7 +204,8 @@ function MermaidPreview({ source }: { source: string }) {
         if (!parsed) throw new Error("Invalid Mermaid syntax.");
         const result = await mermaid.render(`deepspace-${id}`, sanitizedSource);
         if (isMermaidErrorSvg(result.svg)) throw new Error("Invalid Mermaid syntax.");
-        if (!cancelled) setSvg(result.svg);
+        const renderedSvg = isDark ? ensureDarkMermaidNodeContrast(result.svg) : result.svg;
+        if (!cancelled) setSvg(renderedSvg);
       })
       .catch(() => {
         if (!cancelled) setError(true);
@@ -1027,7 +1102,7 @@ const DeepSpaceMarkdownRenderer = memo(function DeepSpaceMarkdownRenderer({
         ),
       blockquote: ({ children }) => (
         <blockquote
-          className={`deepspace-markdown-blockquote my-3 border-l-2 px-4 py-3 ${surface ? "border-border bg-muted/50" : "border-cyan-400/50 bg-cyan-400/5"}`}
+          className={`deepspace-markdown-blockquote my-3 rounded-lg border-l-2 px-4 py-3 ${surface ? "border-border bg-muted/50" : "border-cyan-400/50 bg-cyan-400/5"}`}
         >
           {children}
         </blockquote>

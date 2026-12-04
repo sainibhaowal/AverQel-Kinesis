@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AuthProvider } from "@/app/context/AuthContext";
 import DeepSpaceChatClient from "@/app/dashboard/deepspace/_components/DeepSpaceChatClient";
+import { EMPTY_CONVERSATION_ID } from "@/app/dashboard/deepspace/_components/DeepSpaceGoalBar";
 
 const fetchWithAuthMock = vi.fn();
 const startMock = vi.fn();
@@ -11,6 +12,10 @@ const cancelMock = vi.fn();
 const queueEventHandler: {
   current: ((event: { data?: Record<string, unknown> }) => void) | null;
 } = { current: null };
+const metricEventHandler: { current: ((event: { type: string }) => void) | null } = {
+  current: null,
+};
+let realtimeConnectionState = "disconnected";
 
 function renderChat(props: Partial<ComponentProps<typeof DeepSpaceChatClient>> = {}) {
   const { activeConversationId = null, ...rest } = props;
@@ -45,12 +50,17 @@ vi.mock("@/lib/providers-api", () => ({
 
 vi.mock("@/lib/realtime", () => ({
   useRealtimeEvents: (
-    handler: (event: { data?: Record<string, unknown> }) => void,
+    handler: (event: { type?: string; data?: Record<string, unknown> }) => void,
     resources: string[],
   ) => {
     if (resources.length === 1 && resources[0] === "queues") {
       queueEventHandler.current = handler;
     }
+    if (resources.length === 1 && resources[0] === "metrics") {
+      metricEventHandler.current = handler as (event: { type: string }) => void;
+      return realtimeConnectionState;
+    }
+    return "disconnected";
   },
 }));
 
@@ -259,6 +269,8 @@ describe("DeepSpaceChatClient history sync", () => {
     startMock.mockReset();
     cancelMock.mockReset();
     queueEventHandler.current = null;
+    metricEventHandler.current = null;
+    realtimeConnectionState = "disconnected";
 
     fetchWithAuthMock.mockImplementation(async (url: string) => {
       if (url === "/deepspace/chats/conv-1/messages") {
@@ -990,14 +1002,209 @@ describe("DeepSpaceChatClient history sync", () => {
 
     renderChat({ activeConversationId: "conv-1" });
 
-    const disclosure = await screen.findByText(/Provider health/);
-    fireEvent.click(disclosure.closest("summary")!);
+    const healthButton = await screen.findByRole("button", { name: /Provider health/i });
+    fireEvent.click(healthButton);
 
     expect(await screen.findByText("conv-1")).toBeInTheDocument();
     expect(fetchWithAuthMock).not.toHaveBeenCalledWith(
       "/deepspace/chats",
       expect.objectContaining({ method: "POST" }),
     );
+  });
+
+  it("does not treat the empty UUID sentinel as the active chat", async () => {
+    renderChat({ activeConversationId: EMPTY_CONVERSATION_ID });
+    await waitForSelectedConversationReady();
+
+    expect(fetchWithAuthMock).not.toHaveBeenCalledWith(
+      `/deepspace/chats/${EMPTY_CONVERSATION_ID}/messages`,
+      expect.anything(),
+    );
+  });
+
+  it("does not display an impossible p95 below p50 from an API snapshot", async () => {
+    fetchWithAuthMock.mockImplementation(async (url: string) => {
+      if (url === "/deepspace/chats/operational-summary") {
+        return {
+          ok: true,
+          json: async () => ({
+            sample_size: 1,
+            failure_rate: 0,
+            p50_latency_ms: 7936,
+            p95_latency_ms: 2011,
+            providers: [
+              {
+                provider: "openai:gpt-4.1",
+                sample_size: 1,
+                failure_rate: 0,
+                p50_latency_ms: 7936,
+                p95_latency_ms: 2011,
+              },
+            ],
+          }),
+        };
+      }
+      if (url === "/deepspace/chats/conv-1/messages") {
+        return { ok: true, json: async () => ({ messages: [] }) };
+      }
+      if (url === "/deepspace/chats/conv-1/queue") {
+        return { ok: true, json: async () => [] };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+
+    renderChat({ activeConversationId: "conv-1" });
+
+    const healthButton = await screen.findByRole("button", { name: /Provider health/i });
+    fireEvent.click(healthButton);
+
+    expect(await screen.findByText(/p50 — · p95 —/)).toBeInTheDocument();
+    expect(screen.queryByText(/2011 ms/)).not.toBeInTheDocument();
+    expect(screen.getByText("P50 latency").parentElement).toHaveTextContent("—");
+    expect(screen.getByText("P95 latency").parentElement).toHaveTextContent("—");
+  });
+
+  it("rejects an operational summary whose provider sample counts do not add up", async () => {
+    fetchWithAuthMock.mockImplementation(async (url: string) => {
+      if (url === "/deepspace/chats/operational-summary") {
+        return {
+          ok: true,
+          json: async () => ({
+            sample_size: 2,
+            failure_rate: 0,
+            p50_latency_ms: 220,
+            p95_latency_ms: 220,
+            providers: [
+              {
+                provider: "openai:gpt-4.1",
+                sample_size: 1,
+                failure_rate: 0,
+                p50_latency_ms: 220,
+                p95_latency_ms: 220,
+              },
+            ],
+          }),
+        };
+      }
+      if (url === "/deepspace/chats/conv-1/messages") {
+        return { ok: true, json: async () => ({ messages: [] }) };
+      }
+      if (url === "/deepspace/chats/conv-1/queue") {
+        return { ok: true, json: async () => [] };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+
+    renderChat({ activeConversationId: "conv-1" });
+
+    await waitFor(() => {
+      expect(
+        fetchWithAuthMock.mock.calls.some(
+          ([url]) => url === "/deepspace/chats/operational-summary",
+        ),
+      ).toBe(true);
+    });
+    await waitForSelectedConversationReady();
+    expect(screen.queryByText(/Provider health/)).not.toBeInTheDocument();
+  });
+
+  it("refreshes provider metrics after a committed metric event", async () => {
+    let sampleSize = 1;
+    fetchWithAuthMock.mockImplementation(async (url: string) => {
+      if (url === "/deepspace/chats/operational-summary") {
+        return {
+          ok: true,
+          json: async () => ({
+            sample_size: sampleSize,
+            failure_rate: 0,
+            p50_latency_ms: 220,
+            p95_latency_ms: 220,
+            providers: [
+              {
+                provider: "openai:gpt-4.1",
+                sample_size: sampleSize,
+                failure_rate: 0,
+                p50_latency_ms: 220,
+                p95_latency_ms: 220,
+              },
+            ],
+          }),
+        };
+      }
+      if (url === "/deepspace/chats/conv-1/messages") {
+        return { ok: true, json: async () => ({ messages: [] }) };
+      }
+      if (url === "/deepspace/chats/conv-1/queue") {
+        return { ok: true, json: async () => [] };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+
+    renderChat({ activeConversationId: "conv-1" });
+    fireEvent.click(await screen.findByRole("button", { name: /Provider health/i }));
+    expect(await screen.findByText(/1 recent requests/)).toBeInTheDocument();
+    expect(metricEventHandler.current).toBeTypeOf("function");
+
+    sampleSize = 2;
+    await act(async () => {
+      metricEventHandler.current?.({ type: "deepspace.metric.recorded" });
+    });
+
+    expect(await screen.findByText(/2 recent requests/)).toBeInTheDocument();
+  });
+
+  it("re-reads provider metrics when realtime reconnects", async () => {
+    let sampleSize = 1;
+    fetchWithAuthMock.mockImplementation(async (url: string) => {
+      if (url === "/deepspace/chats/operational-summary") {
+        return {
+          ok: true,
+          json: async () => ({
+            sample_size: sampleSize,
+            failure_rate: 0,
+            p50_latency_ms: 220,
+            p95_latency_ms: 220,
+            providers: [
+              {
+                provider: "openai:gpt-4.1",
+                sample_size: sampleSize,
+                failure_rate: 0,
+                p50_latency_ms: 220,
+                p95_latency_ms: 220,
+              },
+            ],
+          }),
+        };
+      }
+      if (url === "/deepspace/chats/conv-1/messages") {
+        return { ok: true, json: async () => ({ messages: [] }) };
+      }
+      if (url === "/deepspace/chats/conv-1/queue") {
+        return { ok: true, json: async () => [] };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+
+    const view = renderChat({ activeConversationId: "conv-1" });
+    fireEvent.click(await screen.findByRole("button", { name: /Provider health/i }));
+    expect(await screen.findByText(/1 recent requests/)).toBeInTheDocument();
+    const initialRequestCount = fetchWithAuthMock.mock.calls.filter(
+      ([url]) => url === "/deepspace/chats/operational-summary",
+    ).length;
+
+    sampleSize = 3;
+    realtimeConnectionState = "connected";
+    view.rerender(
+      <AuthProvider>
+        <DeepSpaceChatClient activeConversationId="conv-1" />
+      </AuthProvider>,
+    );
+
+    expect(await screen.findByText(/3 recent requests/)).toBeInTheDocument();
+    expect(
+      fetchWithAuthMock.mock.calls.filter(([url]) => url === "/deepspace/chats/operational-summary")
+        .length,
+    ).toBeGreaterThan(initialRequestCount);
   });
 
   it("reconnects to an active durable run after a page reload without starting a second run", async () => {

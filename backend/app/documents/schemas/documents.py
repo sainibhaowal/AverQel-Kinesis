@@ -10,7 +10,7 @@ from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field
 class DocumentUploadResponse(BaseModel):
     document_id: UUID
     status: str
-    ingestion_job_id: UUID
+    ingestion_job_id: UUID | None
 
     model_config = ConfigDict(extra="forbid")
 

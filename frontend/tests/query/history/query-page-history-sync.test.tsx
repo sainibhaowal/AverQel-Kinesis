@@ -71,7 +71,7 @@ vi.mock("@/app/components/dashboard/ChatSidebar", () => ({
   default: () => null,
 }));
 
-vi.mock("@/app/components/query/PDFPreviewModal", () => ({
+vi.mock("@/app/dashboard/query/_components/PDFPreviewModal", () => ({
   default: () => null,
 }));
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 import uuid
 from typing import Any, cast
@@ -34,6 +35,7 @@ from app.query.schemas.queries import (
     QueryRequest,
     QueryResponse,
 )
+from app.query.services.answer_service import AnswerService, StreamEvent
 from app.query.services.dataset_indexing import (
     QueryDatasetIndexService,
     is_tabular_document,
@@ -49,6 +51,8 @@ from app.system.services.user_notifications import add_user_notification
 
 logger = logging.getLogger(__name__)
 
+_QUERY_FAILURE_NOTIFICATION_TASKS: set[asyncio.Task[None]] = set()
+
 router = APIRouter(prefix="/queries", tags=["queries"])
 
 SSE_HEADERS = {
@@ -56,6 +60,10 @@ SSE_HEADERS = {
     "Connection": "keep-alive",
     "X-Accel-Buffering": "no",
 }
+# Query shares the local SQLite database with ingestion and other app services.
+# Keep the connection's wait bounded, but honor the database-wide SQLite timeout
+# so a short concurrent writer does not turn conversation creation into a stream failure.
+QUERY_STREAM_SQLITE_BUSY_TIMEOUT_MS = 30_000
 
 _ALLOWED_FILTER_FIELDS = {
     "document_ids",
@@ -266,6 +274,63 @@ def _record_query_failure(*, tenant_id: uuid.UUID, user_id: uuid.UUID) -> None:
             extra={"tenant_id": str(tenant_id), "user_id": str(user_id)},
             exc_info=True,
         )
+
+
+def _schedule_query_failure_notification(*, tenant_id: uuid.UUID, user_id: uuid.UUID) -> None:
+    """Record failure alerts off the request event loop; SQLite may be busy."""
+    task = asyncio.create_task(
+        asyncio.to_thread(_record_query_failure, tenant_id=tenant_id, user_id=user_id)
+    )
+    _QUERY_FAILURE_NOTIFICATION_TASKS.add(task)
+
+    def _release_task(completed: asyncio.Task[None]) -> None:
+        _QUERY_FAILURE_NOTIFICATION_TASKS.discard(completed)
+        try:
+            completed.result()
+        except Exception:  # noqa: BLE001
+            logger.debug("Background Query failure notification task failed.", exc_info=True)
+
+    task.add_done_callback(_release_task)
+
+
+def _query_stream_failure_event() -> str:
+    return AnswerService.encode_sse_event(
+        StreamEvent(
+            event="error",
+            data={
+                "code": "QUERY_STREAM_FAILED",
+                "message": (
+                    "The query stopped before completion. Please retry. If it repeats, "
+                    "check Query activity and service status."
+                ),
+            },
+        )
+    )
+
+
+def _set_query_stream_sqlite_busy_timeout(db: Session) -> int | None:
+    """Bound SQLite lock waits for Query streaming without changing shared defaults."""
+    bind = db.get_bind()
+    if bind.dialect.name != "sqlite":
+        return None
+    connection = db.connection()
+    previous_timeout = int(connection.exec_driver_sql("PRAGMA busy_timeout").scalar_one())
+    connection.exec_driver_sql(f"PRAGMA busy_timeout = {QUERY_STREAM_SQLITE_BUSY_TIMEOUT_MS}")
+    db.commit()
+    return previous_timeout
+
+
+def _restore_query_stream_sqlite_busy_timeout(db: Session, previous_timeout: int | None) -> None:
+    if previous_timeout is None:
+        return
+    try:
+        if db.in_transaction():
+            db.rollback()
+        connection = db.connection()
+        connection.exec_driver_sql(f"PRAGMA busy_timeout = {previous_timeout}")
+        db.commit()
+    except Exception:  # noqa: BLE001
+        logger.warning("Could not restore SQLite busy timeout after a Query stream.", exc_info=True)
 
 
 @router.post(
@@ -483,11 +548,12 @@ async def run_query(
             conversation_id=payload.conversation_id,
             conversation_kind=payload.conversation_kind,
             search_mode=payload.search_mode,
+            retrieval_depth=payload.retrieval_depth,
             thinking_enabled=payload.thinking_enabled,
         )
     except Exception:
         request.state.notification_recorded = True
-        _record_query_failure(tenant_id=auth.tenant_id, user_id=auth.user_id)
+        _schedule_query_failure_notification(tenant_id=auth.tenant_id, user_id=auth.user_id)
         raise
 
     _safe_audit_commit(
@@ -527,6 +593,11 @@ async def stream_query(
     payload = _validate_query_payload(raw_payload)
     _validate_top_k_bounds(top_k=payload.top_k, settings=settings)
 
+    if db.in_transaction():
+        # Release any read snapshot from auth/rate-limit before LocalRetrievalService
+        # initializes sqlite_vec DDL on a pooled connection.
+        db.commit()
+
     service = QueryService(db=db, settings=settings)
     if payload.filters.attached_document_ids:
         # Validate attachment access/indexing before the streaming response sends
@@ -536,6 +607,11 @@ async def stream_query(
             auth=auth,
             attached_document_ids=payload.filters.attached_document_ids,
         )
+    if db.in_transaction():
+        # Release any read snapshot from validation before streaming starts so
+        # SQLite WAL writes inside the stream never hit SQLITE_BUSY_SNAPSHOT.
+        db.commit()
+    previous_sqlite_busy_timeout = _set_query_stream_sqlite_busy_timeout(db)
 
     async def event_generator() -> Any:
         try:
@@ -555,6 +631,7 @@ async def stream_query(
                 conversation_id=payload.conversation_id,
                 conversation_kind=payload.conversation_kind,
                 search_mode=payload.search_mode,
+                retrieval_depth=payload.retrieval_depth,
                 thinking_enabled=payload.thinking_enabled,
             ):
                 if await request.is_disconnected():
@@ -562,8 +639,12 @@ async def stream_query(
                 yield chunk
         except Exception:
             request.state.notification_recorded = True
-            _record_query_failure(tenant_id=auth.tenant_id, user_id=auth.user_id)
-            raise
+            _schedule_query_failure_notification(tenant_id=auth.tenant_id, user_id=auth.user_id)
+            logger.exception("Query stream failed after its response started.")
+            if not await request.is_disconnected():
+                yield _query_stream_failure_event()
+        finally:
+            _restore_query_stream_sqlite_busy_timeout(db, previous_sqlite_busy_timeout)
 
     return StreamingResponse(
         event_generator(),

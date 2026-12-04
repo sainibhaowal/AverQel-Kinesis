@@ -21,8 +21,10 @@ not source filenames.
 The packaged desktop runtime initializes its local SQLite schema with
 `Base.metadata.create_all` and an additive schema-repair pass. Focused
 `unit_no_db` tests cover that repair using in-memory SQLite, including newly
-added DeepSpace goal fields and indexes while preserving existing rows. Do not
-point Alembic at a user's `~/.averqel-harness/db/knowledge.db`: desktop SQLite
+added DeepSpace goal fields and indexes while preserving existing rows. The
+repair also resolves duplicate session-event sequence values only in affected
+conversations and adds a unique `(conversation_id, seq)` index. Do not point
+Alembic at a user's `~/.averqel-harness/db/knowledge.db`: desktop SQLite
 databases are not Alembic-versioned, and replaying the full migration history
 can collide with their existing tables.
 

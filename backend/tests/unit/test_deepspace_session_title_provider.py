@@ -30,6 +30,8 @@ class _Registry:
 
 
 class _Circuit:
+    tenant_id: UUID | None = None
+
     def is_open(
         self,
         *,
@@ -37,6 +39,7 @@ class _Circuit:
         provider_config_id: UUID | None,
         model_name: str,
     ) -> bool:
+        self.tenant_id = tenant_id
         return False
 
 
@@ -50,13 +53,16 @@ async def test_title_generator_uses_configured_chat_request() -> None:
         llm_api_key="test-key",
     )
 
+    circuit = _Circuit()
+    tenant_id = UUID("12345678-1234-5678-1234-567812345678")
     title = await _generate_title_with_llm(
         "Summarize this conversation",
+        tenant_id=tenant_id,
         fallback=None,
         max_tokens=40,
         settings=settings,  # type: ignore[arg-type]
         provider_registry=_Registry(provider),  # type: ignore[arg-type]
-        circuit=_Circuit(),  # type: ignore[arg-type]
+        circuit=circuit,  # type: ignore[arg-type]
     )
 
     assert title == "A better title"
@@ -64,3 +70,4 @@ async def test_title_generator_uses_configured_chat_request() -> None:
     assert provider.request.messages == [{"role": "user", "content": "Summarize this conversation"}]
     assert provider.request.max_tokens == 40
     assert provider.request.api_key == "test-key"
+    assert circuit.tenant_id == tenant_id

@@ -1,7 +1,9 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 
-import DeepSpaceMarkdownRenderer from "@/app/dashboard/deepspace/_components/DeepSpaceMarkdownRenderer";
+import DeepSpaceMarkdownRenderer, {
+  ensureDarkMermaidNodeContrast,
+} from "@/app/dashboard/deepspace/_components/DeepSpaceMarkdownRenderer";
 import DeepSpaceRichContent from "@/app/dashboard/deepspace/_components/DeepSpaceRichContent";
 import { ThemeProvider } from "@/app/context/ThemeContext";
 import type { StructuredBlock } from "@/app/dashboard/deepspace/_lib/deepspace-stream";
@@ -124,6 +126,43 @@ describe("DeepSpace markdown streaming", () => {
     expect(screen.getByRole("table")).toBeInTheDocument();
     expect(screen.getByText("Avowed")).toBeInTheDocument();
     expect(screen.getByText("Monster Hunter Wilds")).toBeInTheDocument();
+  });
+
+  it("keeps a compact financial table rendered as streamed rows arrive", () => {
+    const partial =
+      "### Big Table: SAIC — Q3 FY2027 Guidance Detail\n\n| Metric | FY2027 New Guidance | FY2027 Prior Guidance | Change | |---|---|---|---| | Adjusted EPS | ~$11.50 | $10.65-$10.75 |~+7%| | Adjusted EBITDA | ~$70M | $750M-$755M |~+2%| | Revenue | ~$7.375B | $7.2B-$7.3B |+1%| | Dividend per share | $0.37 | —";
+    const { rerender } = render(<DeepSpaceMarkdownRenderer streaming content={partial} />);
+
+    expect(screen.getByRole("table")).toBeInTheDocument();
+    expect(screen.getByText("Adjusted EPS")).toBeInTheDocument();
+    expect(screen.getByText("Revenue")).toBeInTheDocument();
+    expect(screen.queryByText("Dividend per share")).not.toBeInTheDocument();
+
+    rerender(
+      <DeepSpaceMarkdownRenderer
+        streaming
+        content={`${partial} | Declared Dec 3, 2026 | | Dividend payable date | Jan 27, 2027 | — | — | | Dividend record date | Jan 13, 2027 | — | — |`}
+      />,
+    );
+
+    expect(screen.getByRole("table")).toBeInTheDocument();
+    expect(screen.getByText("Dividend payable date")).toBeInTheDocument();
+    expect(screen.getByText("Dividend record date")).toBeInTheDocument();
+  });
+
+  it("renders complete rows without exposing a partial final row", () => {
+    const partial =
+      "### Big Table: SAIC — Q3 FY2027 Guidance Detail\n\n| Metric | FY2027 New Guidance | FY2027 Prior Guidance | Change | |---|---|---|---| Adjusted EPS | ~$11.50 | $10.65-$10.75 | ~+7% | | Adjusted EBITDA | ~$70M | $750M-$755M | +2% | | Revenue | ~$7.375B | $7.2B-$7.3B | +1% | | Dividend per share | $0.37 | — | Declared Dec 3, 2026 | | Dividend payable date | Jan 27, 2027 | — | — | | Dividend record date | Jan 13, 2027 | —";
+    const { rerender } = render(<DeepSpaceMarkdownRenderer streaming content={partial} />);
+
+    expect(screen.getByRole("table")).toBeInTheDocument();
+    expect(screen.getByText("Adjusted EPS")).toBeInTheDocument();
+    expect(screen.queryByText("Dividend record date")).not.toBeInTheDocument();
+
+    rerender(<DeepSpaceMarkdownRenderer streaming content={`${partial} | —`} />);
+
+    expect(screen.getByRole("table")).toBeInTheDocument();
+    expect(screen.getByText("Dividend record date")).toBeInTheDocument();
   });
 
   it("saves a Markdown table to Library as an editable visual artifact", async () => {
@@ -660,5 +699,28 @@ ${fence}</code></pre>`}
         title: "Diagram preview",
       }),
     );
+  });
+
+  it("applies dark text only on light-filled Mermaid nodes in dark mode", () => {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg">
+      <g class="node" id="pastel">
+        <rect style="fill:#e1f5fe;stroke:#0288d1;" width="120" height="40" />
+        <g class="label"><text style="fill:#e2e8f0;"><tspan>End Users</tspan></text></g>
+      </g>
+      <g class="node" id="dark-node">
+        <rect style="fill:#1e293b;stroke:#64748b;" width="120" height="40" />
+        <g class="label"><text style="fill:#e2e8f0;"><tspan>Dark Node</tspan></text></g>
+      </g>
+    </svg>`;
+
+    const updated = ensureDarkMermaidNodeContrast(svg);
+    const doc = new DOMParser().parseFromString(updated, "image/svg+xml");
+    const pastelText = doc.querySelector("#pastel text");
+    const darkText = doc.querySelector("#dark-node text");
+
+    expect(pastelText?.getAttribute("fill")).toBe("#0f172a");
+    expect(pastelText?.getAttribute("style")).toContain("#0f172a");
+    expect(darkText?.getAttribute("style")).toContain("#e2e8f0");
+    expect(darkText?.getAttribute("style")).not.toContain("#0f172a");
   });
 });

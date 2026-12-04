@@ -5,7 +5,7 @@ import type { Components } from "react-markdown";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
-import InlineCitation from "@/app/components/query/InlineCitation";
+import InlineCitation from "@/app/dashboard/query/_components/InlineCitation";
 
 import { parseVisualChart } from "../_lib/chart-parser";
 import type {
@@ -22,6 +22,7 @@ import CodeBlock from "./CodeBlock";
 import CardBlock from "./CardBlock";
 import GraphBlock from "./GraphBlock";
 import GalleryBlock, { parseGalleryPayload } from "./GalleryBlock";
+import TableFullscreenWrapper from "./TableFullscreenWrapper";
 import {
   inferVisualFenceKind,
   normalizePersistedRichContent,
@@ -131,7 +132,13 @@ export default function MarkdownRenderer({
           />
         );
       },
-      table: ({ children }) => <AdaptiveMarkdownTable>{children}</AdaptiveMarkdownTable>,
+      table: ({ children }) => (
+        <TableFullscreenWrapper>
+          <AdaptiveMarkdownTable trimEmptyRows actionsInside>
+            {children}
+          </AdaptiveMarkdownTable>
+        </TableFullscreenWrapper>
+      ),
       thead: ({ children }) => (
         <thead className="border-glass-border/30 bg-primary/5 text-primary border-b text-[11px] font-bold tracking-widest uppercase">
           {children}
@@ -240,8 +247,20 @@ export default function MarkdownRenderer({
         {normalizedContent}
       </ReactMarkdown>
       {streaming ? (
-        <div className="text-foreground/35 mt-4 animate-pulse text-[11px] tracking-[0.18em] uppercase">
-          Intelligence Streaming...
+        <div
+          className="query-stream-live-indicator text-primary mt-3 inline-flex items-center gap-2 text-xs font-semibold"
+          role="status"
+          aria-live="polite"
+        >
+          <span aria-hidden="true" className="relative inline-flex size-2 shrink-0">
+            <span className="bg-primary/35 absolute inline-flex size-full rounded-full motion-safe:animate-ping" />
+            <span className="bg-primary relative inline-flex size-2 rounded-full" />
+          </span>
+          <span>Streaming response</span>
+          <span
+            aria-hidden="true"
+            className="bg-primary ml-0.5 inline-block h-4 w-[2px] motion-safe:animate-pulse"
+          />
         </div>
       ) : null}
     </div>

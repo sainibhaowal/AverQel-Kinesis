@@ -44,6 +44,33 @@ describe("DeepSpace markdown normalization", () => {
     expect(normalized).toContain("| **Borderlands 4** | 2025 | Shooter |");
   });
 
+  it("renders complete compact-table rows while omitting an incomplete streamed row", () => {
+    const partial =
+      "| Metric | New Guidance | Prior Guidance | Change | |---|---|---|---| | Adjusted EPS | ~$11.50 | $10.65-$10.75 | ~+7% | | Adjusted EBITDA | ~$70M | $750M-$755M | ~+2% | | Revenue | ~$7.375B | $7.2B-$7.3B | +1% | | Dividend per share | $0.37 | —";
+
+    const normalized = normalizeMarkdown(partial, { streaming: true });
+
+    expect(normalized).toContain("| Metric | New Guidance | Prior Guidance | Change |");
+    expect(normalized).toContain("| --- | --- | --- | --- |");
+    expect(normalized).toContain("| Revenue | ~$7.375B | $7.2B-$7.3B | +1% |");
+    expect(normalized).not.toContain("Dividend per share");
+  });
+
+  it("keeps a compact table structured when its separator runs into the first row", () => {
+    const partial =
+      "| Metric | FY2027 New Guidance | FY2027 Prior Guidance | Change | |---|---|---|---| Adjusted EPS | ~$11.50 | $10.65-$10.75 | ~+7% | | Adjusted EBITDA | ~$70M | $750M-$755M | +2% | | Revenue | ~$7.375B | $7.2B-$7.3B | +1% | | Dividend per share | $0.37 | — | Declared Dec 3, 2026 | | Dividend payable date | Jan 27, 2027 | — | — | | Dividend record date | Jan 13, 2027 | —";
+
+    const normalized = normalizeMarkdown(partial, { streaming: true });
+
+    expect(normalized).toContain(
+      "| Metric | FY2027 New Guidance | FY2027 Prior Guidance | Change |",
+    );
+    expect(normalized).toContain("| --- | --- | --- | --- |");
+    expect(normalized).toContain("| Adjusted EPS | ~$11.50 | $10.65-$10.75 | ~+7% |");
+    expect(normalized).toContain("| Dividend payable date | Jan 27, 2027 | — | — |");
+    expect(normalized).not.toContain("Dividend record date");
+  });
+
   it("recovers indexed repository rows when the source omitted the index header", () => {
     const normalized = normalizeMarkdown(
       "| Repository | Full Name | Description | Language | Private? | Default Branch | Stars | Forks | Open Issues |---|------------|--------|------------|--------|--------|----------------|----|----|------------|1 | Aurelinx | sainibhaowal/Aurelinx | Enterprise HR platform | JavaScript | No | main | 0 | 0 | 0 |2 | Revelith | sainibhaowal/Revelith | Model proxy | TypeScript | No | main | 0 | 0 | 0 |",

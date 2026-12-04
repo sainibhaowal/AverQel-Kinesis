@@ -14,6 +14,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.deepspace.models.conversation import Conversation
 from app.deepspace.models.session_event import DeepSpaceSessionEvent
 from app.deepspace.services.session_events import SessionEventStore
 
@@ -54,17 +55,42 @@ class SessionReferenceService:
         self.db = db
         self.event_store = SessionEventStore(db)
 
+    def _require_owned_conversation(
+        self,
+        conversation_id: uuid.UUID,
+        *,
+        tenant_id: uuid.UUID,
+        user_id: uuid.UUID,
+    ) -> None:
+        """Require a real DeepSpace conversation owned by the authenticated caller."""
+        if conversation_id.int == 0:
+            raise ValueError("Conversation not found")
+        conversation = self.db.execute(
+            select(Conversation).where(
+                Conversation.id == conversation_id,
+                Conversation.kind == "deepspace",
+                Conversation.tenant_id == tenant_id,
+                Conversation.user_id == user_id,
+            )
+        ).scalar_one_or_none()
+        if conversation is None:
+            raise ValueError("Conversation not found")
+
     def create_snapshot_ref(
         self,
         conversation_id: uuid.UUID,
         turn: int,
+        *,
+        tenant_id: uuid.UUID,
+        user_id: uuid.UUID,
         max_tokens: int = 4000,
     ) -> SessionSnapshotRef | None:
         """Create a snapshot reference for a conversation at a specific turn."""
+        self._require_owned_conversation(conversation_id, tenant_id=tenant_id, user_id=user_id)
         # Get events up to this turn
         events = self.event_store.events(
-            tenant_id=uuid.UUID("00000000-0000-0000-0000-000000000000"),
-            user_id=uuid.UUID("00000000-0000-0000-0000-000000000000"),
+            tenant_id=tenant_id,
+            user_id=user_id,
             conversation_id=conversation_id,
             limit=2000,
         )
@@ -117,10 +143,25 @@ class SessionReferenceService:
         source_conversation_id: uuid.UUID,
         target_conversation_id: uuid.UUID,
         source_turn: int,
+        *,
+        tenant_id: uuid.UUID,
+        user_id: uuid.UUID,
         metadata: dict[str, Any] | None = None,
     ) -> SessionReference:
         """Create a cross-session reference."""
-        snapshot = self.create_snapshot_ref(source_conversation_id, source_turn)
+        self._require_owned_conversation(
+            source_conversation_id, tenant_id=tenant_id, user_id=user_id
+        )
+        self._require_owned_conversation(
+            target_conversation_id, tenant_id=tenant_id, user_id=user_id
+        )
+
+        snapshot = self.create_snapshot_ref(
+            source_conversation_id,
+            source_turn,
+            tenant_id=tenant_id,
+            user_id=user_id,
+        )
         if not snapshot:
             raise ValueError("Failed to create snapshot for source conversation")
 
@@ -135,8 +176,8 @@ class SessionReferenceService:
 
         # Store in session events for durability
         self.event_store.append(
-            tenant_id=uuid.UUID("00000000-0000-0000-0000-000000000000"),
-            user_id=uuid.UUID("00000000-0000-0000-0000-000000000000"),
+            tenant_id=tenant_id,
+            user_id=user_id,
             conversation_id=target_conversation_id,
             run_id=None,
             event_type="session/reference",
@@ -155,11 +196,15 @@ class SessionReferenceService:
     def get_references_for_conversation(
         self,
         conversation_id: uuid.UUID,
+        *,
+        tenant_id: uuid.UUID,
+        user_id: uuid.UUID,
     ) -> list[SessionReference]:
         """Get all references for a conversation."""
+        self._require_owned_conversation(conversation_id, tenant_id=tenant_id, user_id=user_id)
         events = self.event_store.events(
-            tenant_id=uuid.UUID("00000000-0000-0000-0000-000000000000"),
-            user_id=uuid.UUID("00000000-0000-0000-0000-000000000000"),
+            tenant_id=tenant_id,
+            user_id=user_id,
             conversation_id=conversation_id,
             limit=500,
         )
@@ -196,13 +241,19 @@ class SessionReferenceService:
 
         return references
 
-    def resolve_reference(self, reference_id: str) -> SessionReference | None:
-        """Resolve a reference by ID across all conversations."""
-        # Search across all conversations (this would be more efficient with a dedicated table)
-        # For now, we query the event store with a filter
+    def resolve_reference(
+        self,
+        reference_id: str,
+        *,
+        tenant_id: uuid.UUID,
+        user_id: uuid.UUID,
+    ) -> SessionReference | None:
+        """Resolve one reference inside the authenticated tenant and user."""
         query = select(DeepSpaceSessionEvent).where(
             DeepSpaceSessionEvent.event_type == "session/reference",
             DeepSpaceSessionEvent.payload.contains({"reference_id": reference_id}),
+            DeepSpaceSessionEvent.tenant_id == tenant_id,
+            DeepSpaceSessionEvent.user_id == user_id,
         )
         result = self.db.execute(query).scalar_one_or_none()
         if not result:

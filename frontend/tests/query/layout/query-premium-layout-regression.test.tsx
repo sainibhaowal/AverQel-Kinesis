@@ -82,6 +82,25 @@ describe("premium assistant layout regression", () => {
     expect(screen.queryByText("Key Finding")).not.toBeInTheDocument();
     expect(screen.getByText("Show the source evidence")).toBeInTheDocument();
     expect(screen.getByText("AverQel AI")).toBeInTheDocument();
+    const avatar = document.querySelector("[data-query-animated-bot]");
+    expect(avatar).toBeInTheDocument();
+    const glyph = avatar?.querySelector("[data-query-bot-glyph]");
+    expect(glyph).toHaveClass("size-[18px]", "items-center", "justify-center");
+    expect(glyph).toHaveStyle({ transformOrigin: "center" });
+  });
+
+  it("keeps the DeepSpace assistant avatar static", () => {
+    render(
+      <AssistantMessage
+        message={message}
+        mode="deepspace"
+        isStreaming={false}
+        onPreviewDocument={() => {}}
+        onFollowupSelect={() => {}}
+      />,
+    );
+
+    expect(document.querySelector("[data-query-animated-bot]")).not.toBeInTheDocument();
   });
 
   it("keeps the main answer surface stable in streaming mode even if card events are present", () => {
@@ -167,5 +186,38 @@ describe("premium assistant layout regression", () => {
     expect(screen.queryByText("Important")).not.toBeInTheDocument();
     expect(screen.queryByText("First point")).not.toBeInTheDocument();
     expect(screen.getByText("Summary")).toBeInTheDocument();
+  });
+
+  it("keeps Query response metrics together in one bottom row", () => {
+    render(
+      <AssistantMessage
+        message={{
+          ...message,
+          metrics: {
+            modelName: "nvidia/nemotron-3.5-super-vl-120b-a12b",
+            completionTokens: 207,
+            totalTokens: 7563,
+            contextUsage: 0.01,
+            ttftMs: 6500,
+            tokensPerSec: 766.9,
+          },
+        }}
+        isStreaming={false}
+        onPreviewDocument={() => {}}
+        onFollowupSelect={() => {}}
+      />,
+    );
+
+    const row = screen.getByRole("group", { name: "Response metrics" });
+    expect(row).toHaveClass("flex-nowrap", "overflow-x-auto", "scrollbar-hide");
+    expect(row).not.toHaveTextContent("Model");
+    expect(row).not.toHaveTextContent("nvidia/nemotron-3.5-super-vl-120b-a12b");
+    expect(row).toHaveTextContent("207 tokens");
+    expect(row).toHaveTextContent("7,563 tokens");
+    expect(row).toHaveTextContent(/Context\s*1%/);
+    expect(row).toHaveTextContent(/TTFT\s*6\.5 s/);
+    expect(row).toHaveTextContent("766.9 tok/s");
+    expect(screen.getAllByText("766.9 tok/s")).toHaveLength(1);
+    expect(screen.getAllByText("6.5 s")).toHaveLength(1);
   });
 });

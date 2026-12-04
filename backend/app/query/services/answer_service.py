@@ -90,6 +90,16 @@ _FOLLOWUP_NOISY_QUERY_RE = re.compile(
     r"(parse error|expecting\b|```|-->|::=|\[[^\]]*\]|\{[^}]*\}|[;<>]{2,}|got\s+['\"])",
     re.IGNORECASE,
 )
+_FOLLOWUP_ASSISTANT_GREETING_RE = re.compile(
+    r"(?:^(?:hello|hi|hey|greetings|welcome)\b|"
+    r"\b(?:how can i help|how may i assist|what would you like|anything else|"
+    r"let me know if|feel free to ask|happy to help|is there anything)\b)",
+    re.IGNORECASE,
+)
+_CASUAL_GREETING_QUERY_RE = re.compile(
+    r"^\s*(?:hi|hello|hey|yo|hola|good\s+(?:morning|afternoon|evening)|thanks?|thank\s+you)\s*[!.]*\s*$",
+    re.IGNORECASE,
+)
 _FOLLOWUP_DIRECTIVE_PREFIX_RE = re.compile(
     r"^(?:please\s+)?(?:can you\s+)?"
     r"(?:explain|summarize|compare|show|give|list|analyze|describe|fix|correct|rewrite|generate|create|provide)\s+",
@@ -391,7 +401,10 @@ class AnswerService:
         tenant_id: UUID,
         previous_messages: list[dict[str, str]] | None = None,
         provider_candidates: list[ProviderSelectionCandidate] | None = None,
+        retrieved_chunks: list[Any] | None = None,
     ) -> list[str]:
+        if _CASUAL_GREETING_QUERY_RE.match(query_text or "") and not retrieved_chunks:
+            return []
         structured = self._try_parse_structured_answer(answer_text)
         if structured is not None and structured.follow_up_suggestions:
             sanitized = self._sanitize_followup_candidates(
@@ -400,16 +413,53 @@ class AnswerService:
             if sanitized:
                 return sanitized
         extracted = self._extract_markdown_suggestions(answer_text)
+        if not extracted:
+            extracted = self._extract_followups_from_text(answer_text)
         if extracted:
             sanitized = self._sanitize_followup_candidates(extracted, query_text=query_text)
             if sanitized:
                 return sanitized
-        extracted = self._extract_followups_from_text(answer_text)
-        if extracted:
-            sanitized = self._sanitize_followup_candidates(extracted, query_text=query_text)
-            if sanitized:
-                return sanitized
+        if retrieved_chunks:
+            grounded = self._grounded_followups_from_chunks(
+                query_text=query_text, retrieved_chunks=retrieved_chunks
+            )
+            if grounded:
+                return grounded
+        if _CASUAL_GREETING_QUERY_RE.match(query_text or ""):
+            return []
         return self._fallback_followups(query_text=query_text, answer_text=answer_text)
+
+    @staticmethod
+    def _grounded_followups_from_chunks(
+        *,
+        query_text: str,
+        retrieved_chunks: list[Any],
+    ) -> list[str]:
+        candidates: list[str] = []
+        seen_docs: list[str] = []
+        seen_sections: set[str] = set()
+
+        for chunk in retrieved_chunks[:8]:
+            filename = str(getattr(chunk, "filename", "") or "").strip()
+            section = str(getattr(chunk, "section_header", "") or "").strip()
+            page = getattr(chunk, "page_number", None)
+            if filename and filename not in seen_docs:
+                seen_docs.append(filename)
+            if section and section not in seen_sections and filename:
+                seen_sections.add(section)
+                candidates.append(f"What are the key details in {filename} under '{section}'?")
+            elif filename and isinstance(page, int) and page > 0 and len(candidates) < 2:
+                candidates.append(
+                    f"Show the exact supporting evidence from {filename} (page {page})."
+                )
+
+        if len(seen_docs) >= 2:
+            candidates.append(f"Compare the findings between {seen_docs[0]} and {seen_docs[1]}.")
+        elif seen_docs:
+            candidates.append(f"What additional metrics or dates appear in {seen_docs[0]}?")
+
+        sanitized = AnswerService._sanitize_followup_candidates(candidates, query_text=query_text)
+        return sanitized[:3]
 
     @staticmethod
     def _extract_followups_from_text(content: str) -> list[str]:
@@ -519,7 +569,7 @@ class AnswerService:
 
     @staticmethod
     def _should_drop_followup_candidate(item: str, *, query_text: str) -> bool:
-        if _FOLLOWUP_NOISY_QUERY_RE.search(item):
+        if _FOLLOWUP_NOISY_QUERY_RE.search(item) or _FOLLOWUP_ASSISTANT_GREETING_RE.search(item):
             return True
 
         query = " ".join(query_text.split()).strip().casefold()
@@ -745,6 +795,7 @@ class AnswerService:
         response_directive: str | None = None,
         temperature_override: float | None = None,
         thinking_enabled: bool = False,
+        agentic_messages: list[dict[str, Any]] | None = None,
     ) -> AsyncIterator[StreamEvent]:
         """
         Async rich streaming path used by the FastAPI SSE runtime.
@@ -778,6 +829,7 @@ class AnswerService:
             return
 
         context_str = self._build_prompt_context(ranked[:MAX_PROMPT_CONTEXT_CHUNKS])
+        provider_usage: dict[str, int] = {}
         estimated_input_tokens = self._estimate_tokens(
             self._build_llm_messages(
                 query_text,
@@ -829,8 +881,20 @@ class AnswerService:
                         response_directive=response_directive,
                         temperature_override=temperature_override,
                         thinking_enabled=thinking_enabled,
+                        agentic_messages=agentic_messages,
                     ):
                         event_type = str(provider_event.get("type", "delta"))
+                        if event_type == "usage":
+                            raw_usage = provider_event.get("usage")
+                            if isinstance(raw_usage, dict):
+                                provider_usage.update(
+                                    {
+                                        str(key): int(value)
+                                        for key, value in raw_usage.items()
+                                        if isinstance(value, int | float)
+                                    }
+                                )
+                            continue
                         chunk = str(provider_event.get("text", ""))
                         if not chunk:
                             continue
@@ -871,6 +935,8 @@ class AnswerService:
                 )
                 return
 
+            if provider_usage:
+                yield StreamEvent(event="usage", data=provider_usage)
             self._record_llm_success()
             for event in self._emit_post_stream_events(
                 full_text,
@@ -913,6 +979,7 @@ class AnswerService:
         response_directive: str | None = None,
         temperature_override: float | None = None,
         thinking_enabled: bool = False,
+        agentic_messages: list[dict[str, Any]] | None = None,
     ) -> AsyncIterator[StreamEvent]:
         if not self._llm_generation_enabled(provider_candidates=provider_candidates):
             yield StreamEvent(
@@ -1768,7 +1835,19 @@ class AnswerService:
             self._is_local_provider_candidate(candidate) for candidate in provider_candidates
         ):
             return True
-        if estimated_input_tokens > settings.llm_max_tokens_per_request:
+        max_input_tokens = settings.llm_max_tokens_per_request
+        if provider_candidates:
+            candidate_windows = [
+                int(c.context_window)
+                for c in provider_candidates
+                if getattr(c, "context_window", None)
+            ]
+            max_input_tokens = (
+                max(candidate_windows)
+                if candidate_windows
+                else max(settings.llm_max_tokens_per_request * 32, 32_768)
+            )
+        if estimated_input_tokens > max_input_tokens:
             return False
 
         month_key = datetime.now(tz=UTC).strftime("%Y%m")
@@ -2316,7 +2395,8 @@ class AnswerService:
         response_directive: str | None = None,
         temperature_override: float | None = None,
         thinking_enabled: bool = False,
-    ) -> AsyncIterator[dict[str, str]]:
+        agentic_messages: list[dict[str, Any]] | None = None,
+    ) -> AsyncIterator[dict[str, Any]]:
         settings = self._require_settings()
         start = time.monotonic()
         registry = ProviderRegistry(settings)
@@ -2325,6 +2405,54 @@ class AnswerService:
             if provider_override is not None
             else registry.get_chat_provider()
         )
+        if agentic_messages:
+            synthesis_messages = [dict(msg) for msg in agentic_messages]
+            synthesis_system = (
+                "## Role\n"
+                "You are Query's answer writer. You receive a complete investigation transcript: "
+                "planner reasoning, tool calls/results, child agent evidence, and consolidated chunks. "
+                "Your job: write the final grounded answer.\n"
+                "\n"
+                "## Input Contract\n"
+                "- `agentic_messages`: full tool transcript (planner thoughts, tool calls, results, subagent reports).\n"
+                "- `context`: concatenated retrieved chunk text with source metadata.\n"
+                "- `response_directive`: optional style guidance (e.g., regeneration emphasis).\n"
+                "\n"
+                "## Output Contract (MANDATORY)\n"
+                "1. **Stay grounded**: Every factual claim MUST trace to tool outputs or context.\n"
+                "2. **Cite precisely**: Use [filename p.N] for page-aware sources, [chunk_id] for chunk-level sources.\n"
+                "3. **Transparency**: If a search returned 0 chunks, say so. If evidence is partial, qualify the claim.\n"
+                "4. **No invention**: Never fabricate facts, IDs, numbers, or citations.\n"
+                "5. **Format**: Clean markdown. Headings (###) for multi-part answers. Tables for comparisons.\n"
+                "6. **Language**: Match the user's question language exactly.\n"
+                '7. **No meta**: Do not mention the investigation process, tools used, or "based on the evidence."\n'
+                "   Just answer.\n"
+                "8. **Charts/diagrams**: Use ` ```chart ` blocks for quantitative trends; ` ```mermaid ` for flows.\n"
+            )
+            if context.strip():
+                synthesis_note = (
+                    "Now write the final grounded answer to the user based on the investigation transcript "
+                    "and consolidated evidence below.\n\n"
+                    f"Consolidated retrieved evidence:\n{context}\n"
+                )
+            else:
+                synthesis_note = (
+                    "Now write the final grounded answer. The investigation found no retrievable evidence "
+                    "for this question in the authorized scope. State that clearly and do not invent facts."
+                )
+            if response_directive:
+                synthesis_note += f"\n\n{response_directive.strip()}"
+            synthesis_messages.append({"role": "system", "content": synthesis_system})
+            synthesis_messages.append({"role": "user", "content": synthesis_note})
+        else:
+            synthesis_messages = self._build_llm_messages(
+                query_text,
+                context,
+                previous_messages,
+                query_type,
+                structured_output=structured_output,
+                response_directive=response_directive,
+            )
         request = ChatGenerateRequest(
             model=(
                 provider_override.model_name
@@ -2337,14 +2465,7 @@ class AnswerService:
                 else settings.llm_temperature
             ),
             max_tokens=settings.llm_max_tokens_per_request,
-            messages=self._build_llm_messages(
-                query_text,
-                context,
-                previous_messages,
-                query_type,
-                structured_output=structured_output,
-                response_directive=response_directive,
-            ),
+            messages=synthesis_messages,
             base_url=(
                 provider_override.base_url
                 if provider_override is not None and provider_override.base_url is not None
@@ -2373,6 +2494,11 @@ class AnswerService:
             if callable(stream_events):
                 async for event in stream_events(request):
                     event_type = str(event.get("type", "delta"))
+                    if event_type == "usage":
+                        usage = event.get("usage")
+                        if isinstance(usage, dict):
+                            yield {"type": "usage", "usage": usage}
+                        continue
                     text = str(event.get("text", ""))
                     if text:
                         yield {"type": event_type, "text": text}
@@ -2408,7 +2534,7 @@ class AnswerService:
         response_directive: str | None = None,
         temperature_override: float | None = None,
         thinking_enabled: bool = False,
-    ) -> AsyncIterator[dict[str, str]]:
+    ) -> AsyncIterator[dict[str, Any]]:
         settings = self._require_settings()
         start = time.monotonic()
         registry = ProviderRegistry(settings)
@@ -2463,6 +2589,11 @@ class AnswerService:
             if callable(stream_events):
                 async for event in stream_events(request):
                     event_type = str(event.get("type", "delta"))
+                    if event_type == "usage":
+                        usage = event.get("usage")
+                        if isinstance(usage, dict):
+                            yield {"type": "usage", "usage": usage}
+                        continue
                     text = str(event.get("text", ""))
                     if text:
                         yield {"type": event_type, "text": text}

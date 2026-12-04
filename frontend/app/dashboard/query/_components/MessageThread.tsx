@@ -41,6 +41,8 @@ interface MessageThreadProps {
     matchedRowCount?: number;
   }) => void;
   onFollowupSelect: (query: string) => void;
+  onQuoteSelect?: (quote: string) => void;
+  onOpenReasoningTrace?: (messageId: string) => void;
   realTimeStats?: {
     totalDocuments: number;
     totalQueries: number;
@@ -65,6 +67,8 @@ export default function MessageThread({
   onDeleteAssistant,
   onPreviewDocument,
   onFollowupSelect,
+  onQuoteSelect,
+  onOpenReasoningTrace,
   realTimeStats,
 }: MessageThreadProps) {
   const { user } = useAuth();
@@ -367,6 +371,8 @@ export default function MessageThread({
               onDelete={onDeleteAssistant}
               onPreviewDocument={onPreviewDocument}
               onFollowupSelect={onFollowupSelect}
+              onQuoteSelect={onQuoteSelect}
+              onOpenReasoningTrace={onOpenReasoningTrace}
             />
           )}
         </motion.div>

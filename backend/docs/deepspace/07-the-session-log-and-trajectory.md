@@ -38,8 +38,10 @@ past, and they are the only way an operator reads a turn from outside.
 - The log is the record a hook's audit trail is written to, so a deployment
   can see which guard scripts ran and what they decided.
 - Every read of the log is scoped to one tenant and one user. A conversation
-  that belongs to somebody else is reported as not found, so an id never
-  reveals that something exists.
+  that belongs to somebody else is reported as not found, so an ID never
+  reveals that something exists. Event IDs, conversation IDs, run IDs, and
+  subagent IDs identify separate records; a run ID is optional for events
+  outside a run.
 
 ## How it works
 
@@ -49,7 +51,7 @@ Each event is a row in `deepspace_session_events`.
 
 | Field         | What it holds                                                                              |
 | ------------- | ------------------------------------------------------------------------------------------ |
-| `seq`         | The position of the event in the conversation. The number starts at one and never repeats. |
+| `seq`         | The event position within the conversation. Allocation locks the owning row where supported, and a database uniqueness rule prevents duplicate positions. |
 | `event_type`  | The name of the event, such as `tool/call`.                                                |
 | `turn`        | The turn the event belongs to.                                                             |
 | `step`        | The step the event belongs to. One step is one round with the model.                       |
@@ -65,6 +67,21 @@ column; the export path can add a migrated `format_version` to serialized
 events, as described in [Session format migration](34-session-format-migration.md).
 
 The `payload` column is encrypted at rest, so a term that appears only in a payload no longer reaches the search; [The session log at rest](20-security-and-encryption.md#the-session-log-at-rest) describes the key sources, the rotation, and what stays readable.
+
+Session references also require the caller's tenant and user IDs and verify
+ownership of each conversation before reading or writing its events. A
+reference ID is distinct from the source and target conversation IDs.
+
+### Sequence integrity and upgrades
+
+Writers lock the owning conversation row before assigning the next event
+sequence, and the database enforces uniqueness of `(conversation_id, seq)`.
+Alembic-managed databases apply revision `20261202_0001`, which repairs only
+conversations that already contain duplicate sequence values, ordering those
+events by their existing sequence, timestamp, then event ID. The local desktop
+SQLite database is not Alembic-managed: backend startup performs the same
+repair through the additive local schema-repair pass and creates a unique
+index. Conversations without collisions keep their existing sequence values.
 
 ### The event names
 

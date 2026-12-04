@@ -114,6 +114,7 @@ Returns:
 - `deepspace_runtime_payload_root` must be writable by the app user.
 - In the desktop build, `collect_data_files("app")` in `averqel-backend.spec` includes `skill_assets/` and the payload.
 - `load_workspace_dependencies` does not modify `PATH` or package-manager settings — it only reports paths.
+- On Linux, `bash` in `workspace-write` and `read-only` modes masks `/home` and `/root` inside bubblewrap, and mounts only the configured Python runtime (`prefix`, `base_prefix`, and external executable symlinks) read-only so the reported `python` binary works inside the sandbox without exposing the user's home directory.
 
 ## Related chapters
 

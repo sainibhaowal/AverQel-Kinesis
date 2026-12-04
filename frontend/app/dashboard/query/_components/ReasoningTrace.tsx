@@ -21,10 +21,15 @@ export interface ReasoningTraceData {
 interface ReasoningTraceProps {
   trace: ReasoningTraceData;
   confidence?: number;
+  defaultOpen?: boolean;
 }
 
-export default function ReasoningTrace({ trace, confidence = 0 }: ReasoningTraceProps) {
-  const [isOpen, setIsOpen] = useState(false);
+export default function ReasoningTrace({
+  trace,
+  confidence = 0,
+  defaultOpen = false,
+}: ReasoningTraceProps) {
+  const [isOpen, setIsOpen] = useState(defaultOpen);
   const [copied, setCopied] = useState(false);
   const tracePayload = JSON.stringify(trace, null, 2);
 
@@ -46,7 +51,7 @@ export default function ReasoningTrace({ trace, confidence = 0 }: ReasoningTrace
   };
 
   return (
-    <section className="theme-panel group overflow-hidden rounded-[1.65rem]">
+    <section className="theme-panel group overflow-hidden rounded-xl">
       <div className="flex items-center justify-between gap-3 px-5 py-4">
         <button
           type="button"
@@ -108,7 +113,7 @@ export default function ReasoningTrace({ trace, confidence = 0 }: ReasoningTrace
               </span>
             </div>
 
-            <div className="bg-info/5 border-info/20 text-info dark:border-glass-border dark:text-foreground/80 mb-5 rounded-2xl border px-4 py-4 text-[14px] leading-relaxed font-bold dark:bg-white/[0.02]">
+            <div className="bg-info/5 border-info/20 text-info dark:border-glass-border dark:text-foreground/80 mb-5 rounded-xl border px-4 py-4 text-[14px] leading-relaxed font-bold dark:bg-white/[0.02]">
               {trace.search_strategy_summary || `${trace.search_strategy} search strategy executed`}
             </div>
 
@@ -121,7 +126,7 @@ export default function ReasoningTrace({ trace, confidence = 0 }: ReasoningTrace
               ].map((stat) => (
                 <div
                   key={stat.label}
-                  className="theme-chip rounded-2xl px-4 py-4 text-center transition-all hover:translate-y-[-2px]"
+                  className="theme-chip rounded-xl px-4 py-4 text-center transition-all hover:translate-y-[-2px]"
                 >
                   <div className="text-foreground text-2xl font-bold tracking-tight">
                     {stat.value}

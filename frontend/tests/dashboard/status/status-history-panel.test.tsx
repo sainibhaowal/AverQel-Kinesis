@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import StatusHistoryPanel from "@/app/dashboard/query/_components/StatusHistoryPanel";
 import type { QueryStatusEntry } from "@/app/dashboard/query/_lib/stream-protocol";
@@ -41,22 +41,26 @@ describe("StatusHistoryPanel", () => {
   it("collapses completed timelines by default and shows a compact summary", () => {
     render(<StatusHistoryPanel entries={completedEntries} isStreaming={false} />);
 
-    expect(screen.getByText("Status Timeline")).toBeInTheDocument();
-    expect(screen.getByText("3 steps")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /view timeline/i })).toBeInTheDocument();
-    expect(screen.queryByText("01")).not.toBeInTheDocument();
-    expect(screen.getByText("Grounding Answer")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Query activity" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /worked for/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Query activity" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+    expect(screen.getByText("01").closest('[aria-hidden="true"]')).toBeTruthy();
+    expect(screen.getAllByText("Retrieving Evidence")[0]).toBeInTheDocument();
   });
 
-  it("expands on demand and shows the merged ordered steps", () => {
+  it("expands on demand and shows user-facing activity without pipeline plumbing", () => {
     render(<StatusHistoryPanel entries={completedEntries} isStreaming={false} />);
 
-    fireEvent.click(screen.getByRole("button", { name: /view timeline/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Query activity" }));
 
-    expect(screen.getByRole("button", { name: /hide timeline/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Query activity" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
     expect(screen.getByText("01")).toBeInTheDocument();
-    expect(screen.getByText("02")).toBeInTheDocument();
-    expect(screen.getByText("03")).toBeInTheDocument();
     expect(screen.getAllByText("Retrieving Evidence")).toHaveLength(1);
   });
 
@@ -77,8 +81,95 @@ describe("StatusHistoryPanel", () => {
       />,
     );
 
-    expect(screen.getByRole("button", { name: /hide timeline/i })).toBeInTheDocument();
-    expect(screen.getByText("Synthesizing Answer")).toBeInTheDocument();
-    expect(screen.getByText("live")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /query activity/i })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+    const stepsList = screen.getByRole("list", { name: "Query activity steps" });
+    expect(within(stepsList).getByText("Synthesizing Answer")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /working for/i })).toBeInTheDocument();
+
+    const synthesisStep = within(stepsList).getByRole("button", {
+      name: /Synthesizing Answer/i,
+    });
+    expect(synthesisStep).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(synthesisStep);
+    expect(
+      screen.getByText("Generating final answer").closest('[aria-hidden="true"]'),
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Expand all" }));
+    fireEvent.click(screen.getByRole("button", { name: "Collapse all" }));
+    fireEvent.click(synthesisStep);
+    expect(screen.getByText("Generating final answer")).toBeInTheDocument();
+    fireEvent.click(synthesisStep);
+    expect(
+      screen.getByText("Generating final answer").closest('[aria-hidden="true"]'),
+    ).toBeTruthy();
+  });
+
+  it("keeps completed synthesis plumbing out of the settled activity timeline", () => {
+    render(
+      <StatusHistoryPanel
+        entries={[
+          ...completedEntries,
+          {
+            code: "synthesis",
+            label: "Synthesizing Answer",
+            state: "completed",
+            detail: "Generated 420 characters of answer content",
+            timestamp: "2026-03-29T09:00:04.000Z",
+          },
+        ]}
+        isStreaming={false}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Query activity" }));
+
+    expect(screen.queryByText("Synthesizing Answer")).not.toBeInTheDocument();
+  });
+
+  it("uses readable tool names and independent animated request and result disclosures", () => {
+    render(
+      <StatusHistoryPanel
+        entries={[
+          {
+            code: "tool_1",
+            label: "Hybrid RRF evidence search",
+            state: "completed",
+            activityKind: "tool",
+            toolName: "search_documents",
+            toolRequest: '{"query":"release decision","depth":"deep","mode":"hybrid"}',
+            toolResult: "Found 3 authorized evidence passages.",
+            detail: "Found 3 authorized evidence passages.",
+            timestamp: "2026-03-29T09:00:05.000Z",
+          },
+        ]}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Query activity" }));
+    const toolRow = screen.getByRole("button", { name: /Hybrid document search/i });
+    expect(toolRow).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByText("search_documents")).not.toBeInTheDocument();
+
+    fireEvent.click(toolRow);
+    const request = screen.getByRole("button", { name: /Request Input parameters/i });
+    const result = screen.getByRole("button", {
+      name: /Result Found 3 authorized evidence passages/i,
+    });
+    expect(request).toHaveAttribute("aria-expanded", "false");
+    expect(result).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(request);
+    expect(request).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText(/"query": "release decision"/)).toBeInTheDocument();
+    expect(result).toHaveAttribute("aria-expanded", "false");
+
+    fireEvent.click(result);
+    expect(result).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("No additional result details were recorded.")).toBeInTheDocument();
+    expect(screen.getByText("Found 3 authorized evidence passages.")).toBeInTheDocument();
   });
 });

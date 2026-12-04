@@ -38,31 +38,63 @@ export function normalizeMarkdown(content: string): string {
 }
 
 function normalizeMarkdownText(content: string): string {
-  return (
-    content
-      // Providers frequently emit HTML line breaks in otherwise plain Markdown.
-      .replace(/<br\s*\/?\s*>/gi, "\n")
-      .replace(/([^#\n])(#{1,6}\s)/g, "$1\n\n$2")
-      .replace(/(^|\n)\s*\\\|/g, "$1|")
-      .split("\n")
-      .map((line) => line.replace(/^(\s*)#\s*\|/, "$1| # |"))
-      .map(repairDanglingStrongMarker)
-      .flatMap((line) => {
-        if (line.trim() === "|") return [];
-        const recoveredTable = recoverCompactTable(line);
-        if (recoveredTable) return recoveredTable.split("\n");
+  const normalized = content
+    // Providers frequently emit HTML line breaks in otherwise plain Markdown.
+    .replace(/<br\s*\/?\s*>/gi, "\n")
+    .replace(/([^#\n])(#{1,6}\s)/g, "$1\n\n$2")
+    .replace(/(^|\n)\s*\\\|/g, "$1|")
+    .split("\n")
+    .map((line) => line.replace(/^(\s*)#\s*\|/, "$1| # |"))
+    .map(repairDanglingStrongMarker)
+    .flatMap((line) => {
+      if (line.trim() === "|") return [];
+      const recoveredTable = recoverCompactTable(line);
+      if (recoveredTable) return recoveredTable.split("\n");
 
-        const trimmed = line.trim();
-        if (!trimmed.startsWith("|")) return [line];
+      const trimmed = line.trim();
+      if (!trimmed.startsWith("|")) return [line];
 
-        // Repair compact tables such as `| A | B | | --- | --- |`.
-        return [line.replace(/\|\|/g, "|\n|").replace(/\|\s+\|(?=\s*:?-{2,})/g, "|\n|")];
-      })
-      .join("\n")
-      .split("\n")
-      .map(repairDanglingStrongMarker)
-      .join("\n")
-  );
+      // Repair compact tables such as `| A | B | | --- | --- |`.
+      return [line.replace(/\|\|/g, "|\n|").replace(/\|\s+\|(?=\s*:?-{2,})/g, "|\n|")];
+    })
+    .join("\n")
+    .split("\n")
+    .map(repairDanglingStrongMarker)
+    .join("\n");
+
+  return repairMarkdownTableSeparators(normalized);
+}
+
+/**
+ * Some model responses emit a correctly separated Markdown table except that
+ * the separator row contains only one dashed cell, even when the header and
+ * body have multiple columns. Repair that row so Markdown can render the table
+ * in its original position instead of leaving pipe text beside a fallback
+ * structured table rendered at the end of the answer.
+ */
+function repairMarkdownTableSeparators(content: string): string {
+  const lines = content.split("\n");
+
+  for (let index = 0; index < lines.length - 1; index += 1) {
+    const header = lines[index]?.trim() ?? "";
+    const separator = lines[index + 1]?.trim() ?? "";
+    if (!header.startsWith("|") || !separator.startsWith("|")) continue;
+
+    const headerCells = pipeCells(header);
+    const separatorCells = pipeCells(separator);
+    if (
+      headerCells.length < 2 ||
+      separatorCells.length === 0 ||
+      !separatorCells.every((cell) => /^:?-{2,}:?$/.test(cell)) ||
+      separatorCells.length >= headerCells.length
+    ) {
+      continue;
+    }
+
+    lines[index + 1] = `| ${headerCells.map(() => "---").join(" | ")} |`;
+  }
+
+  return lines.join("\n");
 }
 
 function repairDanglingStrongMarker(line: string): string {
@@ -154,13 +186,12 @@ function repairStrongMarkerText(text: string): string {
 function recoverCompactTable(line: string): string | null {
   if (!line.trim().startsWith("|")) return null;
 
-  const separator = line.match(/(?:^|\|)\s*:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)+\|?/);
-  if (!separator || separator.index === undefined) return null;
+  const cells = pipeCells(line);
+  const separatorIndex = cells.findIndex((cell) => /^:?-{2,}:?$/.test(cell));
+  if (separatorIndex < 2) return null;
 
-  const header = pipeCells(line.slice(0, separator.index));
-  if (header.length < 2) return null;
-
-  const remainder = pipeCells(line.slice(separator.index + separator[0].length));
+  const header = cells.slice(0, separatorIndex);
+  const remainder = cells.slice(separatorIndex + 1);
   if (remainder.length > 0 && remainder.length % header.length !== 0) return null;
 
   const rows = [`| ${header.join(" | ")} |`, `| ${header.map(() => "---").join(" | ")} |`];

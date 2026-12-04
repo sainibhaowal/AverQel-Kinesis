@@ -34,6 +34,7 @@ class StdioServer:
         self.chat_service = chat_service
         self._methods: dict[str, Callable[[dict[str, Any]], Awaitable[Any]]] = {}
         self._initialized = False
+        self._shutdown = False
         self._register_methods()
 
     def _register_methods(self) -> None:
@@ -62,70 +63,82 @@ class StdioServer:
 
     async def _handle_shutdown(self, params: dict[str, Any]) -> dict[str, Any]:
         """Handle shutdown request."""
+        del params
+        self._shutdown = True
         return {"status": "ok"}
 
     async def _handle_conversation_create(self, params: dict[str, Any]) -> dict[str, Any]:
         """Create a new conversation."""
-        # This would need to be implemented with proper auth context
-        # For now, return a placeholder
-        return {
-            "id": "00000000-0000-0000-0000-000000000000",
-            "title": params.get("title", "New Conversation"),
-            "preset": params.get("preset", "standard"),
-            "created_at": "2024-01-01T00:00:00Z",
-        }
+        del params
+        raise NotImplementedError(
+            "conversation/create is unavailable on the stdio server until it can persist "
+            "a conversation with an authenticated tenant and user."
+        )
 
     async def _handle_conversation_get(self, params: dict[str, Any]) -> dict[str, Any]:
         """Get conversation details."""
-        return {}
+        del params
+        raise NotImplementedError("conversation/get is not implemented by the stdio server.")
 
     async def _handle_conversation_list(self, params: dict[str, Any]) -> list[dict[str, Any]]:
         """List conversations."""
-        return []
+        del params
+        raise NotImplementedError("conversation/list is not implemented by the stdio server.")
 
     async def _handle_conversation_delete(self, params: dict[str, Any]) -> dict[str, Any]:
         """Delete a conversation."""
-        return {"status": "ok"}
+        del params
+        raise NotImplementedError("conversation/delete is not implemented by the stdio server.")
 
     async def _handle_turn_run(self, params: dict[str, Any]) -> dict[str, Any]:
         """Run a turn."""
-        return {}
+        del params
+        raise NotImplementedError("turn/run is not implemented by the stdio server.")
 
     async def _handle_turn_cancel(self, params: dict[str, Any]) -> dict[str, Any]:
         """Cancel a turn."""
-        return {"status": "ok"}
+        del params
+        raise NotImplementedError("turn/cancel is not implemented by the stdio server.")
 
     async def _handle_tool_call(self, params: dict[str, Any]) -> dict[str, Any]:
         """Execute a tool call."""
-        return {}
+        del params
+        raise NotImplementedError("tool/call is not implemented by the stdio server.")
 
     async def _handle_subagent_spawn(self, params: dict[str, Any]) -> dict[str, Any]:
         """Spawn a subagent."""
-        return {}
+        del params
+        raise NotImplementedError("subagent/spawn is not implemented by the stdio server.")
 
     async def _handle_subagent_send(self, params: dict[str, Any]) -> dict[str, Any]:
         """Send message to subagent."""
-        return {}
+        del params
+        raise NotImplementedError("subagent/send is not implemented by the stdio server.")
 
     async def _handle_subagent_interrupt(self, params: dict[str, Any]) -> dict[str, Any]:
-        """Interrupt subagent."""
-        return {}
+        """Interrupt a subagent."""
+        del params
+        raise NotImplementedError("subagent/interrupt is not implemented by the stdio server.")
 
     async def _handle_subagent_list(self, params: dict[str, Any]) -> list[dict[str, Any]]:
         """List subagents."""
-        return []
+        del params
+        raise NotImplementedError("subagent/list is not implemented by the stdio server.")
 
     async def _handle_file_read(self, params: dict[str, Any]) -> dict[str, Any]:
         """Read a file."""
-        return {}
+        del params
+        raise NotImplementedError("file/read is not implemented by the stdio server.")
 
     async def _handle_file_write(self, params: dict[str, Any]) -> dict[str, Any]:
         """Write a file."""
-        return {}
+        del params
+        raise NotImplementedError("file/write is not implemented by the stdio server.")
 
     async def _handle_file_list(self, params: dict[str, Any]) -> list[dict[str, Any]]:
         """List files."""
-        return []
+        del params
+        raise NotImplementedError("file/list is not implemented by the stdio server.")
 
     async def handle_request(self, request: JsonRpcRequest) -> JsonRpcResponse:
         """Handle a JSON-RPC request."""
@@ -143,6 +156,11 @@ class StdioServer:
         try:
             result = await handler(params)
             return JsonRpcResponse(id=req_id, result=result)
+        except NotImplementedError as e:
+            return JsonRpcResponse(
+                id=req_id,
+                error=make_error(RpcErrorCode.METHOD_NOT_IMPLEMENTED, str(e)),
+            )
         except Exception as e:
             logger.error("Error handling %s: %s", method, e, exc_info=True)
             return JsonRpcResponse(
@@ -154,7 +172,7 @@ class StdioServer:
         """Run the stdio server loop."""
         logger.info("DeepSpace stdio server started")
 
-        while True:
+        while not self._shutdown:
             try:
                 # Read Content-Length header
                 header = await asyncio.get_event_loop().run_in_executor(None, sys.stdin.readline)

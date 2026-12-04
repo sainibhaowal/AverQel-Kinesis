@@ -13,6 +13,7 @@ work inside it, and how the file tools keep a path inside it.
   - [The default workspace](#the-default-workspace)
   - [Named workspaces](#named-workspaces)
   - [The per-conversation choice](#the-per-conversation-choice)
+  - [Workspace instruction files](#workspace-instruction-files)
   - [The routes](#the-routes)
   - [The file tools](#the-file-tools)
   - [The document readers](#the-document-readers)
@@ -323,6 +324,23 @@ caller cannot learn that it exists.
 
 The composer carries a **workspace** menu that lists the account's
 workspaces and offers **Add workspace…** to create another one.
+
+### Workspace instruction files
+
+Before each turn, DeepSpace can load `AGENTS.md` and `CLAUDE.md` guidance from
+the selected workspace root and nested project directories. The rendered
+guidance is bounded by `deepspace_workspace_instructions_max_bytes` (32,000
+bytes by default) and is clearly labeled in the model's system context.
+
+These files provide project-specific guidance for relevant work. They remain
+subordinate to DeepSpace's system policy, the latest user request, and the
+permissions and approval rules enforced by the runtime. They cannot grant tools
+or access, authorize actions, or change those boundaries. Instructions in
+ordinary files, quoted text, previous conversation, and tool output remain data
+rather than authority.
+
+This hierarchy is model guidance. Runtime tool validation and permission
+checks remain the enforcement boundary for actions.
 
 ### The routes
 

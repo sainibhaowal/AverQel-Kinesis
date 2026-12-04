@@ -15,6 +15,8 @@ from app.deepspace.sdk.protocol import (
     InitializeResult,
     JsonRpcRequest,
     JsonRpcResponse,
+    RpcErrorCode,
+    RpcMethod,
     make_notification,
     make_response,
 )
@@ -96,3 +98,46 @@ async def test_stdio_server_serializes_initialize_and_response(monkeypatch) -> N
         "id": None,
         "result": initialize,
     }
+
+
+@pytest.mark.asyncio
+async def test_stdio_conversation_create_does_not_return_a_placeholder_id() -> None:
+    server = StdioServer(cast(Any, object()))
+
+    response = await server.handle_request(
+        JsonRpcRequest(method=RpcMethod.CONVERSATION_CREATE.value, params={}, id=7)
+    )
+
+    assert response.error is not None
+    assert response.error["code"] == RpcErrorCode.METHOD_NOT_IMPLEMENTED
+    assert "authenticated tenant and user" in response.error["message"]
+    assert response.result is None
+
+
+@pytest.mark.parametrize(
+    "method",
+    [
+        RpcMethod.CONVERSATION_GET,
+        RpcMethod.CONVERSATION_LIST,
+        RpcMethod.CONVERSATION_DELETE,
+        RpcMethod.TURN_RUN,
+        RpcMethod.TURN_CANCEL,
+        RpcMethod.TOOL_CALL,
+        RpcMethod.SUBAGENT_SPAWN,
+        RpcMethod.SUBAGENT_SEND,
+        RpcMethod.SUBAGENT_INTERRUPT,
+        RpcMethod.SUBAGENT_LIST,
+        RpcMethod.FILE_READ,
+        RpcMethod.FILE_WRITE,
+        RpcMethod.FILE_LIST,
+    ],
+)
+@pytest.mark.asyncio
+async def test_stdio_unimplemented_methods_return_explicit_errors(method: RpcMethod) -> None:
+    server = StdioServer(cast(Any, object()))
+
+    response = await server.handle_request(JsonRpcRequest(method=method.value, id=1))
+
+    assert response.error is not None
+    assert response.error["code"] == RpcErrorCode.METHOD_NOT_IMPLEMENTED
+    assert response.result is None

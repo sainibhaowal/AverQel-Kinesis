@@ -4831,6 +4831,7 @@ function EmbeddedBrowser({ notice }: EmbeddedBrowserProps) {
           <iframe
             key={`${loadedUrl}#${reloadToken}`}
             title="Browser preview"
+            aria-label="Browser preview"
             src={loadedUrl}
             sandbox="allow-scripts allow-forms"
             className="h-full w-full border-0 bg-white"

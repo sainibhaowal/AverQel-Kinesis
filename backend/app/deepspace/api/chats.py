@@ -7,7 +7,7 @@ import json
 import logging
 import re
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Iterable
 from time import monotonic
 from typing import Annotated, Any
 
@@ -150,6 +150,19 @@ from app.system.services.storage_service import StorageService
 router = APIRouter(prefix="/deepspace/chats", tags=["deepspace-chats"])
 logger = logging.getLogger(__name__)
 CONVERSATION_KIND = "deepspace"
+LEGACY_USER_DEFAULT_CONVERSATION_ID = uuid.UUID(int=0)
+
+
+def _visible_conversation_schemas(items: Iterable[Any]) -> list[ConversationSchema]:
+    """Hide the reserved legacy preset row from the user's chat list."""
+    visible: list[ConversationSchema] = []
+    for item in items:
+        conversation = ConversationSchema.model_validate(item)
+        if conversation.id != LEGACY_USER_DEFAULT_CONVERSATION_ID:
+            visible.append(conversation)
+    return visible
+
+
 SSE_HEADERS = {
     "Cache-Control": "no-cache, no-transform",
     "Connection": "keep-alive",
@@ -769,10 +782,8 @@ async def list_conversations(
             },
             channel="storage",
         )
-        return ConversationListResponse(
-            items=[ConversationSchema.model_validate(item) for item in data],
-            total=len(data),
-        )
+        visible_items = _visible_conversation_schemas(data)
+        return ConversationListResponse(items=visible_items, total=len(visible_items))
 
     repo = DeepSpaceChatRepository(db)
     items = repo.list_conversations(
@@ -783,10 +794,8 @@ async def list_conversations(
         offset=offset,
         include_archived=include_archived,
     )
-    return ConversationListResponse(
-        items=[ConversationSchema.model_validate(item) for item in items],
-        total=len(items),
-    )
+    visible_items = _visible_conversation_schemas(items)
+    return ConversationListResponse(items=visible_items, total=len(visible_items))
 
 
 @router.get(

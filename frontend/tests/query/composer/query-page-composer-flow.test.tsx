@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -73,6 +73,8 @@ vi.mock("@/app/dashboard/query/_components/QueryComposer", () => ({
     ) => void;
     isStreaming: boolean;
     requestPending?: boolean;
+    filtersOpen?: boolean;
+    onToggleFilters?: () => void;
     attachments?: Array<{ id: string; documentId?: string; name: string; status: string }>;
     onFilesSelected?: (files: FileList | null) => void;
     queueItems?: Array<{ id: string; query: string; status?: "queued" | "failed" }>;
@@ -85,6 +87,9 @@ vi.mock("@/app/dashboard/query/_components/QueryComposer", () => ({
         value={props.query}
         onChange={(event) => props.onQueryChange(event.target.value)}
       />
+      <button type="button" onClick={props.onToggleFilters}>
+        Query settings
+      </button>
       <input
         aria-label="Choose documents to attach"
         type="file"
@@ -115,7 +120,7 @@ vi.mock("@/app/dashboard/query/_components/QueryComposer", () => ({
 
 vi.mock("@/app/dashboard/query/_components/MessageThread", () => ({ default: () => null }));
 vi.mock("@/app/components/dashboard/ChatSidebar", () => ({ default: () => null }));
-vi.mock("@/app/components/query/PDFPreviewModal", () => ({ default: () => null }));
+vi.mock("@/app/dashboard/query/_components/PDFPreviewModal", () => ({ default: () => null }));
 vi.mock("@/app/components/ui/ConfirmationModal", () => ({ default: () => null }));
 
 import QueryPageClient from "@/app/dashboard/query/_components/QueryPageClient";
@@ -197,6 +202,79 @@ describe("Grounded Query composer flow", () => {
       query: "Compare it with the earlier guidance",
       conversation_id: "conversation-1",
     });
+
+    await act(async () => {
+      mocks.pendingReleases.shift()?.();
+    });
+  });
+
+  it("keeps each queued query's selected retrieval depth in its stream request", async () => {
+    render(<QueryPageClient />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Query settings" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Deep Up to 12 rounds/ }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Query draft" }), {
+      target: { value: "Find the full refund rule" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send query" }));
+    await waitFor(() => expect(mocks.streamBodies).toHaveLength(1));
+    expect(mocks.streamBodies[0]).toMatchObject({ retrieval_depth: "deep" });
+
+    fireEvent.click(screen.getByRole("button", { name: /Quick/ }));
+    fireEvent.change(screen.getByRole("textbox", { name: "Query draft" }), {
+      target: { value: "Find the cancellation rule" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Queue query" }));
+    expect(await screen.findByText("Find the cancellation rule")).toBeInTheDocument();
+    expect(mocks.streamBodies).toHaveLength(1);
+
+    await act(async () => {
+      mocks.pendingReleases.shift()?.();
+    });
+    await waitFor(() => expect(mocks.streamBodies).toHaveLength(2));
+    expect(mocks.streamBodies[1]).toMatchObject({
+      query: "Find the cancellation rule",
+      retrieval_depth: "quick",
+      conversation_id: "conversation-1",
+    });
+
+    await act(async () => {
+      mocks.pendingReleases.shift()?.();
+    });
+  });
+
+  it("explains each retrieval strategy and exposes the selected mode", async () => {
+    render(<QueryPageClient />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Query settings" }));
+
+    const hybrid = await screen.findByRole("button", {
+      name: "Hybrid Engine: Vector, BM25, RRF fusion, Rerank if enabled",
+    });
+    expect(hybrid).toHaveAttribute("aria-pressed", "true");
+    expect(within(hybrid).getByText("Vector")).toBeInTheDocument();
+    expect(within(hybrid).getByText("BM25")).toBeInTheDocument();
+    expect(within(hybrid).getByText("RRF fusion")).toBeInTheDocument();
+
+    const semantic = screen.getByRole("button", {
+      name: "Semantic Search: Embeddings, Vector similarity, Rerank if enabled",
+    });
+    fireEvent.click(semantic);
+    expect(semantic).toHaveAttribute("aria-pressed", "true");
+    expect(hybrid).toHaveAttribute("aria-pressed", "false");
+
+    expect(
+      screen.getByRole("button", {
+        name: "Keyword Match: BM25, Lexical matching, Rerank if enabled",
+      }),
+    ).toBeInTheDocument();
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Query draft" }), {
+      target: { value: "Find the matching policy" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send query" }));
+    await waitFor(() => expect(mocks.streamBodies).toHaveLength(1));
+    expect(mocks.streamBodies[0]).toMatchObject({ search_mode: "semantic" });
 
     await act(async () => {
       mocks.pendingReleases.shift()?.();

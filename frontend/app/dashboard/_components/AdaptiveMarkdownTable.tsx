@@ -1,6 +1,13 @@
 "use client";
 
-import { Children, isValidElement, useId, type ReactElement, type ReactNode } from "react";
+import {
+  Children,
+  cloneElement,
+  isValidElement,
+  useId,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 
 import TableActions from "./TableActions";
 
@@ -72,6 +79,27 @@ function rowCells(row: ElementWithChildren): ElementWithChildren[] {
   return elementsNamed(row.props.children, new Set(["th", "td"]));
 }
 
+function removeEmptyRows(node: ReactNode): ReactNode {
+  if (Array.isArray(node)) {
+    return node.map(removeEmptyRows).filter((child) => child !== null);
+  }
+  if (!isValidElement(node)) return node;
+  const element = node as ElementWithChildren;
+  if (
+    elementName(element) === "tr" &&
+    !rowCells(element).some((cell) => visibleText(cell.props.children))
+  ) {
+    return null;
+  }
+  const children = Children.toArray(element.props.children);
+  if (!children.length) return node;
+  return cloneElement(
+    element,
+    undefined,
+    children.map(removeEmptyRows).filter((child) => child !== null),
+  );
+}
+
 /**
  * Keeps valid comparison data as a normal grid, but protects users from a
  * common provider failure: multi-line bullets emitted as sparse table rows.
@@ -82,9 +110,13 @@ function rowCells(row: ElementWithChildren): ElementWithChildren[] {
 export default function AdaptiveMarkdownTable({
   children,
   onSaveToLibrary,
+  trimEmptyRows = false,
+  actionsInside = false,
 }: {
   children?: ReactNode;
   onSaveToLibrary?: (rows: string[][], tableId: string) => void | Promise<void>;
+  trimEmptyRows?: boolean;
+  actionsInside?: boolean;
 }) {
   const tableId = useId().replace(/[^a-zA-Z0-9_-]/g, "");
   const tableRows = elementsNamed(children, new Set(["tr"]));
@@ -180,9 +212,15 @@ export default function AdaptiveMarkdownTable({
   return (
     <div className="group relative isolate my-5 rounded-xl" data-adaptive-table="grid">
       <div className="overflow-x-auto rounded-xl border border-white/10">
-        <table className="w-full min-w-[36rem] border-collapse text-left">{children}</table>
+        <table className="my-0 w-full min-w-[36rem] border-collapse text-left">
+          {trimEmptyRows ? removeEmptyRows(children) : children}
+        </table>
       </div>
-      <div className="border-glass-border/70 bg-surface-0/95 pointer-events-auto absolute top-0 right-2 z-20 -translate-y-3/4 rounded-xl border p-1 opacity-0 shadow-lg backdrop-blur-sm transition group-focus-within:opacity-100 group-hover:opacity-100">
+      <div
+        className={`border-glass-border/70 bg-surface-0/95 pointer-events-auto absolute z-20 rounded-xl border p-1 opacity-0 shadow-lg backdrop-blur-sm transition group-focus-within:opacity-100 group-hover:opacity-100 ${
+          actionsInside ? "top-2 right-20" : "top-0 right-2 -translate-y-3/4"
+        }`}
+      >
         <TableActions rows={tableMatrix} title="Markdown table" onSaveToLibrary={saveToLibrary} />
       </div>
     </div>

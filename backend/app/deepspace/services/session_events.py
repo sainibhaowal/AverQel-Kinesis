@@ -19,6 +19,7 @@ from typing import Any
 from sqlalchemy import event, func, select
 from sqlalchemy.orm import Session
 
+from app.deepspace.models.conversation import Conversation
 from app.deepspace.models.session_event import DeepSpaceSessionEvent
 
 logger = logging.getLogger(__name__)
@@ -197,6 +198,26 @@ class SessionEventStore:
         ).scalar()
         return int(current or 0) + 1
 
+    def _lock_owned_conversation(
+        self,
+        *,
+        tenant_id: uuid.UUID,
+        user_id: uuid.UUID,
+        conversation_id: uuid.UUID,
+    ) -> None:
+        """Lock and validate the owner row before allocating a sequence number."""
+        conversation = self.db.execute(
+            select(Conversation.id)
+            .where(
+                Conversation.id == conversation_id,
+                Conversation.tenant_id == tenant_id,
+                Conversation.user_id == user_id,
+            )
+            .with_for_update()
+        ).scalar_one_or_none()
+        if conversation is None:
+            raise ValueError("Conversation not found")
+
     def append(
         self,
         *,
@@ -228,6 +249,11 @@ class SessionEventStore:
         Returns:
             The appended event.
         """
+        self._lock_owned_conversation(
+            tenant_id=tenant_id,
+            user_id=user_id,
+            conversation_id=conversation_id,
+        )
         event = DeepSpaceSessionEvent(
             id=uuid.uuid4(),
             tenant_id=tenant_id,

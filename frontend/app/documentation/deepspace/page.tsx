@@ -285,15 +285,19 @@ export default function DeepSpaceDocsPage() {
       <DocsSection title="Provider health and conversation details">
         <p>
           The compact provider-health summary is based on your recent DeepSpace usage, not a live
-          connection check. Expand it to see recent usage by provider and model, including sample
-          count, failure rate, and p50/p95 latency. P50 is the median; p95 shows the slower end of
-          recent requests. If there are no samples yet, DeepSpace says{" "}
-          <strong>No recent usage yet</strong>.
+          connection check. Expand it to see up to the latest 1,000 recorded requests by provider
+          and model, including sample count, failure rate, and p50/p95 latency. Both latency
+          percentiles use the same sample and include failed requests. P50 is the median and p95 is
+          linearly interpolated from the 95th percentile position. The summary refreshes after a
+          request is recorded and when realtime reconnects. If there are no samples yet, DeepSpace
+          says <strong>No recent usage yet</strong>. A dash means a valid percentile pair was
+          unavailable; DeepSpace does not display a p95 value below p50 as valid.
         </p>
         <p>
           The expanded details also show the selected conversation&apos;s existing Conversation ID,
           which you can copy for support. It is the same ID used by the chat system; there is no
-          separate Chat ID or DeepSpace ID.
+          separate Chat ID or DeepSpace ID. The empty-conversation sentinel is not shown as a real
+          support ID.
         </p>
       </DocsSection>
       <DocsSection title="Response speed and first-token time">
@@ -507,11 +511,13 @@ export default function DeepSpaceDocsPage() {
           code.
         </p>
         <p>
-          Tables include copy and CSV/XLSX export controls. In DeepSpace, with a conversation open,
-          choose <strong>Save to Library</strong> to store a table as a private, versioned visual
-          artifact that can be reopened from the Library. If clipboard access is blocked, DeepSpace
-          tries a browser fallback and shows an error if copying still cannot complete. Export and
-          Library-save failures are also reported beside the table controls.
+          Markdown tables and completed rows render while the answer streams. An unfinished final
+          row appears once its cells arrive. Tables include copy and CSV/XLSX export controls. In
+          DeepSpace, with a conversation open, choose <strong>Save to Library</strong> to store a
+          table as a private, versioned visual artifact that can be reopened from the Library. If
+          clipboard access is blocked, DeepSpace tries a browser fallback and shows an error if
+          copying still cannot complete. Export and Library-save failures are also reported beside
+          the table controls.
         </p>
         <pre className="overflow-x-auto rounded-xl border border-white/10 bg-black/20 p-4 text-xs leading-6">
           <code>{`\`\`\`chart

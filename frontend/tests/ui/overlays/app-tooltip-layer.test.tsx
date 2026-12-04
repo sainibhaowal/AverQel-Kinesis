@@ -4,15 +4,18 @@ import AppTooltipLayer from "@/app/components/ui/AppTooltipLayer";
 
 describe("app tooltip layer", () => {
   it("replaces native title tooltips with the shared accessible tooltip", async () => {
-    const rendered = render(<AppTooltipLayer />);
     const trigger = document.createElement("button");
     trigger.title = "Open this secure file in Library";
     document.body.append(trigger);
+    const rendered = render(<AppTooltipLayer />);
     const labeledTrigger = document.createElement("button");
     labeledTrigger.textContent = "Open file";
     labeledTrigger.title = "Opens this file in the library";
 
     try {
+      expect(trigger).toHaveAttribute("title", "Open this secure file in Library");
+      expect(trigger).not.toHaveAttribute("data-averqel-tooltip");
+      fireEvent.focusIn(trigger);
       await waitFor(() => {
         expect(trigger).not.toHaveAttribute("title");
         expect(trigger).toHaveAttribute("data-averqel-tooltip", "Open this secure file in Library");
@@ -30,6 +33,7 @@ describe("app tooltip layer", () => {
       await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
 
       document.body.append(labeledTrigger);
+      fireEvent.focusIn(labeledTrigger);
       await waitFor(() => expect(labeledTrigger).not.toHaveAttribute("title"));
       expect(labeledTrigger).not.toHaveAttribute("aria-label");
       expect(labeledTrigger).toHaveAttribute("aria-description", "Opens this file in the library");
@@ -48,8 +52,9 @@ describe("app tooltip layer", () => {
     document.body.append(frame);
 
     try {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-      expect(frame).not.toHaveAttribute("title");
+      expect(frame).toHaveAttribute("title", "PDF preview");
+      fireEvent.focusIn(frame);
+      await waitFor(() => expect(frame).not.toHaveAttribute("title"));
       expect(frame).toHaveAttribute("data-averqel-tooltip", "PDF preview");
       expect(frame).toHaveAttribute("aria-label", "PDF preview");
     } finally {
