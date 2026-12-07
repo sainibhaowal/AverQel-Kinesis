@@ -68,9 +68,11 @@ jobs:
           fi
 
           previous_tag="$(bash .github/scripts/latest-release-tag.sh source "$GITHUB_SHA")"
-          echo "release_needed=true" >> "$GITHUB_OUTPUT"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-          echo "previous_tag=$previous_tag" >> "$GITHUB_OUTPUT"
+          {
+            echo "release_needed=true"
+            echo "tag=$tag"
+            echo "previous_tag=$previous_tag"
+          } >> "$GITHUB_OUTPUT"
           {
             echo "## Source semantic release ${RELEASE_MODE}"
             echo
