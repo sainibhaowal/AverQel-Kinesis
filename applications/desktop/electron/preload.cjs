@@ -479,4 +479,32 @@ contextBridge.exposeInMainWorld("electron", {
       ipcRenderer.invoke("file-access:grant", { path, scope, operations, decision }),
     revoke: (path, scope) => ipcRenderer.invoke("file-access:revoke", { path, scope }),
   },
+  desktopTools: {
+    dispatch: (request) => ipcRenderer.invoke("desktop-tools:dispatch", request),
+    permissions: () => ipcRenderer.invoke("desktop-tools:permissions"),
+  },
+  updater: {
+    status: () => ipcRenderer.invoke("updater:status"),
+    checkForUpdates: () => ipcRenderer.invoke("updater:check"),
+  },
+  deepLinks: {
+    ready: () => ipcRenderer.invoke("deep-links:ready"),
+    onNavigate: (callback) => {
+      if (typeof callback !== "function") return () => undefined;
+      const listener = (_event, payload) => callback(payload);
+      ipcRenderer.on("deep-links:navigate", listener);
+      return () => ipcRenderer.removeListener("deep-links:navigate", listener);
+    },
+  },
+  notifications: {
+    show: (input) => ipcRenderer.invoke("notifications:show", input),
+    dismiss: (tag) => ipcRenderer.invoke("notifications:dismiss", tag),
+    isWindowFocused: () => ipcRenderer.invoke("notifications:is-window-focused"),
+    onActivated: (callback) => {
+      if (typeof callback !== "function") return () => undefined;
+      const listener = (_event, payload) => callback(payload);
+      ipcRenderer.on("notifications:activated", listener);
+      return () => ipcRenderer.removeListener("notifications:activated", listener);
+    },
+  },
 });

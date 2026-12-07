@@ -147,6 +147,7 @@ packages = [
     "polars",
     "pypdfium2",
     "sqlite_vec",
+    "qdrant_edge",
     "pypdf",
     "python-docx",
     "openpyxl",
@@ -203,9 +204,6 @@ extra-resources:
     filter: ["**/*"]
   - from: "../../backend/dist/averqel-backend"
     to: "backend-runtime/averqel-backend"
-    filter: ["**/*"]
-  - from: "../../backend/build/playwright-browsers"
-    to: "playwright-browsers"
     filter: ["**/*"]
   - from: "alembic"
     to: "backend-runtime/alembic"

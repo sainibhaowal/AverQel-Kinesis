@@ -7,6 +7,7 @@ const desktopRoot = path.resolve(__dirname, "..");
 const packageConfig = JSON.parse(
   readFileSync(path.join(desktopRoot, "package.json"), "utf8"),
 );
+const packagingConfig = readFileSync(path.join(desktopRoot, "pyproject.toml"), "utf8");
 const thirdPartyNotices = readFileSync(
   path.resolve(desktopRoot, "../../THIRD_PARTY_NOTICES.md"),
   "utf8",
@@ -87,12 +88,13 @@ test("packages the local backend and defines all native architecture builds", ()
     ),
   );
   assert.ok(
-    packageConfig.build.extraResources.some(
+    !packageConfig.build.extraResources.some(
       (resource) =>
-        resource.from === "../../backend/build/playwright-browsers" &&
+        resource.from === "../../backend/build/playwright-browsers" ||
         resource.to === "playwright-browsers",
     ),
   );
+  assert.doesNotMatch(packagingConfig, /playwright-browsers/);
   assert.ok(
     packageConfig.build.extraResources.some(
       (resource) =>

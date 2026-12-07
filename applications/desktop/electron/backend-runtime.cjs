@@ -394,10 +394,6 @@ async function startBackend({
     // local OS sandbox; it does not need a separately hosted executor.
     AKS_DEEPSPACE_SANDBOX_ENABLED: "true",
     AKS_SEARXNG_LOCAL_RUNTIME_ENABLED: "false",
-    HF_HOME: huggingFaceHome,
-    HF_HUB_CACHE: path.join(huggingFaceHome, "hub"),
-    TRANSFORMERS_CACHE: path.join(huggingFaceHome, "hub"),
-    PLAYWRIGHT_BROWSERS_PATH: path.join(resourcesPath, "playwright-browsers"),
     PORT: String(port),
     BACKEND_PORT: String(port),
     PYTHONUNBUFFERED: "1",
