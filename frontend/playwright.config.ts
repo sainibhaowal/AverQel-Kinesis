@@ -32,10 +32,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 2 : 0,
-  // The local Next dev server compiles the full app on demand. Running all
-  // browser specs in parallel starves that server and makes pages time out
-  // before their client bundles finish loading, so use the same serial mode
-  // locally and in CI.
+  // Use one browser worker to keep route workflows deterministic and avoid
+  // multiplying browser memory use in the single-user local test harness.
   workers: 1,
   reporter: [["line"], ["html", { outputFolder: "playwright-report", open: "never" }]],
   timeout: 30_000,
@@ -65,7 +63,7 @@ export default defineConfig({
         // loopback, and sends API requests to the closed local test sink.
         url: localBaseUrl,
         reuseExistingServer: false,
-        timeout: 120_000,
+        timeout: 300_000,
       },
   projects: [
     {

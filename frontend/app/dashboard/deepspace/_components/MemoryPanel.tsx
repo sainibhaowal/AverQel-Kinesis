@@ -12,6 +12,8 @@ import {
   Database,
   Download,
   Globe,
+  List,
+  Network,
   Plus,
   RefreshCw,
   Search,
@@ -23,6 +25,10 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { apiV1 } from "@/lib/api";
+import KnowledgeGraphViewer, {
+  type KnowledgeGraphEdge,
+  type KnowledgeGraphNode,
+} from "@/app/components/ui/KnowledgeGraphViewer";
 
 type MemoryScope = "user" | "session" | "global";
 
@@ -95,6 +101,7 @@ export default function MemoryPanel() {
   const [tags, setTags] = useState("");
   const [importance, setImportance] = useState("0.5");
   const [confirmClear, setConfirmClear] = useState(false);
+  const [viewMode, setViewMode] = useState<"list" | "graph">("list");
 
   const load = useCallback(async (query = "") => {
     setLoading(true);
@@ -299,6 +306,90 @@ export default function MemoryPanel() {
     [memories],
   );
 
+  const memoryGraph = useMemo(() => {
+    const graphNodes: KnowledgeGraphNode[] = [];
+    const graphEdges: KnowledgeGraphEdge[] = [];
+    const tagSet = new Set<string>();
+    const convSet = new Set<string>();
+
+    const scopeColor = (s: MemoryScope, status?: string) => {
+      if (status === "pending") return "#f59e0b";
+      if (s === "global") return "#a855f7";
+      if (s === "session") return "#06b6d4";
+      return "#3b82f6";
+    };
+
+    for (const mem of memories) {
+      const memNodeId = `mem:${mem.id}`;
+      graphNodes.push({
+        id: memNodeId,
+        label: mem.key,
+        category: mem.status === "pending" ? "Pending" : `${scopeLabel(mem.scope)} Memory`,
+        color: scopeColor(mem.scope, mem.status),
+        size: 11 + Math.round((mem.importance_score ?? 0.5) * 6),
+        summary: mem.value,
+        tags: mem.tags,
+        metadata: {
+          Scope: scopeLabel(mem.scope),
+          Status: mem.status ?? "active",
+          Importance: `${Math.round((mem.importance_score ?? 0) * 100)}%`,
+          Confidence: `${Math.round((mem.confidence_score ?? 1) * 100)}%`,
+          "Used count": mem.access_count ?? 0,
+        },
+      });
+
+      for (const rawTag of mem.tags ?? []) {
+        const tag = rawTag.trim();
+        if (!tag) continue;
+        const tagId = `tag:${tag.toLowerCase()}`;
+        if (!tagSet.has(tagId)) {
+          tagSet.add(tagId);
+          graphNodes.push({
+            id: tagId,
+            label: `#${tag}`,
+            category: "Tag",
+            color: "#10b981",
+            size: 9,
+            summary: `Memories tagged with #${tag}`,
+          });
+        }
+        graphEdges.push({
+          id: `${memNodeId}->${tagId}`,
+          source: memNodeId,
+          target: tagId,
+          label: "tagged",
+          category: "Tag Link",
+          color: "#10b981",
+        });
+      }
+
+      if (mem.conversation_id) {
+        const convId = `conv:${mem.conversation_id}`;
+        if (!convSet.has(convId)) {
+          convSet.add(convId);
+          graphNodes.push({
+            id: convId,
+            label: `Chat ${mem.conversation_id.slice(0, 8)}`,
+            category: "Conversation",
+            color: "#ec4899",
+            size: 10,
+            summary: `DeepSpace conversation ${mem.conversation_id}`,
+          });
+        }
+        graphEdges.push({
+          id: `${memNodeId}->${convId}`,
+          source: memNodeId,
+          target: convId,
+          label: "captured in",
+          category: "Conversation",
+          color: "#ec4899",
+        });
+      }
+    }
+
+    return { nodes: graphNodes, edges: graphEdges };
+  }, [memories]);
+
   return (
     <div className="bg-background/50 flex h-full min-h-0 flex-col overflow-hidden backdrop-blur-3xl">
       <header className="shrink-0 border-b border-white/5 bg-white/[0.03] p-5 sm:p-6">
@@ -317,6 +408,36 @@ export default function MemoryPanel() {
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
+            <div
+              role="group"
+              aria-label="Memory view mode"
+              className="border-glass-border bg-background/50 inline-flex rounded-lg border p-0.5"
+            >
+              <button
+                type="button"
+                onClick={() => setViewMode("list")}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                  viewMode === "list"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <List size={13} />
+                List
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode("graph")}
+                className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                  viewMode === "graph"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <Network size={13} />
+                Graph
+              </button>
+            </div>
             <button
               type="button"
               onClick={() => void load(searchQuery)}
@@ -469,6 +590,34 @@ export default function MemoryPanel() {
               Ask DeepSpace to remember a lasting preference, or save one manually.
             </p>
           </div>
+        ) : viewMode === "graph" ? (
+          <KnowledgeGraphViewer
+            title="DeepSpace Memory Graph"
+            subtitle="Explore agent memories, tags, and conversation origins"
+            nodes={memoryGraph.nodes}
+            edges={memoryGraph.edges}
+            emptyMessage="No memories to graph yet."
+            actions={[
+              {
+                label: "Edit Memory",
+                variant: "primary",
+                onClick: (node) => {
+                  const id = node.id.replace(/^mem:/, "");
+                  const target = memories.find((m) => m.id === id);
+                  if (target) openEdit(target);
+                },
+              },
+              {
+                label: "Forget",
+                variant: "danger",
+                onClick: (node) => {
+                  const id = node.id.replace(/^mem:/, "");
+                  const target = memories.find((m) => m.id === id);
+                  if (target) void forgetMemory(target);
+                },
+              },
+            ]}
+          />
         ) : (
           <AnimatePresence mode="popLayout">
             <div className="space-y-3">

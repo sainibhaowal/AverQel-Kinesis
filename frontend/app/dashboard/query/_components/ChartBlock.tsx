@@ -6,15 +6,24 @@ import {
   CheckCircle2,
   Download,
   FileJson,
+  Gauge,
+  LayoutGrid,
   LineChart as LineChartIcon,
   Pencil,
   Plus,
   PieChart as PieChartIcon,
+  Radar,
   RotateCcw,
   ScanSearch,
   ScatterChart as ScatterChartIcon,
   ShieldCheck,
 } from "lucide-react";
+
+import {
+  GaugeChartVisual,
+  RadarChartVisual,
+  StatRowVisual,
+} from "@/app/components/ui/ExtraChartVisuals";
 
 import type {
   StreamChartBlock,
@@ -760,7 +769,13 @@ const ChartRenderer = memo(function ChartRenderer({
     );
   }
 
-  if (groups.length > 1 && block.chart_type !== "pie") {
+  if (
+    groups.length > 1 &&
+    block.chart_type !== "pie" &&
+    block.chart_type !== "radar-chart" &&
+    block.chart_type !== "gauge-chart" &&
+    block.chart_type !== "stat-row"
+  ) {
     return (
       <MultiSeriesChart
         block={block}
@@ -781,6 +796,12 @@ const ChartRenderer = memo(function ChartRenderer({
       return <CartesianSvgChart block={block} points={points} mode="scatter" onHover={onHover} />;
     case "pie":
       return <PieVisual block={block} points={points} onHover={onHover} />;
+    case "radar-chart":
+      return <RadarChartVisual points={points} onHover={onHover} />;
+    case "gauge-chart":
+      return <GaugeChartVisual points={points} onHover={onHover} />;
+    case "stat-row":
+      return <StatRowVisual points={points} />;
     case "bar":
       return <CartesianSvgChart block={block} points={points} mode="bar" onHover={onHover} />;
     default:
@@ -1595,6 +1616,12 @@ function getChartIcon(chartType: StreamChartBlock["chart_type"]) {
       return <ScatterChartIcon className="h-5 w-5" />;
     case "area":
       return <Activity className="h-5 w-5" />;
+    case "radar-chart":
+      return <Radar className="h-5 w-5" />;
+    case "gauge-chart":
+      return <Gauge className="h-5 w-5" />;
+    case "stat-row":
+      return <LayoutGrid className="h-5 w-5" />;
     case "bar":
     default:
       return <BarChart3 className="h-5 w-5" />;

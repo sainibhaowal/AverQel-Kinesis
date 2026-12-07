@@ -52,12 +52,30 @@ export type CoreRuntimeComponent = {
   description: string;
 };
 
+/** One native DeepSpace tool entry with its category metadata. */
+export type NativeToolEntry = {
+  name: string;
+  description: string;
+  mode: string;
+  category_id: string;
+  category_label: string;
+  concurrency_safe: boolean;
+};
+
+/** One category summary in the DeepSpace native tool catalogue. */
+export type NativeToolCategory = {
+  id: string;
+  label: string;
+  count: number;
+};
+
 /** Counts for the separate core, extension, and tool inventory planes. */
 export type PluginCatalogueCounts = {
   extensions: number;
   enabled_extensions: number;
   tools: number;
   native_tools: number;
+  all_native_tools: number;
   compatibility_tools: number;
   extension_tools: number;
 };
@@ -67,6 +85,8 @@ export type PluginCatalogue = {
   globalPlugins: PluginEntry[];
   sessionPresets: SessionPluginPreset[];
   coreRuntime: CoreRuntimeComponent[];
+  nativeToolsCatalogue: NativeToolEntry[];
+  nativeToolCategories: NativeToolCategory[];
   counts: PluginCatalogueCounts;
   defaultPreset: string;
   pluginsEnabled: boolean;
@@ -177,6 +197,27 @@ function toCoreRuntimeComponent(value: unknown): CoreRuntimeComponent {
   };
 }
 
+function toNativeToolEntry(value: unknown): NativeToolEntry {
+  const record = isRecord(value) ? value : {};
+  return {
+    name: asString(record.name),
+    description: asString(record.description),
+    mode: asString(record.mode) || "read",
+    category_id: asString(record.category_id) || "session_runtime",
+    category_label: asString(record.category_label) || "Session & Runtime",
+    concurrency_safe: asBoolean(record.concurrency_safe),
+  };
+}
+
+function toNativeToolCategory(value: unknown): NativeToolCategory {
+  const record = isRecord(value) ? value : {};
+  return {
+    id: asString(record.id) || "session_runtime",
+    label: asString(record.label) || "Session & Runtime",
+    count: asNumber(record.count),
+  };
+}
+
 function toCatalogueCounts(value: unknown): PluginCatalogueCounts {
   const record = isRecord(value) ? value : {};
   return {
@@ -184,6 +225,7 @@ function toCatalogueCounts(value: unknown): PluginCatalogueCounts {
     enabled_extensions: asNumber(record.enabled_extensions),
     tools: asNumber(record.tools),
     native_tools: asNumber(record.native_tools),
+    all_native_tools: asNumber(record.all_native_tools),
     compatibility_tools: asNumber(record.compatibility_tools),
     extension_tools: asNumber(record.extension_tools),
   };
@@ -212,6 +254,12 @@ export async function listPluginCatalogue(): Promise<PluginCatalogue> {
     sessionPresets: rawPresets.map(toPreset),
     coreRuntime: Array.isArray(record.core_runtime)
       ? record.core_runtime.map(toCoreRuntimeComponent)
+      : [],
+    nativeToolsCatalogue: Array.isArray(record.native_tools_catalogue)
+      ? record.native_tools_catalogue.map(toNativeToolEntry)
+      : [],
+    nativeToolCategories: Array.isArray(record.native_tool_categories)
+      ? record.native_tool_categories.map(toNativeToolCategory)
       : [],
     counts: toCatalogueCounts(record.counts),
     defaultPreset: asString(record.default_preset) || "standard",

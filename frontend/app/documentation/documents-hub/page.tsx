@@ -58,6 +58,18 @@ export default function DocumentsHubDocsPage() {
           malware scanner. OCR and format conversion also depend on the configured extractors. Local
           source code alone does not prove these services are active in a hosted environment.
         </p>
+        <p>
+          In the desktop app, image and scanned-PDF OCR uses RapidOCR with PP-OCRv5 through CPU ONNX
+          Runtime. If the model is missing, install it from the Retrieval Runtime card on the Query
+          page before uploading files that need OCR.
+        </p>
+        <p>
+          Switch between <strong>List</strong> and <strong>Graph</strong> in the Documents Hub
+          toolbar to explore documents, formats, and tags in the interactive 3D/2D Knowledge Graph
+          with zoom, orbit/pan, drag-to-stretch nodes, interactive legends, and direct{" "}
+          <strong>Inspect Document</strong> / <strong>Ask in Query</strong> actions. Press{" "}
+          <code>Cmd+K</code> / <code>Ctrl+K</code> anywhere to jump to any file or workspace page.
+        </p>
       </DocsSection>
       <DocsSection title="Related guides">
         <ul className="list-disc space-y-2 pl-6">

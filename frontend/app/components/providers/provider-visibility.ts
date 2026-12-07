@@ -1,6 +1,19 @@
 import type { ProviderConfig } from "@/lib/providers-api";
 
+export const EMBEDDING_NAME_SUFFIX = " (Embedding)";
+
+export function formatProviderDisplayName(displayName: string | null | undefined): string {
+  if (!displayName) return "";
+  return displayName.endsWith(EMBEDDING_NAME_SUFFIX)
+    ? displayName.slice(0, -EMBEDDING_NAME_SUFFIX.length)
+    : displayName;
+}
+
 export type ProviderInventoryTab = "chat" | "embedding" | "reranker" | "web" | "all";
+
+export function formatProviderTypeLabel(providerType: string): string {
+  return providerType === "sentence-transformers" ? "local-onnx" : providerType;
+}
 
 function hasConfiguredModel(modelName: string | null | undefined): boolean {
   return typeof modelName === "string" && modelName.trim().length > 0;

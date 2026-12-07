@@ -2,6 +2,11 @@
 
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { SearchResultsTabs, type SearchResultEntry } from "@/app/components/ui/SearchResultsTabs";
+import {
+  parseSharedWidgetPayload,
+  SharedRichWidgetCard,
+} from "@/app/components/ui/RichWidgetCards";
 
 interface AnimatedDisclosureProps {
   open: boolean;
@@ -51,11 +56,12 @@ export function queryToolLabel(toolName?: string, request?: string): string {
     set_retrieval_depth: "Adjust search depth",
     delegate_research: "Delegate focused research",
     verify_claim_evidence: "Check evidence references",
+    web_search: "Search the web",
   };
   if (!toolName) return "Query tool";
   if (toolName === "search_documents") {
     const mode = parseArguments(request)?.mode;
-    if (mode === "hybrid") return "Hybrid document search";
+    if (mode === "hybrid") return "Hybrid RRF evidence search";
     if (mode === "semantic") return "Semantic document search";
     if (mode === "keyword") return "Keyword document search";
   }
@@ -65,13 +71,41 @@ export function queryToolLabel(toolName?: string, request?: string): string {
   );
 }
 
-export function requestSummary(raw: string | undefined, toolName?: string): string {
+export function activityToolLabel(
+  toolName: string | undefined,
+  request: string | undefined,
+  recordedLabel: string | undefined,
+  preferCanonical = false,
+): string {
+  if (
+    toolName === "search_documents" ||
+    toolName === "search_bm25_keyword" ||
+    toolName === "search_semantic_vector" ||
+    toolName === "analyze_dataset"
+  ) {
+    const label = recordedLabel?.trim();
+    const genericSearchLabel = /^search(?:ing)? documents$/i.test(label ?? "");
+    if (preferCanonical || !label || genericSearchLabel) {
+      return queryToolLabel(toolName, request);
+    }
+  }
+  return recordedLabel?.trim() || queryToolLabel(toolName, request);
+}
+
+export function requestSummary(
+  raw: string | undefined,
+  toolName?: string,
+  completed = false,
+): string {
   const args = parseArguments(raw);
   if (!args)
     return raw?.trim() ? "Request parameters are available" : "No request details recorded";
 
   if (typeof args.query === "string" && args.query.trim()) {
-    return `Search for “${args.query.trim()}”`;
+    if (toolName?.includes("search")) {
+      return `${completed ? "Searched" : "Searching"} for “${args.query.trim()}”`;
+    }
+    return `Question: “${args.query.trim()}”`;
   }
   if (Array.isArray(args.chunk_ids)) {
     return `Read ${args.chunk_ids.length} evidence ${args.chunk_ids.length === 1 ? "passage" : "passages"}`;
@@ -130,7 +164,37 @@ function humanizeKey(value: string): string {
   return value.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
+function parseWebSearchOutput(output: string): SearchResultEntry[] {
+  try {
+    const parsed = JSON.parse(output) as {
+      results?: Array<Record<string, unknown>>;
+      citations?: Array<Record<string, unknown>>;
+    };
+    const rows = Array.isArray(parsed.results)
+      ? parsed.results
+      : Array.isArray(parsed.citations)
+        ? parsed.citations
+        : [];
+    return rows
+      .filter((item) => item && typeof item === "object" && typeof item.url === "string")
+      .map((item) => ({
+        title: String(item.title || item.url || "Web source"),
+        url: String(item.url),
+        snippet: typeof item.snippet === "string" ? item.snippet : undefined,
+        source: typeof item.source === "string" ? item.source : undefined,
+        imageUrl: typeof item.image_url === "string" ? item.image_url : undefined,
+        publishedAt: typeof item.published_at === "string" ? item.published_at : undefined,
+      }));
+  } catch {
+    return [];
+  }
+}
+
 function ResultPreview({ output }: { output: string }) {
+  const webResults = parseWebSearchOutput(output);
+  if (webResults.length > 0) {
+    return <SearchResultsTabs results={webResults} />;
+  }
   const passages = parseEvidencePassages(output);
   if (passages.length > 0) {
     return (
@@ -208,6 +272,11 @@ function ResultPreview({ output }: { output: string }) {
     );
   }
 
+  const sharedWidget = parseSharedWidgetPayload(output);
+  if (sharedWidget) {
+    return <SharedRichWidgetCard widget={sharedWidget} />;
+  }
+
   return (
     <div className="text-foreground/80 bg-background/70 max-h-72 overflow-auto rounded-[1.5rem] border border-black/[0.08] px-4 py-4 text-[12px] leading-6 break-words whitespace-pre-wrap shadow-sm sm:px-5 dark:border-white/[0.08]">
       {output}
@@ -279,6 +348,7 @@ function DisclosureSection({
 
 export function ToolPayloadDetails({
   toolName,
+  toolLabel,
   request,
   result,
   resultDetail,
@@ -287,6 +357,7 @@ export function ToolPayloadDetails({
   onManualToggle,
 }: {
   toolName?: string;
+  toolLabel?: string;
   request?: string;
   result?: string;
   resultDetail?: string;
@@ -307,7 +378,7 @@ export function ToolPayloadDetails({
         onManualToggle={onManualToggle}
       >
         <p className="text-foreground/45 mb-1 text-[10px] leading-relaxed">
-          Parameters sent to {queryToolLabel(toolName, request).toLowerCase()}.
+          Parameters sent to {(toolLabel || queryToolLabel(toolName, request)).toLowerCase()}.
         </p>
         <pre className="text-foreground/75 max-h-56 overflow-auto rounded-md bg-black/[0.035] p-2 font-mono text-[11px] leading-relaxed break-words whitespace-pre-wrap dark:bg-white/[0.035]">
           {requestPayload(request)}

@@ -128,19 +128,36 @@ Frontend history replay and live streaming should render the same surfaces from 
 Query streams offload synchronous retrieval from the async event loop and expose the investigation
 timeline during the request. When the selected chat provider supports native tool calling, Query
 passes its bounded read-only RAG tool schemas in the provider request (separate from the system
-instruction). The selected model leads the read-only retrieval loop; Query enforces depth-specific
-round, tool-call, context-estimate, and parallel-research ceilings. Quick allows 2 rounds/8 calls,
-Standard 4/12, Deep 12/32, and Ultra 20/50 with a 64K estimated planning-context budget. Adaptive
-depth currently selects a bounded profile from Query's existing intent classifier. The planner is
-streamed through the provider event API, so provider-exposed reasoning and tool-call argument
-fragments appear while the model is still deciding.
+instruction). The selected model leads the read-only retrieval loop; effort profiles guide initial
+retrieval breadth and stopping discipline without per-profile round, tool-call, parallel-search, or
+child-agent quotas. Adaptive starts at standard breadth; all profiles can deepen through Ultra.
+Progress-based loop protection and the global request deadline stop non-progressing or stuck runs.
+The planner
+streams tool-call progress through the provider event API. Query does not expose provider-private
+reasoning; the UI displays safe planning status and the tool calls/results that Query executes.
+Search timeline labels are derived from the executed retrieval tool and its requested mode, so a
+semantic, keyword, or hybrid search is visibly identified even when the backend status label is
+generic.
+
+Each planner round also receives a routing guide generated from that round's actual tool schemas.
+The lead model creates a structured evidence plan before searching, assigns each search to a plan
+task, and must audit every task and material factual claim before a normal stop. Query validates
+that the audit covers every task and each supporting chunk or authorized non-chunk tool result
+belongs to the current turn and contains the quoted text. New evidence invalidates an earlier audit. An incomplete audit triggers a bounded
+planner continuation; budget exhaustion is passed to the answer writer as a coverage limitation.
+The guide directs ordinary document questions to hybrid search, table questions through schema inspection
+and deterministic analysis, and special page/chunk reads only when needed. BM25 and vector-only
+searches are follow-ups for exact-term or conceptual misses; standalone reranking is reserved for
+combining or focused ranking of retrieved candidates. Query reuses exact or high lexical-overlap
+searches in the same mode/depth. Semantic paraphrase avoidance also depends on the plan and model
+guidance; it is not a formal equivalence guarantee.
 
 The registry includes `delegate_research`, which can start independent child researchers; each child
 has its own model tool loop and tenant-scoped database session, and returns deduplicated
-source-linked chunks. `verify_claim_evidence` checks that claim citations reference chunks retrieved
-in the current turn, returns their exact passages and content hashes, and flags unknown chunk IDs.
-The model still judges whether those passages entail a claim; Query does not present this reference
-audit as an entailment guarantee.
+source-linked chunks. `verify_claim_evidence` remains a reference lookup for targeted follow-up.
+The required `audit_evidence_plan` enumerates material claims by task and validates current-turn
+chunk/tool-result IDs and verbatim quote presence. The model still judges entailment; the audit does not claim
+independent proof. Quote text is hidden in streamed and persisted tool-input summaries.
 The other scope-locked tools are `list_scope_documents`, `get_document_outline`,
 `search_documents`, `search_bm25_keyword`, `search_semantic_vector`, `rerank_candidates`,
 `read_retrieved_chunks`, `read_document_pages`, `inspect_dataset_schema`, `analyze_dataset`, and
@@ -148,15 +165,36 @@ The other scope-locked tools are `list_scope_documents`, `get_document_outline`,
 than by a pre-LLM keyword route. The expandable “Query investigation” panel shows elapsed run time,
 ordered thinking, tool request/result payloads, child researchers, and the answer-ready step. The
 final answer remains separate from the activity disclosure.
+Each search row preserves the backend's resolved search-mode label and shows the question searched
+under it. Completed search results include actual per-call BM25 and vector candidate counts, rank
+fusion, embedding model, reranker model/candidate counts, and any fallback or reranker skip reason.
+Hybrid retrieval runs these stages inside one `search_documents` call, so BM25 and reranking are not
+separate agent tool-call rows. Identical searches within one turn reuse the first result and are
+marked as reused. A batch made entirely of distinct, read-only searches at one effective depth may
+run concurrently without a per-profile call cap. Query still emits events and returns results in
+planner order; mixed and evidence/depth-dependent tool calls remain sequential. Child researchers
+are selected dynamically; the local executor runs at most 8 at once and queues additional tasks.
 If native tools are unsupported or capability detection fails, Query emits an explicit degraded
 timeline event and uses one bounded scoped retrieval pass; it does not run the planner loop in that
 mode. Retrieval depth (`adaptive`, `quick`, `standard`, `deep`, or `ultra`) travels with queued Query
 items, and its chunk count remains bounded by server settings.
 
 On local SQLite installs, Query reads authorized chunks and embeddings from the canonical
-Documents Hub tables. It does not depend on a separately populated `local_*` vector mirror, so
+Documents Hub tables. Keyword search uses a rebuildable FTS5 index over canonical chunk text.
+Eligible semantic search uses a persistent Qdrant Edge HNSW shard for each embedding provider,
+model, and dimension, filtered by tenant and authorized document. Query reloads and exact-rescores
+candidates from canonical rows before fusion and reranking. If Edge is unavailable or filters are
+unsupported, Query uses sqlite-vec exact KNN or exact cosine scoring over authorized candidates.
+HNSW is approximate; representative corpus recall and latency have not yet been benchmarked. Query
+does not depend on a separately populated `local_*` vector mirror, so
 documents indexed by the normal ingestion flow are immediately searchable by Query. Retrieval
-still applies the authenticated user's document permissions and tenant scope before ranking.
+still applies the authenticated user's document permissions and tenant scope before ranking. The
+semantic leg compares only vectors with the active query's provider, model, and dimension; stale
+vectors are excluded. Exact canonical scans count incompatible vectors; indexed ANN retrieval
+does not scan the corpus for a count and records that count as unknown. In hybrid
+mode, a failed embedding request degrades to BM25 evidence rather than failing the whole search.
+Semantic mode also falls back to BM25 when embedding fails or no compatible vectors remain, and
+marks that fallback as degraded.
 
 When a streamed turn fails after the response begins, Query sends an SSE error event so the
 conversation can show a retryable failure instead of leaving the activity panel active. Failure
@@ -164,6 +202,139 @@ notifications are persisted asynchronously so a busy local SQLite database canno
 open while the notification write waits. Query streaming uses a bounded 30-second SQLite lock wait,
 matching the database connection default, and restores the connection's previous setting when the
 stream ends. A longer lock can still produce a visible retryable error.
+
+## End-to-end Query architecture
+
+See the numbered [Query engineering manual](../../../../backend/docs/query/README.md) for all API
+surfaces, lifecycle details, retrieval behavior, dataset indexing, persistence, security, and
+testing. The diagrams below are the same system map and streamed-turn flow used in the backend
+Query README.
+
+### Query feature map
+
+```mermaid
+flowchart LR
+    USER[User] --> UI[Query page]
+    UI --> CHATOPS[Conversation list and history]
+    UI --> STREAMOPS[Ask, regenerate, edit and regenerate]
+    UI --> ATTACHOPS[Find or attach Documents Hub files]
+    UI --> DOCUPLOAD[Upload through Documents Hub]
+    UI --> DATAOPS[Prepare, check, preview CSV or TSV]
+    UI --> CAPOPS[Read chat model capabilities]
+    UI --> FEEDBACK[Submit citation feedback]
+    UI --> SYNCAPI[POST /queries]
+    CLIENTS[Other API clients] --> INTELLIGENCE[POST /intelligence/query or /batch]
+    CHATOPS --> CHATSAPI[/chats routes/]
+    STREAMOPS --> STREAMAPI[/queries/stream and /chats regeneration streams/]
+    ATTACHOPS --> ATTACHAPI[/queries/attachments routes/]
+    DATAOPS --> DATAAPI[/queries/datasets routes/]
+    CAPOPS --> CAPAPI[/queries/capabilities/chat/]
+    FEEDBACK --> FEEDBACKAPI[/queries citation feedback/]
+    CHATSAPI --> CHATREPO[ChatRepository]
+    STREAMAPI --> GUARD[Authentication, permission, tenant, request validation]
+    SYNCAPI --> GUARD
+    INTELLIGENCE --> GUARD
+    ATTACHAPI --> GUARD
+    DATAAPI --> GUARD
+    CAPAPI --> GUARD
+    FEEDBACKAPI --> GUARD
+    GUARD --> STREAMSERVICE[QueryService streamed execution]
+    GUARD --> SYNCSERVICE[QueryService synchronous execution]
+    GUARD --> DOCREPO[Documents Hub access]
+    GUARD --> PROVIDERSELECT[Provider selection]
+    GUARD --> DATAINDEX[Query dataset index service]
+    GUARD --> QUALITY[QualityService]
+    STREAMSERVICE --> CHATMODEL[Selected chat model]
+    STREAMSERVICE --> RETRIEVAL[Query retrieval]
+    SYNCSERVICE --> CACHE[QueryCacheService]
+    SYNCSERVICE --> RETRIEVAL
+    SYNCSERVICE --> ANSWER[AnswerService]
+    INTELLIGENCE --> SYNCSERVICE
+    DATAINDEX --> WORKER[Dataset indexing task]
+    WORKER --> DERIVATIVE[Parquet derivative and index profile]
+    DATAINDEX --> DERIVATIVE
+    RETRIEVAL --> CANONICAL[Documents, chunks, saved embeddings]
+    DOCREPO --> CANONICAL
+    DOCUPLOAD --> INGEST[Scan, extract or OCR, chunk, and embed]
+    INGEST --> CANONICAL
+    STREAMSERVICE --> CHATREPO
+    PROVIDERSELECT --> CHATMODEL
+    SYNCSERVICE --> CHATREPO
+    SYNCSERVICE --> QUERYREPO[QueriesRepository and citation records]
+    QUALITY --> QUERYREPO
+    CHATREPO --> DB[Application database]
+    QUERYREPO --> DB
+    DERIVATIVE --> STORAGE[Tenant-scoped storage service]
+    CHATMODEL --> SSE[Stream answer, citations, and investigation events]
+    RETRIEVAL --> SSE
+    SSE --> UI
+    ANSWER --> RESPONSE[Synchronous answer and citations]
+    RESPONSE --> UI
+```
+
+### One streamed question
+
+```mermaid
+flowchart TD
+    ASK[Question in Query composer] --> API[POST /queries/stream]
+    API --> CHECK[Authenticate and check permission and tenant]
+    CHECK --> PREP[Validate request; resolve conversation, document scope, attachments, and filters]
+    PREP --> SAVEUSER[Save user message and load conversation history]
+    SAVEUSER --> SELECT[Select chat model and effort profile]
+    SELECT --> SUPPORT{Native tool calling available?}
+    SUPPORT -->|Yes| PLAN[Model planner receives current tool schemas and routing guide]
+    SUPPORT -->|No| RETRIEVEONCE[One bounded scoped retrieval pass]
+    PLAN --> DECIDE{Planner result}
+    DECIDE -->|Create plan| CHECKLIST[Validate task checklist]
+    CHECKLIST --> PLAN
+    DECIDE -->|Tool call| TOOL[Validate task ID and execute within authorized scope]
+    DECIDE -->|No call, no evidence, substantive question| PLANNER_FALLBACK[Run bounded retrieval and feed evidence to planner]
+    DECIDE -->|Planner stops| AUDIT[Audit every task and material claim]
+    TOOL --> ROUTE{Tool selected}
+    ROUTE -->|Search| SEARCH[search_documents or focused BM25/vector search]
+    ROUTE -->|Inventory or outline| DOCS[List documents or read outline]
+    ROUTE -->|CSV or TSV| TABLE[Inspect schema, then analyze table]
+    ROUTE -->|Page or passage context| READ[Read requested page or retrieved chunks]
+    ROUTE -->|Independent research| CHILD[Model-selected child researchers]
+    SEARCH --> MATCH{Exact section-heading match?}
+    MATCH -->|Yes| EVIDENCE[Authorized evidence chunks]
+    MATCH -->|No| MODE{Search mode}
+    MODE -->|Hybrid| HYBRID[Query vector search and BM25]
+    MODE -->|Semantic| VECTOR[Query vector search]
+    MODE -->|Keyword| BM25[BM25 search]
+    HYBRID --> VECTOR
+    HYBRID --> BM25
+    VECTOR --> VECINDEX{Eligible local SQLite search?}
+    VECINDEX -->|Edge available| EDGE[Qdrant Edge scoped ANN candidates]
+    VECINDEX -->|Filters or Edge unavailable| EXACT[sqlite-vec exact KNN or canonical cosine]
+    EDGE --> CANONICAL[Reload authorized canonical rows and exact-rescore candidates]
+    EXACT --> VECTORCAND[Vector candidates]
+    CANONICAL --> VECTORCAND
+    VECTORCAND --> RRF[RRF rank fusion for hybrid]
+    BM25 --> RRF
+    VECTORCAND --> RERANK[Configured reranker, when enabled and available]
+    BM25 --> RERANK
+    RRF --> RERANK
+    RERANK --> EXPAND[Expand and group nearby evidence chunks]
+    EXPAND --> EVIDENCE
+    DOCS --> RESULT[Bounded tool result and actual retrieval details]
+    TABLE --> RESULT
+    READ --> RESULT
+    CHILD --> RESULT
+    EVIDENCE --> RESULT
+    RESULT --> PLAN
+    RETRIEVEONCE --> NO_NATIVE_ANSWER[AnswerService synthesis with bounded evidence]
+    PLANNER_FALLBACK --> PLAN
+    AUDIT --> VALID{All tasks assessed and source quotes valid?}
+    VALID -->|No, useful evidence work remains| PLAN
+    VALID -->|No progress or safety deadline| QUALIFY[Mark coverage unchecked or incomplete]
+    VALID -->|Yes| SYNTH[AnswerService synthesis]
+    QUALIFY --> SYNTH
+    SYNTH --> STREAM[Stream answer, citations, statuses, and tool events]
+    STREAM --> UI[Render answer and investigation timeline]
+    STREAM --> SAVE[Save assistant message, citations, trace, and event metadata]
+    SAVE --> DB[(Application database)]
+```
 
 ## Composer model, files, and queue
 

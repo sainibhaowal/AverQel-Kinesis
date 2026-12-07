@@ -3,7 +3,15 @@
 import { AverQelLoader } from "@/app/components/ui/AverQelLoading";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, FolderPlus, FolderTree, GitBranch, Trash2 } from "lucide-react";
+import {
+  ArrowRightLeft,
+  Check,
+  ChevronDown,
+  FolderPlus,
+  FolderTree,
+  GitBranch,
+  Trash2,
+} from "lucide-react";
 
 import SelectWorkspaceDirectoryModal from "./SelectWorkspaceDirectoryModal";
 import { createWorktree, listWorktrees, type Workspace } from "../_lib/workspace-api";
@@ -19,6 +27,8 @@ export interface DeepSpaceWorkspaceMenuProps {
   onCreateWorkspace: (name: string, path?: string) => void;
   /** Called when the user asks to delete a workspace. */
   onDeleteWorkspace?: (workspaceId: string) => void;
+  /** Called when the user wants to hand off or move the active session. */
+  onOpenHandoff?: () => void;
   /** Whether the menu can be opened. */
   disabled?: boolean;
   /** Whether a new workspace is being created. */
@@ -44,6 +54,7 @@ export default function DeepSpaceWorkspaceMenu({
   onWorkspaceChange,
   onCreateWorkspace,
   onDeleteWorkspace,
+  onOpenHandoff,
   disabled = false,
   creating = false,
   triggerClassName,
@@ -301,6 +312,20 @@ export default function DeepSpaceWorkspaceMenu({
                   )}
                   {checkingWorktree ? "Checking Git repository…" : "New isolated git worktree"}
                 </button>
+                {onOpenHandoff ? (
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setOpen(false);
+                      onOpenHandoff();
+                    }}
+                    className="text-foreground hover:bg-muted/80 flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] font-semibold transition-colors"
+                  >
+                    <ArrowRightLeft size={12} />
+                    Hand off / Move session…
+                  </button>
+                ) : null}
                 {!checkingWorktree && worktreeError ? (
                   <p className="px-2.5 py-1 text-[11px] text-red-600 dark:text-red-400">
                     {worktreeError}

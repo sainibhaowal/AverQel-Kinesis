@@ -41,11 +41,12 @@ export default function ProviderLocalRuntimeHelp({ providerType }: { providerTyp
     return (
       <RuntimeHelpCard
         icon={<Database size={16} />}
-        title="AverQel local Hugging Face models"
+        title="AverQel built-in CPU ONNX models"
         items={[
-          "Embedding and reranking run inside AverQel; Docker, a hosted endpoint, and inference:1011 are not required.",
-          "Use the Hugging Face model hub below to download an embedding or reranker model to this computer.",
-          "After download, AverQel stores the model under ~/.averqel-harness/models and runs it locally, including offline.",
+          "Embedding (Qwen/Qwen3-Embedding-0.6B) and reranking (Qwen/Qwen3-Reranker-0.6B) run in-process on CPU via ONNX Runtime; PyTorch, Docker, and hosted endpoints are not required.",
+          "Use Download & Install in this form to download the selected model into ~/.averqel-harness/models; the status changes to Ready when verification completes.",
+          "Once cached, local retrieval and reranking run completely offline.",
+          "You can use a configured API embedding or reranking provider instead of downloading a local model.",
           "Models downloaded by Ollama or LM Studio remain in those apps' own model folders.",
         ]}
       />
@@ -58,7 +59,7 @@ export default function ProviderLocalRuntimeHelp({ providerType }: { providerTyp
       title="Provider guidance"
       items={[
         "Choose a base URL that the AverQel backend can reach.",
-        "Save and test the provider before assigning it to chat or embeddings.",
+        "Save and test the provider before assigning it to chat, embeddings, or reranking.",
         "Refresh models when the provider supports listing or discovery.",
       ]}
     />

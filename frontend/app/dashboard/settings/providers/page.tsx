@@ -1,5 +1,7 @@
 "use client";
 
+import { formatProviderDisplayName } from "@/app/components/providers/provider-visibility";
+
 import { AverQelLoader } from "@/app/components/ui/AverQelLoading";
 
 import Link from "next/link";
@@ -1174,7 +1176,7 @@ function RuntimeCard({
           {title}
         </p>
         <h3 className="text-foreground truncate text-sm font-bold tracking-tight">
-          {provider?.display_name ?? "None"}
+          {provider ? formatProviderDisplayName(provider.display_name) : "None"}
         </h3>
         <p className="text-muted-foreground truncate font-mono text-[11px] leading-snug">
           {provider?.default_chat_model ||

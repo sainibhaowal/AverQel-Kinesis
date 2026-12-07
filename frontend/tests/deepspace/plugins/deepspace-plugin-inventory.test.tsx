@@ -73,11 +73,34 @@ describe("DeepSpace capability inventory", () => {
               description: "Runs model rounds.",
             },
           ],
+          native_tools_catalogue: [
+            {
+              name: "desktop_screenshot",
+              description: "Capture active monitor screenshot.",
+              mode: "read",
+              category_id: "desktop_os",
+              category_label: "Desktop OS",
+              concurrency_safe: true,
+            },
+            {
+              name: "fs_read",
+              description: "Reads workspace files.",
+              mode: "read",
+              category_id: "files_search",
+              category_label: "Files & Search",
+              concurrency_safe: true,
+            },
+          ],
+          native_tool_categories: [
+            { id: "desktop_os", label: "Desktop OS", count: 1 },
+            { id: "files_search", label: "Files & Search", count: 1 },
+          ],
           counts: {
             extensions: 3,
             enabled_extensions: 2,
             tools: 3,
             native_tools: 3,
+            all_native_tools: 2,
             compatibility_tools: 0,
             extension_tools: 0,
           },
@@ -93,6 +116,10 @@ describe("DeepSpace capability inventory", () => {
     render(<PluginInventoryTab />);
 
     expect(await screen.findByText("DeepSpace capabilities")).toBeInTheDocument();
+    expect(screen.getByText("Native tools catalogue")).toBeInTheDocument();
+    expect(screen.getByText("desktop_screenshot")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Desktop OS (1)" }));
+    expect(screen.getByText("desktop_screenshot")).toBeInTheDocument();
     expect(screen.getByText("Core DeepSpace runtime")).toBeInTheDocument();
     expect(screen.getByText("Available extensions")).toBeInTheDocument();
     expect(screen.getByText("Preset extensions")).toBeInTheDocument();

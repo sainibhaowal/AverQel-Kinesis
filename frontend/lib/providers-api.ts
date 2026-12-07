@@ -342,6 +342,45 @@ export async function listSupportedProviderTypes(): Promise<ProviderCatalogEntry
   return data.items;
 }
 
+export interface LocalOnnxModelStatus {
+  ready: boolean;
+  downloading: boolean;
+  error: string | null;
+  model_id: string;
+  path: string;
+}
+
+export interface LocalOnnxStatusResponse {
+  ocr: {
+    ready: boolean;
+    downloading?: boolean;
+    error?: string | null;
+    engine: string;
+    detail: string;
+    path?: string;
+  };
+  embedding: LocalOnnxModelStatus;
+  reranker: LocalOnnxModelStatus;
+  embedding_configured?: boolean;
+  reranker_configured?: boolean;
+  embedding_ready: boolean;
+  reranker_ready: boolean;
+  query_ready: boolean;
+}
+
+export function fetchLocalOnnxStatus(): Promise<LocalOnnxStatusResponse> {
+  return request<LocalOnnxStatusResponse>("/providers/local-onnx/status");
+}
+
+export function installLocalOnnxModel(
+  kind: "ocr" | "embedding" | "reranker",
+): Promise<LocalOnnxStatusResponse> {
+  return request<LocalOnnxStatusResponse>("/providers/local-onnx/install", {
+    method: "POST",
+    body: JSON.stringify({ kind }),
+  });
+}
+
 export function startOpenAIOAuth(accountId?: string | null): Promise<{
   available: boolean;
   authorization_url: string | null;

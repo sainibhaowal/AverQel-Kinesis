@@ -22,6 +22,7 @@ import {
   Hash,
   PanelRight,
 } from "lucide-react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
 import { createPortal } from "react-dom";
@@ -32,7 +33,9 @@ import PDFPreviewModal from "@/app/dashboard/query/_components/PDFPreviewModal";
 import ConfirmationModal from "@/app/components/ui/ConfirmationModal";
 import { useAuth } from "@/app/context/AuthContext";
 import { fetchWithAuth } from "@/lib/api";
+import type { LocalOnnxStatusResponse } from "@/lib/providers-api";
 import {
+  installLocalOnnxModel,
   listProviders,
   listProviderModels,
   listAssignments,
@@ -153,12 +156,64 @@ interface QueuedQuery extends QueryComposerQueueItem {
   searchMode: "hybrid" | "semantic" | "keyword";
   retrievalDepth: "adaptive" | "quick" | "standard" | "deep" | "ultra";
   thinkingEnabled: boolean;
+  webSearchEnabled?: boolean;
 }
 
 export default function QueryPageClient() {
   const { user } = useAuth();
   const [state, dispatch] = useReducer(queryThreadReducer, initialQueryThreadState);
   const [query, setQuery] = useState("");
+  const [localOnnxStatus, setLocalOnnxStatus] = useState<LocalOnnxStatusResponse | null>(null);
+  const [installingOcr, setInstallingOcr] = useState(false);
+  const embeddingConfigured =
+    localOnnxStatus?.embedding_configured ?? localOnnxStatus?.embedding_ready ?? false;
+  const rerankerConfigured =
+    localOnnxStatus?.reranker_configured ?? localOnnxStatus?.reranker_ready ?? false;
+
+  useEffect(() => {
+    let active = true;
+    const refreshStatus = () => {
+      void fetchWithAuth("/providers/local-onnx/status")
+        .then(async (response) => {
+          if (!response.ok) return null;
+          return (await response.json()) as LocalOnnxStatusResponse;
+        })
+        .then((status) => {
+          if (active && status && typeof status.query_ready === "boolean") {
+            setLocalOnnxStatus(status);
+          }
+        })
+        .catch(() => {
+          if (active) setLocalOnnxStatus(null);
+        });
+    };
+    refreshStatus();
+    window.addEventListener("focus", refreshStatus);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", refreshStatus);
+    };
+  }, []);
+
+  const handleInstallOcr = useCallback(async () => {
+    setInstallingOcr(true);
+    const toastId = toast.loading("Installing PP-OCRv5 for local OCR...");
+    try {
+      const status = await installLocalOnnxModel("ocr");
+      setLocalOnnxStatus(status);
+      if (!status.ocr.ready) throw new Error("PP-OCRv5 did not report ready after installation");
+      toast.success("PP-OCRv5 installed and ready on CPU", { id: toastId });
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Could not install PP-OCRv5. Check network and retry.",
+        { id: toastId },
+      );
+    } finally {
+      setInstallingOcr(false);
+    }
+  }, []);
   const allUploads = useSyncExternalStore(
     subscribeQueryUploads,
     getQueryUploadsSnapshot,
@@ -189,6 +244,7 @@ export default function QueryPageClient() {
   >("adaptive");
   const [supportsThinking, setSupportsThinking] = useState(false);
   const [thinkingEnabled, setThinkingEnabled] = useState(false);
+  const [webSearchEnabled, setWebSearchEnabled] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [scopeMenuOpen, setScopeMenuOpen] = useState(false);
   const [collectionOptions, setCollectionOptions] = useState<CollectionScopeItem[]>([]);
@@ -827,6 +883,7 @@ export default function QueryPageClient() {
             search_mode: item.searchMode,
             retrieval_depth: item.retrievalDepth,
             thinking_enabled: supportsThinking && item.thinkingEnabled,
+            web_search_enabled: Boolean(item.webSearchEnabled),
             filters: {
               ...item.filters,
               ...(item.documentIds.length ? { attached_document_ids: item.documentIds } : {}),
@@ -881,6 +938,7 @@ export default function QueryPageClient() {
         searchMode,
         retrievalDepth,
         thinkingEnabled: supportsThinking && thinkingEnabled,
+        webSearchEnabled,
       };
 
       const shouldQueue =
@@ -912,6 +970,7 @@ export default function QueryPageClient() {
       state.isStreaming,
       supportsThinking,
       thinkingEnabled,
+      webSearchEnabled,
       updateQueue,
     ],
   );
@@ -1004,6 +1063,7 @@ export default function QueryPageClient() {
           document_id: scopedDocumentIds?.length === 1 ? scopedDocumentIds[0] : docId,
           filters: collectionQueryFilters,
           thinking_enabled: supportsThinking && thinkingEnabled,
+          web_search_enabled: webSearchEnabled,
         },
       });
     },
@@ -1019,6 +1079,7 @@ export default function QueryPageClient() {
       stream,
       supportsThinking,
       thinkingEnabled,
+      webSearchEnabled,
     ],
   );
 
@@ -1067,6 +1128,7 @@ export default function QueryPageClient() {
           document_id: scopedDocumentIds?.length === 1 ? scopedDocumentIds[0] : docId,
           filters: collectionQueryFilters,
           thinking_enabled: supportsThinking && thinkingEnabled,
+          web_search_enabled: webSearchEnabled,
         },
       });
     },
@@ -1074,6 +1136,7 @@ export default function QueryPageClient() {
       chatEndpointBase,
       docId,
       searchMode,
+      retrievalDepth,
       scopedDocumentIds,
       collectionQueryFilters,
       state.currentConversationId,
@@ -1082,6 +1145,7 @@ export default function QueryPageClient() {
       stream,
       supportsThinking,
       thinkingEnabled,
+      webSearchEnabled,
     ],
   );
 
@@ -1243,11 +1307,44 @@ export default function QueryPageClient() {
                 setSidePanelOpen(true);
               }}
               realTimeStats={realTimeStats}
+              localOnnxStatus={localOnnxStatus}
+              onInstallOcr={handleInstallOcr}
+              installingOcr={installingOcr}
             />
             <div ref={messagesEndRef} />
           </div>
 
           <div className="shrink-0">
+            {localOnnxStatus && (!embeddingConfigured || !rerankerConfigured) ? (
+              <div className="mx-auto mb-2 flex w-full max-w-3xl flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs text-amber-800 dark:text-amber-200">
+                <span>
+                  {!embeddingConfigured
+                    ? "Embedding is not configured. Query can still run with keyword retrieval where available. "
+                    : "Embedding is configured. "}
+                  {!rerankerConfigured
+                    ? "Reranking is optional; Query will retain first-stage results when it is unavailable."
+                    : "Reranking is configured."}
+                </span>
+                <div className="flex items-center gap-2">
+                  {!embeddingConfigured ? (
+                    <Link
+                      href="/dashboard/settings/providers?tab=embedding"
+                      className="rounded-lg bg-amber-500/20 px-2.5 py-1 text-[11px] font-bold transition hover:bg-amber-500/30"
+                    >
+                      Setup Embedding →
+                    </Link>
+                  ) : null}
+                  {!rerankerConfigured ? (
+                    <Link
+                      href="/dashboard/settings/providers?tab=reranker"
+                      className="rounded-lg bg-amber-500/20 px-2.5 py-1 text-[11px] font-bold transition hover:bg-amber-500/30"
+                    >
+                      Set up optional reranker →
+                    </Link>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
             <QueryComposer
               query={query}
               searchMode={searchMode}
@@ -1259,11 +1356,13 @@ export default function QueryPageClient() {
               filtersOpen={filtersOpen}
               supportsThinking={supportsThinking}
               thinkingEnabled={thinkingEnabled}
+              webSearchEnabled={webSearchEnabled}
               onQueryChange={setQuery}
               onSearchModeChange={setSearchMode}
               onCollectionChange={setSelectedCollectionId}
               onToggleFilters={() => setFiltersOpen((value) => !value)}
               onThinkingChange={setThinkingEnabled}
+              onWebSearchChange={setWebSearchEnabled}
               onStop={stopStreaming}
               modelName={effectiveModelName}
               selectedProviderId={selectedProviderOverride ?? selectedModel?.providerId ?? null}
@@ -1436,10 +1535,10 @@ export default function QueryPageClient() {
                   </div>
                 </div>
 
-                {/* Retrieval Depth */}
+                {/* Effort Level */}
                 <div className="space-y-3">
                   <label className="text-foreground/40 block text-[10px] font-bold tracking-[0.2em] uppercase">
-                    Retrieval Depth
+                    Effort Level
                   </label>
                   <div className="grid grid-cols-2 gap-2">
                     {(
@@ -1447,19 +1546,27 @@ export default function QueryPageClient() {
                         [
                           "adaptive",
                           "Adaptive",
-                          "Let Query select an investigation budget for the question.",
+                          "Let Query adjust retrieval breadth and effort as evidence develops.",
                         ],
-                        ["quick", "Quick", "Up to 2 rounds and 8 tool calls; focused evidence."],
-                        ["standard", "Standard", "Up to 4 rounds and 12 tool calls."],
+                        [
+                          "quick",
+                          "Quick",
+                          "Prefer the shortest path that fully supports the answer.",
+                        ],
+                        [
+                          "standard",
+                          "Standard",
+                          "Balanced investigation; deepen when evidence needs it.",
+                        ],
                         [
                           "deep",
                           "Deep",
-                          "Up to 12 rounds and 32 tool calls, with parallel research.",
+                          "Thorough evidence coverage with parallel research when useful.",
                         ],
                         [
                           "ultra",
                           "Ultra",
-                          "Up to 20 rounds and 50 tool calls; 64K estimated context budget.",
+                          "Most thorough investigation; use independent researchers when useful.",
                         ],
                       ] as const
                     ).map(([depth, label, description]) => (

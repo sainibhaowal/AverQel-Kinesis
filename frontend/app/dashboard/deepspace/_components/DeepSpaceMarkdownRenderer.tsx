@@ -23,7 +23,7 @@ import {
 import { isMermaidErrorSvg } from "../../query/_lib/mermaid";
 import CodeBlock, { sanitizeMermaidSyntax } from "../../query/_components/CodeBlock";
 import AdaptiveMarkdownTable from "../../_components/AdaptiveMarkdownTable";
-import ChartBlock from "../../query/_components/ChartBlock";
+import DeepSpaceChartBlock from "./DeepSpaceChartBlock";
 import GraphBlock from "../../query/_components/GraphBlock";
 import GalleryBlock, {
   parseGalleryPayload,
@@ -31,6 +31,10 @@ import GalleryBlock, {
   type GalleryAssetRetention,
 } from "../../query/_components/GalleryBlock";
 import VisualBlockExport from "./VisualBlockExport";
+import {
+  parseSharedWidgetPayload,
+  SharedRichWidgetCard,
+} from "@/app/components/ui/RichWidgetCards";
 import { parseVisualChart } from "../../query/_lib/chart-parser";
 import {
   inferVisualFenceKind,
@@ -403,7 +407,8 @@ function ChartPreview({
   callbacks: MarkdownVisualCallbacks;
 }) {
   const parsed = parseVisualChart(source, "chart");
-  if (!parsed || parsed.data.length < 2) {
+  const minPoints = parsed?.type === "gauge-chart" || parsed?.type === "stat-row" ? 1 : 2;
+  if (!parsed || parsed.data.length < minPoints) {
     return (
       <pre className="my-4 overflow-x-auto rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs leading-6 text-slate-800 dark:border-white/10 dark:bg-black/30 dark:text-cyan-100">
         <code>{source}</code>
@@ -438,8 +443,8 @@ function ChartPreview({
 
   return (
     <VisualBlockExport block={block}>
-      <ChartBlock
-        block={block as never}
+      <DeepSpaceChartBlock
+        block={block}
         onChange={(next) =>
           callbacks.messageId && callbacks.onVisualBlockChange
             ? callbacks.onVisualBlockChange(callbacks.messageId, {
@@ -465,6 +470,10 @@ function CardPreview({
   source: string;
   callbacks: MarkdownVisualCallbacks;
 }) {
+  const widget = parseSharedWidgetPayload(source);
+  if (widget) {
+    return <SharedRichWidgetCard widget={widget} />;
+  }
   const block = parseCardPayload(source);
   if (!block) {
     return (
@@ -913,7 +922,7 @@ const DeepSpaceMarkdownRenderer = memo(function DeepSpaceMarkdownRenderer({
         if (!streaming && visualLanguage === "chart") {
           return <ChartPreview source={visualValue} callbacks={callbacks} />;
         }
-        if (!streaming && visualLanguage === "card") {
+        if (!streaming && (visualLanguage === "card" || visualLanguage === "widget")) {
           return <CardPreview source={visualValue} callbacks={callbacks} />;
         }
         if (!streaming && visualLanguage === "graph") {

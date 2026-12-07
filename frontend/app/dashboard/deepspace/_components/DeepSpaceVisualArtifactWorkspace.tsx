@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 
-import ChartBlock from "../../query/_components/ChartBlock";
+import DeepSpaceChartBlock from "./DeepSpaceChartBlock";
 import DiagramBlock from "../../query/_components/DiagramBlock";
 import GalleryBlock from "../../query/_components/GalleryBlock";
 import type { StructuredBlock } from "../_lib/deepspace-stream";
@@ -107,8 +107,8 @@ export default function DeepSpaceVisualArtifactWorkspace({
     case "chart":
       return withError(
         <VisualBlockExport block={document.data}>
-          <ChartBlock
-            block={document.data as never}
+          <DeepSpaceChartBlock
+            block={document.data}
             onChange={(block) => update(block as StructuredBlock)}
           />
         </VisualBlockExport>,

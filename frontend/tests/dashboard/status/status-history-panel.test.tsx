@@ -150,7 +150,8 @@ describe("StatusHistoryPanel", () => {
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Query activity" }));
-    const toolRow = screen.getByRole("button", { name: /Hybrid document search/i });
+    const toolRow = screen.getByRole("button", { name: /Hybrid RRF evidence search/i });
+    expect(toolRow).toHaveTextContent("searched");
     expect(toolRow).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByText("search_documents")).not.toBeInTheDocument();
 

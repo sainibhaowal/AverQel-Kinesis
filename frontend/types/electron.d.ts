@@ -99,6 +99,68 @@ declare global {
         cancelStream: (streamId: string) => Promise<boolean>;
         onStreamEvent: (callback: (frame: ElectronLocalRuntimeStreamFrame) => void) => () => void;
       };
+      desktopTools?: {
+        dispatch: (request: {
+          request_id: string;
+          tool: string;
+          params?: Record<string, unknown>;
+        }) => Promise<{
+          request_id: string;
+          ok: boolean;
+          data: Record<string, unknown> | null;
+          error: string | null;
+        }>;
+        permissions: () => Promise<{
+          platform: string;
+          screen: string;
+          accessibility: string;
+          microphone: string;
+        }>;
+      };
+      updater?: {
+        status: () => Promise<{
+          supported: boolean;
+          status: string;
+          availableVersion: string | null;
+          downloadedVersion: string | null;
+          lastError: string | null;
+        }>;
+        checkForUpdates: () => Promise<{
+          ok: boolean;
+          status: string;
+          error?: string;
+        }>;
+      };
+      deepLinks?: {
+        ready: () => Promise<unknown[]>;
+        onNavigate: (
+          callback: (payload: {
+            rawUrl: string;
+            host: string;
+            route: string;
+            params: Record<string, string>;
+          }) => void,
+        ) => () => void;
+      };
+      notifications?: {
+        show: (input: {
+          title: string;
+          body?: string;
+          tag?: string;
+          silent?: boolean;
+          route?: string | null;
+          conversationId?: string | null;
+        }) => Promise<{ shown: boolean; tag?: string; reason?: string }>;
+        dismiss: (tag: string) => Promise<boolean>;
+        isWindowFocused: () => Promise<boolean>;
+        onActivated: (
+          callback: (payload: {
+            tag: string;
+            route?: string | null;
+            conversationId?: string | null;
+          }) => void,
+        ) => () => void;
+      };
     };
   }
 }

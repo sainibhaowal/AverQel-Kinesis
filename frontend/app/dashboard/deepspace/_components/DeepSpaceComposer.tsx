@@ -37,6 +37,7 @@ import {
   ArrowDown,
   ArrowUp,
   PanelRight,
+  Play,
   Plus,
   Target,
   Sparkles,
@@ -68,6 +69,7 @@ import type { AgentMode } from "../_lib/agent-mode-api";
 import type { Workspace } from "../_lib/workspace-api";
 import DeepSpaceAgentModeMenu from "./DeepSpaceAgentModeMenu";
 import DeepSpaceWorkspaceMenu from "./DeepSpaceWorkspaceMenu";
+import { formatLineRangeLabel, type LineReviewComment } from "../_lib/review-comments";
 import DeepSpaceTaskPlanDrawer from "./DeepSpaceTaskPlanDrawer";
 import DeepSpaceSkillReference from "./DeepSpaceSkillReference";
 import DeepSpaceFileMentions from "./DeepSpaceFileMentions";
@@ -110,6 +112,18 @@ interface DeepSpaceComposerProps {
   onSteerQueuedTurn?: (clientRequestId: string) => void;
   onResumeQueue?: () => void;
   onRetryFailedTurn?: (clientRequestId: string) => void;
+  resumableCheckpoint?: {
+    turnNumber: number;
+    roundIndex: number;
+    lastTool?: string | null;
+    reason?: string | null;
+  } | null;
+  onResumeCheckpoint?: () => void;
+  onDismissCheckpoint?: () => void;
+  onOpenHandoff?: () => void;
+  reviewComments?: LineReviewComment[];
+  onRemoveReviewComment?: (id: string) => void;
+  onClearReviewComments?: () => void;
   changedFiles?: Array<{ path: string; additions: number; deletions: number }>;
   onOpenFileDiff?: (path: string) => void;
   modelName?: string | null;
@@ -458,6 +472,13 @@ export default function DeepSpaceComposer({
   onSteerQueuedTurn,
   onResumeQueue,
   onRetryFailedTurn,
+  resumableCheckpoint = null,
+  onResumeCheckpoint,
+  onDismissCheckpoint,
+  onOpenHandoff,
+  reviewComments = [],
+  onRemoveReviewComment,
+  onClearReviewComments,
   changedFiles = [],
   onOpenFileDiff,
   modelName,
@@ -1805,7 +1826,10 @@ export default function DeepSpaceComposer({
           } ${composerShell} ${shellPadding}`}
           data-runtime-legend-open={runtimeLegendOpen ? "true" : undefined}
         >
-          {composerQueuedTurns.length || changedFiles.length ? (
+          {composerQueuedTurns.length ||
+          changedFiles.length ||
+          reviewComments.length > 0 ||
+          (resumableCheckpoint && !isStreaming) ? (
             <div className="mb-2 overflow-hidden rounded-t-xl border border-teal-700/25 bg-gradient-to-r from-white via-teal-50/60 to-emerald-50/55 shadow-sm dark:border-cyan-300/20 dark:bg-cyan-950/40 dark:bg-none">
               {changedFiles.length ? (
                 <button
@@ -1852,6 +1876,76 @@ export default function DeepSpaceComposer({
                       </span>
                     </button>
                   ))}
+                </div>
+              ) : null}
+              {reviewComments.length > 0 ? (
+                <div
+                  data-testid="composer-review-comments"
+                  className="border-b border-teal-700/15 px-3 py-2 dark:border-cyan-300/15"
+                >
+                  <div className="mb-1.5 flex items-center justify-between text-[11px]">
+                    <span className="text-primary font-semibold">
+                      {reviewComments.length} inline review{" "}
+                      {reviewComments.length === 1 ? "comment" : "comments"} attached
+                    </span>
+                    {onClearReviewComments ? (
+                      <button
+                        type="button"
+                        onClick={onClearReviewComments}
+                        className="text-muted-foreground hover:text-foreground text-[10px] hover:underline"
+                      >
+                        Clear all
+                      </button>
+                    ) : null}
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {reviewComments.map((item) => (
+                      <span
+                        key={item.id}
+                        className="border-primary/30 bg-primary/10 text-foreground inline-flex max-w-xs items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px]"
+                      >
+                        <span className="text-primary shrink-0 font-mono font-semibold">
+                          {item.path}:{formatLineRangeLabel(item.startLine, item.endLine)}
+                        </span>
+                        <span className="truncate opacity-80">— {item.comment}</span>
+                        {onRemoveReviewComment ? (
+                          <button
+                            type="button"
+                            onClick={() => onRemoveReviewComment(item.id)}
+                            aria-label={`Remove comment on ${item.path}:${formatLineRangeLabel(item.startLine, item.endLine)}`}
+                            className="text-muted-foreground hover:text-foreground shrink-0 rounded p-0.5"
+                          >
+                            <X size={11} />
+                          </button>
+                        ) : null}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+              {resumableCheckpoint && !isStreaming ? (
+                <div
+                  data-testid="checkpoint-recovery-banner"
+                  className="mx-2 mb-1.5 flex items-center justify-between gap-2 rounded-lg border border-emerald-400/30 bg-emerald-500/10 px-3 py-1.5 text-[11px] text-emerald-900 dark:text-emerald-100"
+                >
+                  <span className="min-w-0 truncate">
+                    Checkpoint saved (turn {resumableCheckpoint.turnNumber}, step{" "}
+                    {resumableCheckpoint.roundIndex}
+                    {resumableCheckpoint.lastTool ? ` · ${resumableCheckpoint.lastTool}` : ""}) —
+                    ready to resume.
+                  </span>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {onDismissCheckpoint ? (
+                      <button
+                        type="button"
+                        onClick={onDismissCheckpoint}
+                        aria-label="Dismiss checkpoint"
+                        className="rounded px-1.5 py-0.5 text-[10px] opacity-70 hover:opacity-100"
+                      >
+                        Dismiss
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
               ) : null}
               {composerQueuedTurns.length ? (
@@ -2969,6 +3063,7 @@ export default function DeepSpaceComposer({
                     onWorkspaceChange={onWorkspaceChange}
                     onCreateWorkspace={onCreateWorkspace ?? (() => undefined)}
                     onDeleteWorkspace={onDeleteWorkspace}
+                    onOpenHandoff={onOpenHandoff}
                     creating={creatingWorkspace}
                     disabled={!conversationId || editingQueuedTurnId !== null}
                     triggerClassName="deepspace-attachment-action deepspace-workspace-trigger"
@@ -3652,7 +3747,9 @@ export default function DeepSpaceComposer({
 
             {(() => {
               const hasContent = Boolean(
-                query.trim() || attachments.some((item) => item.status === "ready"),
+                query.trim() ||
+                attachments.some((item) => item.status === "ready") ||
+                reviewComments.length > 0,
               );
               return (
                 <div className="flex flex-shrink-0 items-center gap-2 sm:gap-3">
@@ -3823,6 +3920,19 @@ export default function DeepSpaceComposer({
                         <SendIcon />
                       </motion.button>
                     )
+                  ) : resumableCheckpoint && onResumeCheckpoint && !hasContent ? (
+                    <motion.button
+                      type="button"
+                      onClick={onResumeCheckpoint}
+                      aria-label="Resume from checkpoint"
+                      title="Resume interrupted turn from saved checkpoint on this same conversation"
+                      className="deepspace-composer-control deepspace-composer-send inline-flex h-10 items-center gap-1.5 rounded-xl border border-emerald-400/50 bg-emerald-500 px-3.5 text-xs font-semibold text-white shadow-[0_8px_20px_rgba(16,185,129,0.28)] transition hover:brightness-110 active:brightness-95"
+                      whileHover={{ scale: 1.04 }}
+                      whileTap={{ scale: 0.96 }}
+                    >
+                      <Play className="h-3.5 w-3.5 fill-current" />
+                      <span>Resume</span>
+                    </motion.button>
                   ) : (
                     <motion.button
                       type="button"

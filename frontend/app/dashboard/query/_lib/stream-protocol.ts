@@ -5,7 +5,16 @@ import {
   type VisualChartType,
 } from "./chart-parser";
 
-const VISUAL_CHART_TYPES = new Set<VisualChartType>(["line", "bar", "pie", "area", "scatter"]);
+const VISUAL_CHART_TYPES = new Set<VisualChartType>([
+  "line",
+  "bar",
+  "pie",
+  "area",
+  "scatter",
+  "radar-chart",
+  "gauge-chart",
+  "stat-row",
+]);
 
 export function estimateTokens(text: string): number {
   const trimmed = text.trim();
@@ -546,8 +555,16 @@ function normalizeLooseStructuredChart(
   const record = chart as Record<string, unknown>;
   const rawType =
     typeof record.chart_type === "string" ? record.chart_type.trim().toLowerCase() : "";
-  const chartType = VISUAL_CHART_TYPES.has(rawType as VisualChartType)
-    ? (rawType as VisualChartType)
+  const aliasedType =
+    rawType === "radar"
+      ? "radar-chart"
+      : rawType === "gauge"
+        ? "gauge-chart"
+        : rawType === "stat"
+          ? "stat-row"
+          : rawType;
+  const chartType = VISUAL_CHART_TYPES.has(aliasedType as VisualChartType)
+    ? (aliasedType as VisualChartType)
     : "bar";
 
   const extracted: StreamChartPoint[] = [];
@@ -598,7 +615,8 @@ function normalizeLooseStructuredChart(
     }
   }
 
-  if (extracted.length < 2) {
+  const minPoints = chartType === "gauge-chart" || chartType === "stat-row" ? 1 : 2;
+  if (extracted.length < minPoints) {
     return null;
   }
 
@@ -635,9 +653,19 @@ export function extractStreamingStructuredChart(raw: string): StructuredAnswerSh
   }
 
   const candidate = unwrapStructuredJsonCandidate(raw);
-  const rawTypeMatch = candidate.match(/"chart_type"\s*:\s*"(line|bar|pie|area|scatter)"/i);
+  const rawTypeMatch = candidate.match(
+    /"chart_type"\s*:\s*"(line|bar|pie|area|scatter|radar-chart|gauge-chart|stat-row|radar|gauge|stat)"/i,
+  );
   const titleMatch = candidate.match(/"title"\s*:\s*"([^"]+)"/i);
-  const rawType = rawTypeMatch?.[1]?.toLowerCase() ?? "";
+  const matchedType = rawTypeMatch?.[1]?.toLowerCase() ?? "";
+  const rawType =
+    matchedType === "radar"
+      ? "radar-chart"
+      : matchedType === "gauge"
+        ? "gauge-chart"
+        : matchedType === "stat"
+          ? "stat-row"
+          : matchedType;
   const chartType = VISUAL_CHART_TYPES.has(rawType as VisualChartType)
     ? (rawType as VisualChartType)
     : "bar";

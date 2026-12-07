@@ -20,8 +20,8 @@ import { useEffect, useMemo, useState } from "react";
 
 import type { QueryStatusEntry } from "../_lib/stream-protocol";
 import {
+  activityToolLabel,
   AnimatedDisclosure,
-  queryToolLabel,
   requestSummary,
   ToolPayloadDetails,
 } from "./QueryActivityDetails";
@@ -63,7 +63,7 @@ function mergeTimelineEntries(entries: QueryStatusEntry[]): QueryStatusEntry[] {
 }
 
 function requestChip(entry: QueryStatusEntry): string {
-  return requestSummary(entry.toolRequest, entry.toolName);
+  return requestSummary(entry.toolRequest, entry.toolName, entry.state === "completed");
 }
 
 function ActivityIcon({ entry }: { entry: QueryStatusEntry }) {
@@ -236,21 +236,30 @@ function ToolActivity({
         )}
         <span className="text-foreground/45 font-mono text-[10px]">{formatStepIndex(index)}</span>
         <span className={`font-semibold ${entry.state === "running" ? "animate-pulse" : ""}`}>
-          {entry.activityKind === "agent" && entry.label.trim()
-            ? entry.label.trim()
-            : queryToolLabel(entry.toolName, entry.toolRequest)}
+          {activityToolLabel(entry.toolName, entry.toolRequest, entry.label, true)}
         </span>
         <span className="bg-foreground/[0.06] text-foreground/75 min-w-0 truncate rounded-md px-1.5 py-0.5 font-mono text-[11px] tracking-normal normal-case">
           {requestChip(entry)}
         </span>
         <span className="text-foreground/40 ml-auto shrink-0 text-[10px] font-normal tracking-normal normal-case">
-          {entry.state === "running" ? "running" : entry.state === "error" ? "failed" : "completed"}
+          {entry.state === "running"
+            ? "running"
+            : entry.state === "error"
+              ? "failed"
+              : entry.toolName?.includes("search")
+                ? "searched"
+                : entry.toolName?.includes("rerank")
+                  ? "reranked"
+                  : entry.toolName?.includes("read")
+                    ? "read"
+                    : "completed"}
         </span>
       </button>
       <AnimatedDisclosure open={open} className="ml-6">
         <div className="mt-2 min-w-0 border-l border-black/10 pl-3 dark:border-white/10">
           <ToolPayloadDetails
             toolName={entry.toolName}
+            toolLabel={entry.label}
             request={entry.toolRequest}
             result={entry.toolResult}
             resultDetail={entry.toolResult || entry.detail}

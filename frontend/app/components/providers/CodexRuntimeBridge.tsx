@@ -1,17 +1,20 @@
 "use client";
 
 import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 
 import { fetchWithAuth, getApiBaseUrl } from "@/lib/api";
 
 type CodexRequestPacket = {
-  event: "local_infer" | "local_cancel" | "local_operation";
+  event: "local_infer" | "local_cancel" | "local_operation" | "desktop_tool_request";
   id: string;
   params?: {
     provider_type?: "lmstudio" | "ollama";
     base_url?: string;
     operation?: "chat" | "health" | "models" | "embed" | "pull";
     request?: Record<string, unknown>;
+    tool?: string;
+    params?: Record<string, unknown>;
   };
 };
 
@@ -59,9 +62,33 @@ function runtimeSocketUrl(ticket: string): URL | null {
 }
 
 export default function CodexRuntimeBridge() {
+  const router = useRouter();
+
   useEffect(() => {
     const desktop = window.electron;
-    if (!desktop?.isElectron || !desktop.localRuntime) return;
+    if (!desktop?.isElectron) return;
+    const unsubDeepLink = desktop.deepLinks?.onNavigate((payload) => {
+      if (payload?.route) {
+        router.push(payload.route);
+      }
+    });
+    const unsubNotification = desktop.notifications?.onActivated((payload) => {
+      if (payload?.route) {
+        router.push(payload.route);
+      }
+    });
+    if (desktop.deepLinks?.ready) {
+      void desktop.deepLinks.ready();
+    }
+    return () => {
+      unsubDeepLink?.();
+      unsubNotification?.();
+    };
+  }, [router]);
+
+  useEffect(() => {
+    const desktop = window.electron;
+    if (!desktop?.isElectron || (!desktop.localRuntime && !desktop.desktopTools)) return;
 
     let stopped = false;
     let socket: WebSocket | null = null;
@@ -119,6 +146,54 @@ export default function CodexRuntimeBridge() {
     });
 
     const handleRequest = async (packet: CodexRequestPacket) => {
+      if (packet.event === "desktop_tool_request") {
+        if (!socket || socket.readyState !== WebSocket.OPEN) return;
+        const sendDesktopResult = (payload: {
+          ok: boolean;
+          data: Record<string, unknown> | null;
+          error: string | null;
+        }) => {
+          if (!socket || socket.readyState !== WebSocket.OPEN) return;
+          socket.send(
+            JSON.stringify({
+              event: "desktop_tool_result",
+              id: packet.id,
+              kind: "result",
+              data: payload,
+            }),
+          );
+        };
+        if (!desktop.desktopTools?.dispatch) {
+          sendDesktopResult({
+            ok: false,
+            data: null,
+            error: "Desktop OS tools are not available in this Electron build.",
+          });
+          return;
+        }
+        try {
+          const result = await desktop.desktopTools.dispatch({
+            request_id: packet.id,
+            tool: typeof packet.params?.tool === "string" ? packet.params.tool : "",
+            params:
+              packet.params?.params && typeof packet.params.params === "object"
+                ? packet.params.params
+                : {},
+          });
+          sendDesktopResult({
+            ok: Boolean(result?.ok),
+            data: result?.data ?? null,
+            error: result?.error ?? null,
+          });
+        } catch (error) {
+          sendDesktopResult({
+            ok: false,
+            data: null,
+            error: error instanceof Error ? error.message : "Desktop tool execution failed.",
+          });
+        }
+        return;
+      }
       if (packet.event === "local_cancel") {
         if (!activeLocalStreams.has(packet.id)) cancelledLocalBeforeStart.add(packet.id);
         void desktop.localRuntime?.cancelStream(packet.id);
