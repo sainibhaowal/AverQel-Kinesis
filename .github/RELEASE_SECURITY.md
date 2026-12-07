@@ -108,11 +108,12 @@ and the full comparison link make the source notes traceable to merged work.
 The generated PR entry is part of the code PR, so ordinary branch protection,
 human review, and `CI Passed` cover both changes in one merge. The workflow
 dispatches CI against the changelog-updated commit because GitHub suppresses
-most workflow runs caused by `GITHUB_TOKEN` branch updates. Repository Actions
-policy must allow this trusted `pull_request_target` workflow, and the token
-must be allowed to update PR branches and dispatch CI. The workflow never
-writes directly to protected `main`. Review GitHub's [token event rules](https://docs.github.com/en/actions/concepts/security/github_token)
-and [pull_request_target security policy](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target).
+most workflow runs caused by `GITHUB_TOKEN` branch updates. Because the
+workflow uses `pull_request` (restricted to in-repository branches), it avoids
+public-repository `pull_request_target` restrictions while still keeping fork
+PRs unprivileged; the token only needs permission to update in-repository PR
+branches and dispatch CI, and never writes directly to protected `main`.
+Review GitHub's [token event rules](https://docs.github.com/en/actions/concepts/security/github_token).
 
 ## Desktop release notes and assets
 
