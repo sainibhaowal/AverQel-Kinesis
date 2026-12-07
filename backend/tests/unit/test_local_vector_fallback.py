@@ -26,6 +26,7 @@ def test_local_vector_tables_and_search_work_without_sqlite_vec(tmp_path) -> Non
     tenant_id = uuid.uuid4()
     doc_id = uuid.uuid4()
     chunk_id = uuid.uuid4()
+    second_chunk_id = uuid.uuid4()
 
     with Session(engine) as session:
         session.add(
@@ -52,14 +53,32 @@ def test_local_vector_tables_and_search_work_without_sqlite_vec(tmp_path) -> Non
                 chunk_metadata="{}",
             )
         )
+        session.add(
+            LocalDocumentChunk(
+                id=second_chunk_id,
+                document_id=doc_id,
+                tenant_id=tenant_id,
+                chunk_index=1,
+                content="Second passage with a different vector width.",
+                char_start=49,
+                char_end=94,
+                chunk_metadata="{}",
+            )
+        )
         session.commit()
 
     insert_embedding(engine, str(chunk_id), [1.0, 0.0, 0.0])
+    insert_embedding(engine, str(second_chunk_id), [1.0, 0.0, 0.0, 0.0])
 
     similar = search_similar_chunks(engine, [1.0, 0.0, 0.0], top_k=5, tenant_id=tenant_id)
     assert len(similar) == 1
     assert similar[0]["chunk_id"] == str(chunk_id)
     assert similar[0]["distance"] == pytest.approx(0.0, abs=1e-6)
+    other_dimension = search_similar_chunks(
+        engine, [1.0, 0.0, 0.0, 0.0], top_k=5, tenant_id=tenant_id
+    )
+    assert len(other_dimension) == 1
+    assert other_dimension[0]["chunk_id"] == str(second_chunk_id)
 
     bm25_hits = search_bm25_chunks(engine, "evidence", top_k=5, tenant_id=tenant_id)
     assert len(bm25_hits) == 1
@@ -103,7 +122,7 @@ def test_local_embedding_service_falls_back_when_model_unavailable(monkeypatch) 
     from app.local_vector import services as lv_services
 
     settings = get_settings().model_copy(
-        update={"embedding_provider": "local", "embedding_dimension": 384}
+        update={"embedding_provider": "sentence-transformers", "embedding_dimension": 1024}
     )
 
     def _missing_model(*_args, **_kwargs):
@@ -115,7 +134,57 @@ def test_local_embedding_service_falls_back_when_model_unavailable(monkeypatch) 
 
     monkeypatch.setattr(lv_services, "load_local_embedding_model", _missing_model)
     svc = lv_services.LocalEmbeddingService(settings)
-    result = svc.embed_many_with_metadata(["DCN Work 3 Parallel Workspace"])
-    assert len(result.vectors) == 1
-    assert len(result.vectors[0]) == 384
-    assert result.metadata.provider == "local-deterministic"
+    with pytest.raises(ApiError, match="Local embedding provider request failed"):
+        svc.embed_many_with_metadata(["DCN Work 3 Parallel Workspace"])
+
+
+def test_local_embedding_service_honors_tenant_embedding_provider_assignment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+
+    from app.core.config import get_settings
+    from app.local_vector.services import (
+        EmbeddingRunMetadata,
+        EmbeddingRunResult,
+        LocalEmbeddingService,
+    )
+
+    tenant_id = uuid.uuid4()
+    db = MagicMock()
+    monkeypatch.setattr(
+        "app.providers.services.selection_service.ProviderSelectionService.resolve_embeddings",
+        lambda _self, **_: SimpleNamespace(candidates=[object()]),
+    )
+    expected = EmbeddingRunResult(
+        vectors=[[0.25, 0.75]],
+        metadata=EmbeddingRunMetadata(
+            provider="openai",
+            model="text-embedding-test",
+            source="tenant",
+        ),
+    )
+    central_service = MagicMock()
+    central_service.embed_many_with_metadata.return_value = expected
+    monkeypatch.setattr(
+        "app.ingestion.services.embedding_service.EmbeddingService",
+        lambda *_args, **_kwargs: central_service,
+    )
+
+    settings = get_settings().model_copy(
+        update={"embedding_provider": "sentence-transformers", "embedding_dimension": 2}
+    )
+    service = LocalEmbeddingService(settings, db=db)
+    vectors = service.embed_many(["invoice due date"], tenant_id=tenant_id, input_type="passage")
+
+    assert vectors == expected.vectors
+    central_service.embed_many_with_metadata.assert_called_once_with(
+        ["invoice due date"],
+        tenant_id=tenant_id,
+        workspace_id=None,
+        actor_user_id=None,
+        input_type="passage",
+    )
+    assert service._last_run_metadata is not None
+    assert service._last_run_metadata.provider == "openai"

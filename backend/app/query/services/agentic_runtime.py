@@ -1,76 +1,117 @@
-"""Query-owned budgets and run state for adaptive, tool-driven retrieval."""
+"""Effort guidance and progress guards for Query's adaptive investigation."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
-from threading import Lock
+import time
+from dataclasses import dataclass, field
 
 from app.query.services.query_classifier import QueryType
 
 
 @dataclass(frozen=True, slots=True)
-class QueryInvestigationBudget:
-    """Hard limits for one Query investigation.
+class QueryEffortProfile:
+    """Effort guidance for one Query investigation.
 
-    Token counts are context estimates used to bound Query's own planning
-    history. Provider-specific context-window limits remain authoritative.
+    These values guide retrieval breadth and context compaction. They are not
+    per-profile ceilings on planner rounds, tool calls, parallel searches, or
+    child researchers. Provider context-window and application safety limits
+    remain authoritative.
     """
 
     profile: str
-    max_rounds: int
-    max_tool_calls: int
-    max_parallel_calls: int
-    max_subagents: int
+    initial_depth: str
+    maximum_profile: str
     context_token_budget: int
+    effort_instruction: str
 
 
-class QueryRunBudget:
-    """Thread-safe per-request tool-call counter shared by lead and child agents."""
+@dataclass(slots=True)
+class QueryRunState:
+    """Shared effort and deadline context for the lead planner and its children."""
 
-    def __init__(self, budget: QueryInvestigationBudget) -> None:
-        self.budget = budget
-        self._tool_calls_used = 0
-        self._lock = Lock()
+    effort_profile: QueryEffortProfile
+    started_at: float = field(default_factory=time.monotonic)
+
+
+class QueryProgressGuard:
+    """Stop repeated work and enforce a profile-independent request safety deadline."""
+
+    def __init__(
+        self,
+        no_progress_round_limit: int = 3,
+        maximum_runtime_seconds: float = 900.0,
+        started_at: float | None = None,
+    ) -> None:
+        self.no_progress_round_limit = max(1, no_progress_round_limit)
+        self.consecutive_no_progress_rounds = 0
+        self.maximum_runtime_seconds = max(1.0, maximum_runtime_seconds)
+        self.started_at = started_at if started_at is not None else time.monotonic()
+        self.stop_reason: str | None = None
 
     @property
-    def tool_calls_remaining(self) -> int:
-        with self._lock:
-            return max(0, self.budget.max_tool_calls - self._tool_calls_used)
+    def deadline_reached(self) -> bool:
+        return time.monotonic() - self.started_at >= self.maximum_runtime_seconds
 
-    def consume_tool_call(self) -> bool:
-        with self._lock:
-            if self._tool_calls_used >= self.budget.max_tool_calls:
-                return False
-            self._tool_calls_used += 1
+    def observe(self, *, before: tuple[object, ...], after: tuple[object, ...]) -> bool:
+        """Return true when another planner round would repeat non-progressing work."""
+        if before == after:
+            self.consecutive_no_progress_rounds += 1
+        else:
+            self.consecutive_no_progress_rounds = 0
+        if self.consecutive_no_progress_rounds >= self.no_progress_round_limit:
+            self.stop_reason = "no_progress"
             return True
+        if self.deadline_reached:
+            self.stop_reason = "request_deadline"
+            return True
+        return False
 
 
-_BUDGETS: dict[str, QueryInvestigationBudget] = {
-    "quick": QueryInvestigationBudget("quick", 2, 8, 2, 1, 8_000),
-    "standard": QueryInvestigationBudget("standard", 4, 12, 3, 2, 16_000),
-    "deep": QueryInvestigationBudget("deep", 12, 32, 4, 3, 32_000),
-    "ultra": QueryInvestigationBudget("ultra", 20, 50, 5, 4, 64_000),
+_EFFORT_PROFILES: dict[str, QueryEffortProfile] = {
+    "quick": QueryEffortProfile(
+        "quick",
+        "quick",
+        "ultra",
+        8_000,
+        "Prefer the shortest evidence path that fully answers the request. Stop as soon as the evidence plan is audited and supported.",
+    ),
+    "standard": QueryEffortProfile(
+        "standard",
+        "standard",
+        "ultra",
+        16_000,
+        "Use balanced investigation. Cover every planned task and audit claims; deepen or delegate when the evidence requires it.",
+    ),
+    "adaptive": QueryEffortProfile(
+        "adaptive",
+        "standard",
+        "ultra",
+        24_000,
+        "Adapt effort to uncertainty and task complexity. Start with standard retrieval breadth, then deepen, parallelize, or delegate when useful.",
+    ),
+    "deep": QueryEffortProfile(
+        "deep",
+        "deep",
+        "ultra",
+        32_000,
+        "Investigate each task carefully, compare independent evidence, check material claims, and continue until the audit is complete or evidence gaps are clear.",
+    ),
+    "ultra": QueryEffortProfile(
+        "ultra",
+        "ultra",
+        "ultra",
+        64_000,
+        "Use the most thorough available investigation: decompose all requested parts, pursue distinct evidence paths, use independent researchers where useful, and audit every material claim before stopping.",
+    ),
 }
 
 
-def resolve_investigation_budget(
+def resolve_effort_profile(
     depth: str,
     query_type: QueryType,
-) -> QueryInvestigationBudget:
-    """Select an investigation budget without allowing the model to raise limits."""
+) -> QueryEffortProfile:
+    """Resolve an effort profile; intent classification does not cap effort."""
 
+    del query_type  # Intent remains an answer-style hint, not an effort oracle.
     normalized = (depth or "adaptive").strip().lower()
-    if normalized == "adaptive":
-        normalized = (
-            "deep"
-            if query_type
-            in {
-                QueryType.COMPARISON,
-                QueryType.SUMMARIZATION,
-                QueryType.EXPLORATORY,
-                QueryType.VERIFICATION,
-                QueryType.SYNTHESIS,
-            }
-            else "standard"
-        )
-    return _BUDGETS.get(normalized, _BUDGETS["standard"])
+    return _EFFORT_PROFILES.get(normalized, _EFFORT_PROFILES["standard"])

@@ -13,17 +13,20 @@ from app.core.config import Settings
 from app.core.errors import ApiError
 from app.documents.services.pdf_render_service import PdfRenderService
 from app.ingestion.services.conversion_service import ConversionService
+from app.ingestion.services.extractors.audio_extractor import AudioTranscriptionExtractor
 from app.ingestion.services.extractors.base import (
     BaseExtractor,
     ExtractionRequest,
     ExtractionResult,
 )
 from app.ingestion.services.extractors.docx_extractor import DocxExtractor
+from app.ingestion.services.extractors.epub_extractor import EpubExtractor
 from app.ingestion.services.extractors.fallback_file_extractor import extract_fallback_text
 from app.ingestion.services.extractors.image_ocr_extractor import ImageOcrExtractor
 from app.ingestion.services.extractors.layout_vision_extractor import (
     LayoutVisionExtractor,
 )
+from app.ingestion.services.extractors.mbox_extractor import MboxExtractor
 from app.ingestion.services.extractors.pdf_extractor import PdfExtractor
 from app.ingestion.services.extractors.pptx_extractor import PptxExtractor
 from app.ingestion.services.extractors.registry import ExtractorRegistry
@@ -504,6 +507,14 @@ class ExtractorRouter:
         registry.register(PptxExtractor(max_text_chars=settings.parser_max_text_chars))
         registry.register(XlsxExtractor(max_text_chars=settings.parser_max_text_chars))
         registry.register(CodeTextExtractor(max_text_chars=settings.parser_max_text_chars))
+        registry.register(
+            AudioTranscriptionExtractor(
+                max_text_chars=settings.parser_max_text_chars,
+                settings=settings,
+            )
+        )
+        registry.register(EpubExtractor(max_text_chars=settings.parser_max_text_chars))
+        registry.register(MboxExtractor(max_text_chars=settings.parser_max_text_chars))
         return registry
 
     @staticmethod
@@ -523,6 +534,12 @@ class ExtractorRouter:
             return "vision"
         if method.startswith("code"):
             return "code"
+        if method.startswith("audio"):
+            return "audio"
+        if method.startswith("epub"):
+            return "ebook"
+        if method.startswith("mbox"):
+            return "email"
         if method.startswith("markdown") or method.startswith("plain"):
             return "text"
         return "other"

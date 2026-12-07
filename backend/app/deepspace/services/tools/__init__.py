@@ -32,6 +32,7 @@ from app.deepspace.services.tools.compact import COMPACT_TOOLS
 from app.deepspace.services.tools.computer_use import COMPUTER_USE_TOOLS
 from app.deepspace.services.tools.delegation import DELEGATION_TOOLS
 from app.deepspace.services.tools.dependencies import DEPENDENCY_TOOLS
+from app.deepspace.services.tools.desktop_os import DESKTOP_OS_TOOLS
 from app.deepspace.services.tools.diff import DIFF_TOOLS
 from app.deepspace.services.tools.discover import DISCOVER_TOOLS
 from app.deepspace.services.tools.extension import EXTENSION_TOOLS
@@ -70,6 +71,7 @@ from app.deepspace.services.tools.terminal import (
     TERMINAL_JOB_TOOLS,
     TERMINAL_SIGNAL_TOOLS,
     TERMINAL_TOOLS,
+    USER_TERMINAL_TOOLS,
 )
 from app.deepspace.services.tools.todo import TODO_TOOLS
 from app.deepspace.services.tools.type_graph import TYPE_GRAPH_TOOLS
@@ -121,6 +123,7 @@ NATIVE_TOOL_SPECS: list[NativeToolSpec] = [
     *PLAN_TOOLS,
     *EXTENSION_TOOLS,
     *TERMINAL_TOOLS,
+    *USER_TERMINAL_TOOLS,
     *DIFF_TOOLS,
     *SSH_TOOLS,
     *HOOK_TOOLS,
@@ -147,6 +150,7 @@ NATIVE_TOOL_SPECS: list[NativeToolSpec] = [
     *COMPACT_TOOLS,
     *BROWSER_AUTOMATION_TOOLS,
     *COMPUTER_USE_TOOLS,
+    *DESKTOP_OS_TOOLS,
     # Migrated from chat_service.py - unified registry
     ASK_USER_QUESTION_TOOL,
     *TODO_TOOLS,
@@ -208,6 +212,8 @@ SETTINGS_GATED_TOOLS: dict[str, str] = {
     "terminal_close": "deepspace_terminal_enabled",
     "terminal_list": "deepspace_terminal_enabled",
     "terminal_job": "deepspace_terminal_enabled",
+    "user_terminal_list": "deepspace_terminal_enabled",
+    "user_terminal_read": "deepspace_terminal_enabled",
     "office_process": "deepspace_bundled_office_enabled",
     # The remote runtime: the file, terminal, and streaming tools on a
     # reviewed remote host.
@@ -235,6 +241,9 @@ SETTINGS_GATED_TOOLS.update(
 )
 SETTINGS_GATED_TOOLS.update(
     {spec.name: "deepspace_computer_use_enabled" for spec in COMPUTER_USE_TOOLS}
+)
+SETTINGS_GATED_TOOLS.update(
+    {spec.name: "deepspace_desktop_tools_enabled" for spec in DESKTOP_OS_TOOLS}
 )
 SETTINGS_GATED_TOOLS.update(
     {
@@ -379,6 +388,7 @@ __all__ = [
     "TERMINAL_JOB_TOOLS",
     "TERMINAL_SIGNAL_TOOLS",
     "TERMINAL_TOOLS",
+    "USER_TERMINAL_TOOLS",
     "TYPE_GRAPH_TOOLS",
     "BROWSER_AUTOMATION_TOOLS",
     "COMPUTER_USE_TOOLS",

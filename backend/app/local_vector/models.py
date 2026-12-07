@@ -81,8 +81,8 @@ class LocalDocumentChunk(Base):
 class LocalChunkEmbedding(Base):
     """SQLite-local chunk embedding using sqlite-vec virtual table.
 
-    The actual vectors are stored in a sqlite-vec virtual table (vec_chunks)
-    created via DDL. This model represents the metadata row.
+    The actual vectors are stored in dimension-specific sqlite-vec tables
+    (vec_chunks_<dimension>) or in the dimension-agnostic fallback table.
     """
 
     __tablename__ = "local_chunk_embeddings"
@@ -173,12 +173,7 @@ class LocalDocument(Base):
 # SQLite-vec and FTS5 DDL (run once at startup)
 # ---------------------------------------------------------------------------
 
-VEC_CHUNKS_DDL = """
--- Virtual table for vector similarity search using sqlite-vec
--- Requires: CREATE VIRTUAL TABLE vec_chunks USING vec0(
---     embedding float[384]  -- dimension matches embedding model
--- );
-"""
+VEC_CHUNKS_DDL = """-- sqlite-vec tables are created lazily for each vector dimension."""
 
 FTS_CHUNKS_DDL = """
 -- FTS5 virtual table for full-text search
@@ -213,8 +208,7 @@ END;
 
 LOCAL_TABLES_DDL = f"""
 -- Ensure uuid extension (SQLite has built-in support via text)
--- Create the vec_chunks virtual table for embeddings
--- Note: dimension must match the embedding model (384 for bge-small-en-v1.5)
+-- sqlite-vec tables are created lazily to match each embedding model's width.
 {VEC_CHUNKS_DDL}
 
 -- FTS5 for keyword search
@@ -224,6 +218,7 @@ LOCAL_TABLES_DDL = f"""
 
 _SQLITE_VEC_PROBED = False
 _SQLITE_VEC_PATH: str | None = None
+_SQLITE_VEC_CONNECTION_INFO_KEY = "app.local_vector.sqlite_vec_loaded"
 _VECTOR_TABLES_LOCK: Any = None
 _INITIALIZED_VECTOR_ENGINES: set[int] = set()
 
@@ -253,6 +248,9 @@ def _resolve_sqlite_vec_path() -> str | None:
 
 
 def _ensure_sqlite_vec_loaded(conn: Any) -> bool:
+    connection_info = getattr(conn, "info", None)
+    if isinstance(connection_info, dict) and connection_info.get(_SQLITE_VEC_CONNECTION_INFO_KEY):
+        return True
     vec_extension_path = _resolve_sqlite_vec_path()
     if not vec_extension_path:
         return False
@@ -260,6 +258,8 @@ def _ensure_sqlite_vec_loaded(conn: Any) -> bool:
         from sqlalchemy import text as sa_text
 
         conn.execute(sa_text("SELECT load_extension(:path)"), {"path": vec_extension_path})
+        if isinstance(connection_info, dict):
+            connection_info[_SQLITE_VEC_CONNECTION_INFO_KEY] = True
         return True
     except Exception as exc:
         logger.warning("Could not load sqlite_vec extension from %s: %s", vec_extension_path, exc)
@@ -298,30 +298,47 @@ def _create_local_vector_tables_impl(engine: Engine) -> None:
     )
 
     with engine.connect() as conn:
-        # Enable sqlite-vec extension when available; otherwise fall back to
-        # standard SQLite blob storage + pure-Python cosine similarity so RAG
-        # queries never crash with "no such module: vec0".
-        vec_loaded = _ensure_sqlite_vec_loaded(conn)
-        if vec_loaded:
-            conn.commit()
-            logger.info("Loaded sqlite_vec extension from %s", _resolve_sqlite_vec_path())
-
-        if vec_loaded:
-            conn.execute(sa_text("""
-                    CREATE VIRTUAL TABLE IF NOT EXISTS vec_chunks USING vec0(
-                        chunk_id TEXT PRIMARY KEY,
-                        embedding float[384]
-                    );
-                """))
-            conn.commit()
-        else:
-            conn.execute(sa_text("""
-                    CREATE TABLE IF NOT EXISTS vec_chunks_fallback (
-                        chunk_id TEXT PRIMARY KEY,
-                        embedding BLOB NOT NULL
-                    );
-                """))
-            conn.commit()
+        # A vec0 virtual table has a fixed width. Keep vectors of arbitrary
+        # model dimensions in separate tables, and always create the portable
+        # fallback so indexes remain readable when the extension is absent.
+        conn.execute(sa_text("""
+            CREATE TABLE IF NOT EXISTS vec_chunks_fallback (
+                chunk_id TEXT PRIMARY KEY,
+                embedding BLOB NOT NULL
+            );
+        """))
+        conn.commit()
+        legacy_vec = conn.execute(
+            sa_text("SELECT sql FROM sqlite_master WHERE type='table' AND name='vec_chunks'")
+        ).scalar_one_or_none()
+        if legacy_vec and "CREATE VIRTUAL TABLE" in str(legacy_vec).upper():
+            if _ensure_sqlite_vec_loaded(conn):
+                try:
+                    conn.execute(
+                        sa_text(
+                            "INSERT OR REPLACE INTO vec_chunks_fallback(chunk_id, embedding) "
+                            "SELECT chunk_id, embedding FROM vec_chunks"
+                        )
+                    )
+                    conn.execute(
+                        sa_text(
+                            "CREATE VIRTUAL TABLE IF NOT EXISTS vec_chunks_384 USING vec0("
+                            "chunk_id TEXT PRIMARY KEY, embedding float[384])"
+                        )
+                    )
+                    conn.execute(
+                        sa_text(
+                            "INSERT OR REPLACE INTO vec_chunks_384(chunk_id, embedding) "
+                            "SELECT chunk_id, embedding FROM vec_chunks"
+                        )
+                    )
+                    conn.commit()
+                except Exception as exc:  # noqa: BLE001
+                    conn.rollback()
+                    logger.warning(
+                        "Could not copy legacy 384d SQLite vectors into the dynamic table: %s",
+                        exc,
+                    )
 
         # Create FTS5 virtual table (use SQLite's implicit integer rowid since id is UUID)
         conn.execute(sa_text("""
@@ -369,42 +386,54 @@ def sync_fts_chunks(engine: Engine) -> None:
         conn.commit()
 
 
-def _has_vec_chunks_table(conn: Any) -> bool:
-    from sqlalchemy import text as sa_text
-
-    row = conn.execute(
-        sa_text("SELECT 1 FROM sqlite_master WHERE type='table' AND name='vec_chunks'")
-    ).first()
-    return row is not None
-
-
 def insert_embedding(engine: Engine, chunk_id: str, embedding: list[float]) -> None:
-    """Insert a vector into sqlite-vec virtual table or fallback blob table."""
+    """Insert a vector into a dimension-specific sqlite-vec table and fallback."""
     import struct
 
     from sqlalchemy import text as sa_text
 
-    vec_bytes = struct.pack(f"{len(embedding)}f", *embedding)
+    dimension = len(embedding)
+    if dimension <= 0:
+        raise ValueError("An embedding vector must have at least one dimension")
+    vec_bytes = struct.pack(f"{dimension}f", *embedding)
+    vec_table = f"vec_chunks_{dimension}"
 
     with engine.connect() as conn:
-        vec_table_exists = _has_vec_chunks_table(conn)
-        vec_table_is_virtual = False
-        if vec_table_exists:
-            table_sql = conn.execute(
-                sa_text("SELECT sql FROM sqlite_master WHERE type='table' AND name='vec_chunks'")
-            ).scalar_one_or_none()
-            vec_table_is_virtual = "CREATE VIRTUAL TABLE" in str(table_sql or "").upper()
-        use_vec0 = vec_table_exists and (
-            not vec_table_is_virtual or _ensure_sqlite_vec_loaded(conn)
-        )
-        target_table = "vec_chunks" if use_vec0 else "vec_chunks_fallback"
         conn.execute(
             sa_text(
-                f"INSERT OR REPLACE INTO {target_table}(chunk_id, embedding) "
+                "INSERT OR REPLACE INTO vec_chunks_fallback(chunk_id, embedding) "
                 "VALUES (:chunk_id, :embedding)"
             ),
             {"chunk_id": chunk_id, "embedding": vec_bytes},
         )
+        if _ensure_sqlite_vec_loaded(conn):
+            exists = conn.execute(
+                sa_text("SELECT 1 FROM sqlite_master WHERE name=:name"), {"name": vec_table}
+            ).first()
+            if not exists:
+                conn.execute(
+                    sa_text(
+                        f"CREATE VIRTUAL TABLE {vec_table} USING vec0("
+                        f"chunk_id TEXT PRIMARY KEY, embedding float[{dimension}])"
+                    )
+                )
+            # Migrate matching vectors from the fallback store as this
+            # dimension is first used; this keeps existing local indexes
+            # searchable without requiring a destructive rebuild.
+            conn.execute(
+                sa_text(
+                    f"INSERT OR REPLACE INTO {vec_table}(chunk_id, embedding) "
+                    "SELECT chunk_id, embedding FROM vec_chunks_fallback "
+                    f"WHERE length(embedding) = {dimension * 4}"
+                )
+            )
+            conn.execute(
+                sa_text(
+                    f"INSERT OR REPLACE INTO {vec_table}(chunk_id, embedding) "
+                    "VALUES (:chunk_id, :embedding)"
+                ),
+                {"chunk_id": chunk_id, "embedding": vec_bytes},
+            )
         conn.commit()
 
 
@@ -436,10 +465,20 @@ def search_similar_chunks(
 
     from sqlalchemy import text as sa_text
 
-    vec_bytes = struct.pack(f"{len(query_embedding)}f", *query_embedding)
+    if not query_embedding:
+        return []
+    dimension = len(query_embedding)
+    vec_bytes = struct.pack(f"{dimension}f", *query_embedding)
+    vec_table = f"vec_chunks_{dimension}"
 
     with engine.connect() as conn:
-        use_vec0 = _has_vec_chunks_table(conn) and _ensure_sqlite_vec_loaded(conn)
+        use_vec0 = (
+            _ensure_sqlite_vec_loaded(conn)
+            and conn.execute(
+                sa_text("SELECT 1 FROM sqlite_master WHERE name=:name"), {"name": vec_table}
+            ).first()
+            is not None
+        )
         params: dict[str, Any] = {}
         where_clauses = ["1=1"]
         if tenant_id:
@@ -466,7 +505,7 @@ def search_similar_chunks(
                     ldc.document_id,
                     ldc.tenant_id,
                     ldoc.filename
-                FROM vec_chunks vc
+                FROM {vec_table} vc
                 JOIN local_document_chunks ldc ON ldc.id = vc.chunk_id
                 JOIN local_documents ldoc ON ldoc.id = ldc.document_id
                 WHERE {where_sql}
@@ -475,14 +514,21 @@ def search_similar_chunks(
             result = conn.execute(sa_text(sql), params).mappings().all()
             return [dict(row) for row in result]
 
-        # Fallback: compute cosine distance in Python from vec_chunks_fallback
+        # Legacy fixed-width table from pre-dynamic SQLite installs. Preserve
+        # its 384d vectors until the user reindexes or queries them as 384d.
         fallback_exists = conn.execute(
             sa_text("SELECT 1 FROM sqlite_master WHERE type='table' AND name='vec_chunks_fallback'")
         ).first()
-        if not fallback_exists:
-            return []
-
-        sql = f"""
+        legacy_exists = (
+            dimension == 384
+            and conn.execute(
+                sa_text("SELECT 1 FROM sqlite_master WHERE type='table' AND name='vec_chunks'")
+            ).first()
+            is not None
+        )
+        selects: list[str] = []
+        if fallback_exists:
+            selects.append(f"""
             SELECT
                 vc.chunk_id,
                 vc.embedding,
@@ -496,8 +542,19 @@ def search_similar_chunks(
             JOIN local_document_chunks ldc ON replace(ldc.id, '-', '') = replace(vc.chunk_id, '-', '')
             JOIN local_documents ldoc ON replace(ldoc.id, '-', '') = replace(ldc.document_id, '-', '')
             WHERE {where_sql}
-        """
-        rows = conn.execute(sa_text(sql), params).mappings().all()
+            """)
+        if legacy_exists:
+            selects.append("""
+            SELECT vc.chunk_id, vc.embedding, ldc.content,
+                   ldc.metadata AS chunk_metadata, ldc.chunk_index,
+                   ldc.document_id, ldc.tenant_id, ldoc.filename
+            FROM vec_chunks vc
+            JOIN local_document_chunks ldc ON replace(ldc.id, '-', '') = replace(vc.chunk_id, '-', '')
+            JOIN local_documents ldoc ON replace(ldoc.id, '-', '') = replace(ldc.document_id, '-', '')
+            WHERE """ + where_sql)
+        if not selects:
+            return []
+        rows = conn.execute(sa_text(" UNION ALL ".join(selects)), params).mappings().all()
 
     scored: list[dict[str, Any]] = []
     for row in rows:
@@ -505,6 +562,8 @@ def search_similar_chunks(
         if not isinstance(raw_blob, bytes | bytearray) or len(raw_blob) % 4 != 0:
             continue
         vec = struct.unpack(f"{len(raw_blob) // 4}f", raw_blob)
+        if len(vec) != dimension:
+            continue
         item = dict(row)
         item["distance"] = _cosine_distance(query_embedding, vec)
         scored.append(item)

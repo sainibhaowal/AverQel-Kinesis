@@ -1884,7 +1884,11 @@ class _TurnToolCallsMixin(_ToolCallValidationMixin):
                         state.tool_payload = {
                             key: value for key, value in state.tool_payload.items() if key != "data"
                         }
-                elif state.tool_name in {"browser_screenshot", "computer_screenshot"}:
+                elif state.tool_name in {
+                    "browser_screenshot",
+                    "computer_screenshot",
+                    "desktop_screenshot",
+                }:
                     state.artifact = self._consume_screenshot_tool_result(state)
                     if isinstance(state.artifact, dict) and state.artifact.get("id"):
                         yield sse(

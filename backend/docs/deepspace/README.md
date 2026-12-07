@@ -98,6 +98,10 @@ for** section names those boundaries and the checks that provide evidence.
 | 72 | [Auto-Formatter, MCP Events, Worktrees & Voice](72-formatter-mcp-events-worktree-voice.md) | Post-edit formatting, live MCP events, git worktree isolation, and voice dictation. |
 | 73 | [Media Gen, Multi-File Patch, Persistent PTYs & Figma](73-media-patch-pty-figma-renderers.md) | Image/video generation, `apply_patch`, daemonized PTYs, inline renderers, and Figma plugin. |
 | 74 | [Provider Health and Request Metrics](74-provider-health-request-metrics.md) | Recorded request counts, failure rates, latency percentiles, and realtime refresh behavior. |
+| 75 | [The Loop Guards](75-loop-guards.md) | Repeat-tool reminders, hard loop-guard refusals, and turn safety boundaries. |
+| 76 | [Rich UI Cards, Extended Charts, Knowledge Graphs, and Global Quick-Switcher](76-rich-ui-charts-and-knowledge-graph.md) | Search result tabs, MCP email/calendar approval cards, extended chart types, 3D/2D memory/document knowledge graphs, turn-by-turn snapshots & time-machine revert, write-ahead crash recovery & resume, cross-workspace handoff, inline diff review comments, interactive Terminal TUI, and `Cmd+K` quick-switcher. |
+| 77 | [DeepSpace Interactive Terminal TUI](77-deepspace-terminal-tui.md) | Full-screen `cwd`-aware Terminal TUI sharing live conversations and history with the Kinesis Desktop/Web app, plus slash commands and testing guide. |
+| 78 | [Desktop OS Tools, Deep Links, Auto-Updater & OS Notifications](78-desktop-os-tools-and-shell-integration.md) | Cross-platform Electron Desktop OS tools (`desktop_*`), `averqel://` deep links, native OS toast notifications, `electron-updater`, and the categorized Native Tools Catalogue UI. |
 
 ## Where to start
 

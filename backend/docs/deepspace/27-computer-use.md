@@ -4,6 +4,13 @@ DeepSpace can observe and operate a desktop through computer-use tools. The
 Linux desktop app uses the local X11 or XWayland display. A separate virtual
 Xvfb/VNC driver is also available when configured.
 
+> **Cross-platform Electron Desktop OS tools:** When running inside AverQel
+> Desktop on macOS, Linux, or Windows, DeepSpace also exposes 6 lightweight
+> Electron-bridged OS tools (`desktop_screenshot`, `desktop_read_clipboard`,
+> `desktop_write_clipboard`, `desktop_open_app`, `desktop_open_url`,
+> `desktop_list_windows`) controlled by `deepspace_desktop_tools_enabled`. See
+> [09-the-tool-catalogue.md](09-the-tool-catalogue.md) for details.
+
 ## Use case
 
 - The agent needs to interact with desktop applications that have no API or web interface

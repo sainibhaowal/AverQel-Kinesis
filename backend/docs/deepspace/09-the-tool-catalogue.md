@@ -126,6 +126,8 @@ overruns fails with the code `TOOL_TIMEOUT`.
 | `terminal_signal` | write | Sends a signal to the foreground process group of a running terminal session, such as `SIGINT` or `SIGTERM`. | `session_id`, `signal` |
 | `terminal_close` | write | Closes a terminal session and stops the process it runs. | `session_id` |
 | `terminal_list` | read | Lists the conversation's live terminal sessions. | none |
+| `user_terminal_list` | read | Lists user-controlled UI terminal tabs beside the conversation. | none |
+| `user_terminal_read` | read | Reads recent non-destructive output from a user-controlled UI terminal tab. | none |
 | `terminal_job` | read | Reads the outcome of a background terminal write, such as the wait reason it settled with. | `job_id` |
 
 ### Remote runtime
@@ -262,6 +264,17 @@ than the caller selected.
 | `averqel_inspect_list` | read | Lists the capabilities this runtime offers: the plugin system, the native tool registry, the sandbox backends, the provider routes, the terminal manager, and the schedule service. | none |
 | `averqel_inspect_query` | read | Reads one capability of this runtime in detail, including the `files` reader inventory, conversion dependencies, limits, and current availability. | `capability` |
 | `runtime_discover` | read | Reports what this runtime can do: the tools the agent may call, the plugins, the model routes a child may run under, and the installed extensions. The report runs nothing. | `kind` |
+
+### Desktop OS
+
+| Tool | Mode | What it does | Parameters |
+|---|---|---|---|
+| `desktop_screenshot` | read | Captures the active monitor under the user's cursor via AverQel Desktop (`<=1568px` PNG for vision + `512px` JPEG thumbnail) and checks Screen Recording permission on macOS. | none |
+| `desktop_read_clipboard` | read | Reads current plain-text contents from the desktop clipboard via Electron. | none |
+| `desktop_write_clipboard` | write | Writes plain text to the desktop clipboard via Electron. | `text` |
+| `desktop_open_app` | write | Launches a local desktop application safely without shell invocation across macOS, Linux, and Windows. | `app` |
+| `desktop_open_url` | write | Opens an `http://` or `https://` URL in the user's default desktop browser. | `url` |
+| `desktop_list_windows` | read | Lists visible desktop applications and their open window titles across macOS, Linux, and Windows. | none |
 
 ## What to watch for
 

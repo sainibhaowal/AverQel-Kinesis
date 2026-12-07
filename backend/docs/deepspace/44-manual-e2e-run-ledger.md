@@ -1,6 +1,6 @@
 # 43. Manual end-to-end run ledger
 
-Use this template with the [manual end-to-end test playbook](42-manual-e2e-test-playbook.md).
+Use this template with the [manual end-to-end test playbook](43-manual-e2e-test-playbook.md).
 Make one copy per test campaign. Keep identifiers and raw logs private when
 they could reveal prompts, local paths, account details, or tool arguments.
 

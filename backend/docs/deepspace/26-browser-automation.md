@@ -28,6 +28,12 @@ work; it is separate from the embedded browser panel.
 5. **Sidebar Login Sync**: Both the Python `BrowserManager` (web/API sidebar runtime) and the Electron desktop `<webview>` export cookies and active-origin `localStorage` into an AES-GCM encrypted per-`(tenant_id, user_id, conversation_id)` bridge (`browser_storage_bridge.py`). When the agent runs `browser_*` tools—even in a separate Celery worker—the headless Playwright runtime loads and merges that login state (`sync_storage_state`) while leaving the visible sidebar tab untouched.
 6. **Availability**: The runtime status endpoint reports the Playwright package and browser availability. DeepSpace omits these tool schemas while the feature is disabled or its runtime prerequisites are missing.
 
+The desktop runtime uses the Playwright package from its local backend and a
+browser installed on the device. It checks the configured Playwright browser
+cache before system Chromium, Chrome, Edge, or Brave. It does not automate the visible Electron
+Browser tab or use the user's regular browser profile unless an external CDP
+endpoint is explicitly configured.
+
 ### Settings
 
 | Setting | Type | Default | Description |
@@ -81,7 +87,7 @@ screenshot = await browser_screenshot(full_page=True)
 
 ## What to watch for
 
-- **Dependencies**: Kinesis desktop builds include the Playwright Python package and Chromium. Other deployments need the Python package and the selected Playwright browser installed; the runtime status response gives the missing prerequisite.
+- **Dependencies**: Kinesis desktop builds include the Playwright Python package but do not bundle a browser binary. The runtime checks the Playwright browser cache, then installed Chromium, Chrome, Edge, or Brave executables; runtime status reports when none is found. Automation launches a separate managed browser profile and does not control the visible Electron Browser tab by default.
 - **Process containment**: The Playwright server and its browser descendants are launched through the shared process owner. The endpoint binds to loopback and uses a random path token; the Python client connects over Playwright's browser protocol.
 - **Browser scratch space**: Browser profiles use the configured `TMPDIR` first and fall back to `/tmp` or a private `~/.cache/averqel/browser` directory. Keep the selected path writable and short because Chromium rejects long temporary socket paths.
 - **Resource usage**: Each session launches a full browser; monitor memory/CPU

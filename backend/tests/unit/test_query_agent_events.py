@@ -43,6 +43,7 @@ def test_agent_event_log_upserts_by_id_and_keeps_sequence_order() -> None:
     assert events[1]["completed_at"] is not None
     assert "Initial thought. More reasoning." in events[0]["detail"]
     assert events[2]["id"] == later.id
+    assert events[2]["completed_at"] is not None
 
 
 def test_agent_event_log_round_trips_persisted_payloads() -> None:

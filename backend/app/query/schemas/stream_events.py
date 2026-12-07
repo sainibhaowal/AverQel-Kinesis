@@ -74,7 +74,9 @@ class StreamChartAnnotation(BaseModel):
 class StreamChartPayload(BaseModel):
     id: str
     title: str | None = None
-    chart_type: Literal["bar", "line", "area", "scatter", "pie"] = "bar"
+    chart_type: Literal[
+        "bar", "line", "area", "scatter", "pie", "radar-chart", "gauge-chart", "stat-row"
+    ] = "bar"
     series: list[StreamChartPoint] = Field(default_factory=list)
     series_groups: list[StreamChartSeries] = Field(default_factory=list)
     annotations: list[StreamChartAnnotation] = Field(default_factory=list)

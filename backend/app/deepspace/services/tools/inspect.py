@@ -171,6 +171,8 @@ def _capabilities() -> list[Capability]:
                 "terminal_write",
                 "terminal_close",
                 "terminal_list",
+                "user_terminal_list",
+                "user_terminal_read",
             ),
         ),
         Capability(

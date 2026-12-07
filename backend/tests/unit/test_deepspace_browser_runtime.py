@@ -50,7 +50,7 @@ requires_browser = pytest.mark.skipif(
 )
 
 
-def test_finds_chromium_in_the_packaged_playwright_directory(
+def test_finds_chromium_in_the_configured_playwright_cache(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     executable = tmp_path / "chromium-1234" / "chrome-linux64" / "chrome"
@@ -81,6 +81,18 @@ def test_finds_chromium_in_the_packaged_playwright_directory(
         "is_file": executable.is_file(),
         "is_executable": os.access(executable, os.X_OK),
     }
+
+
+def test_finds_installed_edge_or_brave_by_executable_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(browser_runtime_module, "_playwright_browser_candidates", lambda: [])
+    monkeypatch.setattr(browser_runtime_module, "BROWSER_EXECUTABLE_PATHS", ())
+    monkeypatch.setattr(
+        browser_runtime_module.shutil,
+        "which",
+        lambda name: "/usr/bin/brave-browser" if name == "brave-browser" else None,
+    )
+
+    assert find_browser_executable() == "/usr/bin/brave-browser"
 
 
 def test_browser_profile_prefers_the_configured_temp_directory(

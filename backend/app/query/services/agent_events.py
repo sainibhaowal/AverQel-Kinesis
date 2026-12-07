@@ -200,6 +200,7 @@ class QueryAgentEventLog:
         parent_tool_call_id: str | None = None,
         metadata: dict[str, Any] | None = None,
         event_id: str | None = None,
+        completed: bool = False,
     ) -> QueryAgentEvent:
         if kind not in AGENT_EVENT_KINDS:
             kind = "thinking"
@@ -210,6 +211,7 @@ class QueryAgentEventLog:
             status=status,
             title=title,
             detail=detail,
+            completed_at=_utc_now() if completed or status == "completed" else None,
             tool_name=tool_name,
             tool_input=(
                 _bounded_text(tool_input, MAX_TOOL_INPUT_CHARS) if tool_input is not None else None

@@ -30,6 +30,7 @@ RUNTIME_PACKAGE_DISTRIBUTIONS: tuple[tuple[str, str], ...] = (
     ("playwright", "playwright"),
     ("lxml", "lxml"),
     ("XlsxWriter", "xlsxwriter"),
+    ("qdrant-edge-py", "qdrant_edge"),
 )
 
 

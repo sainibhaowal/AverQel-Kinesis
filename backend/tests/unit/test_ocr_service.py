@@ -55,22 +55,30 @@ def test_parse_confidences_filters_invalid_values() -> None:
     assert values == [0.92, 0.5]
 
 
-def test_parse_confidences_accepts_paddle_scores() -> None:
+def test_parse_confidences_accepts_fractional_scores() -> None:
     values = OcrService._parse_confidences([0.92, 0.5])
     assert values == [0.92, 0.5]
 
 
-def test_extract_paddle_result_reads_text_and_scores() -> None:
-    texts, scores = OcrService._extract_paddle_result(
-        [{"res": {"rec_texts": ["Hello", "", "World"], "rec_scores": [0.9, 0.8]}}]
+def test_extract_rapidocr_result_reads_lines_and_confidences() -> None:
+    texts, scores = OcrService._extract_rapidocr_result(
+        [
+            [[[0, 0], [1, 0], [1, 1], [0, 1]], "Hello", 0.9],
+            [[[0, 2], [1, 2], [1, 3], [0, 3]], "", 0.7],
+            [[[0, 4], [1, 4], [1, 5], [0, 5]], "World", 0.8],
+        ]
     )
     assert texts == ["Hello", "World"]
     assert scores == [0.9, 0.8]
 
 
-def test_extract_paddle_result_reads_legacy_ocr_lines() -> None:
-    texts, scores = OcrService._extract_paddle_result(
-        [[[[(0, 0), (1, 0), (1, 1), (0, 1)], ("Legacy text", 0.87)]]]
+def test_rapidocr_tuple_output_is_normalized_to_lines() -> None:
+    lines = OcrService._rapidocr_lines(
+        (
+            [[[(0, 0), (1, 0), (1, 1), (0, 1)], "RapidOCR text", 0.87]],
+            0.04,
+        )
     )
-    assert texts == ["Legacy text"]
+    texts, scores = OcrService._extract_rapidocr_result(lines)
+    assert texts == ["RapidOCR text"]
     assert scores == [0.87]

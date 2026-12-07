@@ -11,13 +11,14 @@ through Composio instead of shipping its own OAuth provider profiles.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
 CURATED_MCP_CATALOG_SOURCE = "averqel-curated-official-v1"
-CATALOG_REVIEWED_AT = datetime(2026, 7, 23, tzinfo=UTC)
-CATALOG_REVIEW_DUE_AT = datetime(2026, 10, 21, tzinfo=UTC)
+CATALOG_REVIEW_INTERVAL = timedelta(days=90)
+CATALOG_REVIEWED_AT = datetime(2026, 12, 7, tzinfo=UTC)
+CATALOG_REVIEW_DUE_AT = CATALOG_REVIEWED_AT + CATALOG_REVIEW_INTERVAL
 
 RiskLabel = Literal["read", "write", "delete", "external_message"]
 
@@ -259,6 +260,8 @@ OFFICIAL_MCP_PROVIDERS: tuple[CuratedMCPProvider, ...] = ()
 
 def validate_official_mcp_catalog() -> None:
     """Fail fast when a future edit violates static catalog safety rules."""
+    if CATALOG_REVIEW_DUE_AT <= CATALOG_REVIEWED_AT:
+        raise ValueError("CATALOG_REVIEW_DUE_AT must be after CATALOG_REVIEWED_AT")
     slugs: set[str] = set()
     ranks: set[int] = set()
     for provider in OFFICIAL_MCP_PROVIDERS:

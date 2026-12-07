@@ -29,6 +29,7 @@ from app.integrations.schemas.connectors import (
     IntegrationRead,
     SyncResult,
 )
+from app.integrations.services.builtin import ensure_builtin_integrations
 from app.integrations.services.connector_oauth_service import ConnectorOAuthService
 from app.integrations.services.connector_orchestrator import ConnectorOrchestrator
 from app.integrations.services.connector_secret_crypto import ConnectorSecretCrypto
@@ -90,6 +91,8 @@ def list_integrations(
     auth: AuthContext = Depends(get_auth_context),
 ) -> list[IntegrationRead]:
     """List all available integration types."""
+    ensure_builtin_integrations(session)
+    session.commit()
     result = session.execute(select(Integration).where(Integration.is_active))
     service = ConnectorOAuthService(session, get_settings())
     integrations = []

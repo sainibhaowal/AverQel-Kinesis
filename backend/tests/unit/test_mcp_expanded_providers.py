@@ -188,3 +188,45 @@ def test_expanded_catalog_falls_back_when_composio_is_unreachable(
         }
         return
     assert any(provider.composio_toolkit for provider in providers)
+
+
+@pytest.mark.unit_no_db
+def test_expanded_catalog_live_composio_stamps_realtime_review_window(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from datetime import UTC, datetime, timedelta
+    from types import SimpleNamespace
+
+    before = datetime.now(UTC)
+
+    class _FakeToolkits:
+        def list(self, **_kwargs: object) -> SimpleNamespace:
+            return SimpleNamespace(
+                items=[
+                    SimpleNamespace(
+                        slug="slack",
+                        name="Slack",
+                        no_auth=False,
+                        meta={"description": "Slack workspace tools", "tools_count": 12},
+                    )
+                ],
+                next_cursor=None,
+            )
+
+    monkeypatch.setattr(
+        "app.integrations.services.composio_service.composio_client_or_none",
+        lambda _settings: SimpleNamespace(toolkits=_FakeToolkits()),
+    )
+
+    providers, is_live = catalog._load_live_composio_providers()
+    after = datetime.now(UTC)
+
+    assert is_live is True
+    assert len(providers) == 1
+    values = providers[0].registry_values()
+    cat_meta = values["raw_metadata"]["catalog"]
+    reviewed_at = datetime.fromisoformat(cat_meta["reviewed_at"])
+    review_due_at = datetime.fromisoformat(cat_meta["review_due_at"])
+    assert before <= reviewed_at <= after
+    assert review_due_at - reviewed_at == timedelta(days=90)
+    assert values["verified_at"] == reviewed_at

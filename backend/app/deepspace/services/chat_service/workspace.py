@@ -346,5 +346,17 @@ class _WorkspaceMixin:
             state.workspace_files_before = list(files)
             state.workspace_stat_before = collect_workspace_stat_entries(root)
             state.workspace_root = root
+            user_msg = getattr(state, "user_message", None)
+            if user_msg is not None and getattr(user_msg, "id", None) is not None:
+                from app.deepspace.services.turn_snapshots import TurnSnapshotService
+
+                TurnSnapshotService().capture_message_snapshot(
+                    tenant_id=state.auth.tenant_id,
+                    conversation_id=state.conversation_id,
+                    message_id=user_msg.id,
+                    workspace_root=Path(root),
+                    role="user",
+                    turn=int(getattr(state, "turn_number", 0) or 0),
+                )
         except Exception:  # noqa: BLE001
             logger.debug("The workspace baseline could not be recorded.", exc_info=True)

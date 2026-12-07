@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[3]
 pytestmark = pytest.mark.unit_no_db
 
 
-def test_desktop_workflow_builds_artifacts_manually_and_releases_only_from_tags() -> None:
+def test_desktop_workflow_keeps_tag_release_and_artifact_only_modes() -> None:
     workflow = (ROOT / ".github/workflows/desktop-packaging.yml").read_text(encoding="utf-8")
 
     assert "workflow_dispatch:" in workflow
@@ -20,13 +20,29 @@ def test_desktop_workflow_builds_artifacts_manually_and_releases_only_from_tags(
     assert "uses: softprops/action-gh-release@v2" in workflow
     assert "if: github.event_name == 'push'" in workflow
     assert "Stamp desktop package version from release tag" in workflow
-    assert 'node .github/scripts/stamp-desktop-version.mjs "${GITHUB_REF_NAME#v}"' in workflow
+    assert 'node .github/scripts/stamp-desktop-version.mjs "${RELEASE_TAG#v}"' in workflow
     assert "|| true" not in workflow
     assert "deploy-vps" not in workflow
     assert not (ROOT / ".github/workflows/desktop-artifacts.yml").exists()
 
 
-def test_source_release_is_manual_previewable_and_does_not_build_desktop_packages() -> None:
+def test_desktop_dispatch_can_attach_signed_build_to_existing_source_release() -> None:
+    workflow = (ROOT / ".github/workflows/desktop-packaging.yml").read_text(encoding="utf-8")
+
+    assert "release_tag:" in workflow
+    assert "validate-desktop-release-target.py" in workflow
+    assert "ref: ${{ needs.validate.outputs.release_tag || github.ref }}" in workflow
+    assert "Publishing to an existing release must be dispatched from protected main." in workflow
+    assert "Publishing to an existing release requires platform=all and arch=all." in workflow
+    assert "name: Attach desktop installers to the source release" in workflow
+    assert 'gh release upload "$RELEASE_TAG" artifacts/*' in workflow
+    assert 'gh release edit "$RELEASE_TAG"' in workflow
+    assert "--latest" in workflow
+    assert "--clobber" not in workflow
+    assert "mark-desktop-release-published.py" in workflow
+
+
+def test_source_release_publishes_notes_and_opens_repository_changelog_pr() -> None:
     source_workflow_path = ROOT / ".github/workflows/source-release.yml"
     source_workflow = source_workflow_path.read_text(encoding="utf-8")
     desktop_workflow = (ROOT / ".github/workflows/desktop-packaging.yml").read_text(
@@ -51,7 +67,18 @@ def test_source_release_is_manual_previewable_and_does_not_build_desktop_package
     assert "generate_release_notes: true" not in source_workflow
     assert "make_latest: false" in source_workflow
     assert "files: release-output/CHANGELOG-${{ needs.plan.outputs.tag }}.md" in source_workflow
+    assert "name: Create annotated version tag" in source_workflow
+    assert '"repos/${GITHUB_REPOSITORY}/git/tags"' in source_workflow
     assert "peter-evans/create-pull-request@v7" in source_workflow
+    assert "name: Prepare the versioned repository changelog" in source_workflow
+    assert '--changelog-output "main-checkout/CHANGELOGS/${RELEASE_TAG}.md"' in source_workflow
+    assert "--index main-checkout/CHANGELOGS/CHANGELOG.md" in source_workflow
+    assert "ref: main" in source_workflow
+    assert "main advanced after this release run started" in source_workflow
+    assert "CHANGELOGS/${{ needs.plan.outputs.tag }}.md" in source_workflow
+    assert "CHANGELOGS/CHANGELOG.md" in source_workflow
+    assert "Run required CI for the generated changelog pull request" in source_workflow
+    assert 'gh workflow run .github/workflows/ci.yml --ref "$HEAD_BRANCH"' in source_workflow
     assert "source-v" not in source_workflow
     assert 'next-semver.sh "$GITHUB_SHA" "" v' in source_workflow
     assert "build:" not in source_workflow

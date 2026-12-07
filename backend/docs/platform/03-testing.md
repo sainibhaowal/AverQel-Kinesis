@@ -18,6 +18,11 @@ filenames use `YYYYMMDD_NNNN_description.py`; renaming a file must preserve its
 `revision` and `down_revision` values because databases record revision IDs,
 not source filenames.
 
+For retrieval quality and local Documents Hub throughput on a public corpus,
+use the separate [single-user benchmark suite](../../../benchmarks/README.md).
+It uses a disposable SQLite database and local storage and is not part of the
+unit test suite or a substitute for backend tests.
+
 The packaged desktop runtime initializes its local SQLite schema with
 `Base.metadata.create_all` and an additive schema-repair pass. Focused
 `unit_no_db` tests cover that repair using in-memory SQLite, including newly

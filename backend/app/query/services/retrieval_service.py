@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.core.config import Settings
 from app.documents.repositories.chunks import ChunksRepository, RetrievedChunkRow
 from app.documents.repositories.documents import DocumentsRepository
-from app.ingestion.services.embedding_service import EmbeddingService
+from app.ingestion.services.embedding_service import EmbeddingRunMetadata, EmbeddingService
 from app.query.services.query_classifier import QueryClassifier, QueryType
 from app.query.services.reranker_service import RerankerService
 from app.query.services.trace_service import TraceCollector
@@ -412,6 +412,11 @@ class RetrievalService:
                     strategy="structural_section_match",
                 )
                 trace.set_metadata(
+                    retrieval_method="structural_section_match",
+                    vector_search_ran=False,
+                    bm25_search_ran=False,
+                    fusion_method="none",
+                    reranking_enabled=False,
                     reranking_applied=False,
                     reranker_reason="structural_section_match_bypass",
                 )
@@ -425,13 +430,16 @@ class RetrievalService:
 
         vector_results: list[RetrievedChunkRow] = []
         keyword_results: list[RetrievedChunkRow] = []
+        embedding_metadata: EmbeddingRunMetadata | None = None
 
         if normalized_search_mode in {"semantic", "hybrid"}:
             embed_start = time.perf_counter()
             try:
-                query_embedding = self.embeddings.embed_many(
+                embedding_run = self.embeddings.embed_many_with_metadata(
                     [query], tenant_id=tenant_id, input_type="query"
-                )[0]
+                )
+                query_embedding = embedding_run.vectors[0]
+                embedding_metadata = embedding_run.metadata
             except TypeError as exc:
                 if "tenant_id" not in str(exc):
                     raise
@@ -452,6 +460,15 @@ class RetrievalService:
                 max_extraction_coverage=max_extraction_coverage,
             )
             self._observe_metric("semantic_search", semantic_start)
+
+            if trace is not None:
+                trace.set_metadata(
+                    embedding_provider=getattr(embedding_metadata, "provider", None),
+                    embedding_model=getattr(embedding_metadata, "model", None),
+                    embedding_fallback_used=bool(
+                        getattr(embedding_metadata, "fallback_used", False)
+                    ),
+                )
 
             self._apply_quality_boost(vector_results)
             vector_results.sort(key=lambda row: row.similarity_score, reverse=True)
@@ -475,6 +492,13 @@ class RetrievalService:
                         strategy=normalized_search_mode,
                     )
                     trace.set_metadata(
+                        retrieval_method=normalized_search_mode,
+                        vector_search_ran=True,
+                        bm25_search_ran=False,
+                        semantic_candidate_count=len(vector_results),
+                        bm25_candidate_count=0,
+                        fusion_method="none",
+                        reranking_enabled=rerank_result.metadata.enabled,
                         reranking_applied=rerank_result.metadata.applied,
                         reranker_provider=rerank_result.metadata.provider,
                         reranker_model=rerank_result.metadata.model,
@@ -525,6 +549,13 @@ class RetrievalService:
                         strategy=normalized_search_mode,
                     )
                     trace.set_metadata(
+                        retrieval_method=normalized_search_mode,
+                        vector_search_ran=False,
+                        bm25_search_ran=True,
+                        semantic_candidate_count=0,
+                        bm25_candidate_count=len(keyword_results),
+                        fusion_method="none",
+                        reranking_enabled=rerank_result.metadata.enabled,
                         reranking_applied=rerank_result.metadata.applied,
                         reranker_provider=rerank_result.metadata.provider,
                         reranker_model=rerank_result.metadata.model,
@@ -564,6 +595,13 @@ class RetrievalService:
                 strategy=normalized_search_mode,
             )
             trace.set_metadata(
+                retrieval_method=normalized_search_mode,
+                vector_search_ran=normalized_search_mode in {"semantic", "hybrid"},
+                bm25_search_ran=normalized_search_mode in {"keyword", "hybrid"},
+                semantic_candidate_count=len(vector_results),
+                bm25_candidate_count=len(keyword_results),
+                fusion_method=("rrf" if normalized_search_mode == "hybrid" else "none"),
+                reranking_enabled=rerank_result.metadata.enabled,
                 reranking_applied=rerank_result.metadata.applied,
                 reranker_provider=rerank_result.metadata.provider,
                 reranker_model=rerank_result.metadata.model,

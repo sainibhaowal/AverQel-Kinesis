@@ -394,7 +394,9 @@ class DatasetAggregateResponse(BaseModel):
 
 class DatasetChartSchema(DatasetAggregateSchema):
     title: str = Field(default="Dataset chart", min_length=1, max_length=255)
-    chart_type: Literal["bar", "line", "area", "pie", "scatter"] = "bar"
+    chart_type: Literal[
+        "bar", "line", "area", "pie", "scatter", "radar-chart", "gauge-chart", "stat-row"
+    ] = "bar"
     filename: str = Field(default="dataset-chart.json", min_length=1, max_length=255)
 
 

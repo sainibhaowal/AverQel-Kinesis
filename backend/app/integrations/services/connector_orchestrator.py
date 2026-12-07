@@ -20,6 +20,13 @@ from app.ingestion.services.ingestion_service import IngestionService
 from app.integrations.models.connector import Connector, ConnectorStatus
 from app.integrations.models.connector_secret import ConnectorSecret
 from app.integrations.models.integration import Integration
+from app.integrations.services.builtin import (
+    ConfluenceConnector,
+    GitRepoConnector,
+    ObsidianConnector,
+    PaperlessConnector,
+    YouTubeConnector,
+)
 from app.integrations.services.connector_secret_crypto import ConnectorSecretCrypto
 from app.integrations.services.connector_service import ConnectorService
 from app.integrations.services.health_utils import (
@@ -80,6 +87,11 @@ class ConnectorOrchestrator:
 
     _REGISTRY: dict[str, type[ConnectorService]] = {
         "web-crawler": WebConnector,
+        "git-repo": GitRepoConnector,
+        "youtube-transcript": YouTubeConnector,
+        "obsidian-vault": ObsidianConnector,
+        "confluence": ConfluenceConnector,
+        "paperless-ngx": PaperlessConnector,
         "google-drive": UniversalMCPConnector,
         "github": UniversalMCPConnector,
         "slack": UniversalMCPConnector,

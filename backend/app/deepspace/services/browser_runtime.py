@@ -121,6 +121,11 @@ BROWSER_EXECUTABLE_NAMES: tuple[str, ...] = (
     "chromium-browser",
     "google-chrome-stable",
     "google-chrome",
+    "microsoft-edge-stable",
+    "microsoft-edge",
+    "msedge",
+    "brave-browser",
+    "brave",
     "chrome",
 )
 
@@ -128,8 +133,13 @@ BROWSER_EXECUTABLE_NAMES: tuple[str, ...] = (
 BROWSER_EXECUTABLE_PATHS: tuple[str, ...] = (
     "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
     "/Applications/Chromium.app/Contents/MacOS/Chromium",
+    "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+    "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
     "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
     "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe",
+    "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+    "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
+    "C:\\Program Files\\BraveSoftware\\Brave-Browser\\Application\\brave.exe",
 )
 
 #: The file the browser writes the port it listens on into.

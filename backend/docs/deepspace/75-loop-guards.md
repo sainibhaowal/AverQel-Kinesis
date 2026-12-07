@@ -1,4 +1,4 @@
-# 71. The loop guards
+# 75. The loop guards
 
 DeepSpace runs three separate protections against a turn that never ends: an
 advisory **repeat-tool reminder** that nudges the model out of an identical

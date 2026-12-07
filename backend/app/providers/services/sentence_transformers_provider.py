@@ -27,25 +27,10 @@ from app.providers.services.types import (
 class SentenceTransformersEmbeddingProvider:
     provider_name = "sentence-transformers"
     _SUPPORTED_EMBEDDING_MODELS: tuple[tuple[str, str, int], ...] = (
-        ("BAAI/bge-small-en-v1.5", "BGE Small English v1.5", 384),
-        ("sentence-transformers/all-MiniLM-L6-v2", "All MiniLM L6 v2", 384),
-        ("intfloat/multilingual-e5-small", "Multilingual E5 Small", 384),
-        ("BAAI/bge-base-en-v1.5", "BGE Base English v1.5", 768),
-        ("nomic-ai/nomic-embed-text-v1.5", "Nomic Embed Text v1.5", 768),
-        ("mixedbread-ai/mxbai-embed-large", "mxbai Embed Large", 1024),
-        ("Snowflake/snowflake-arctic-embed-m", "Snowflake Arctic Embed M", 768),
-        ("sentence-transformers/paraphrase-MiniLM-L3-v2", "Paraphrase MiniLM L3 v2", 384),
-        ("Alibaba-NLP/gte-small", "GTE Small", 384),
-        ("sentence-transformers/all-mpnet-base-2", "All MPNet Base v2", 768),
+        ("Qwen/Qwen3-Embedding-0.6B", "Qwen3 Embedding 0.6B (Local CPU)", 1024),
     )
     _SUPPORTED_RERANKER_MODELS: tuple[tuple[str, str], ...] = (
-        ("BAAI/bge-reranker-v2-m3", "BGE Reranker v2 M3"),
-        ("cross-encoder/ms-marco-MiniLM-L-12-v2", "MS MARCO MiniLM L12 v2"),
-        ("BAAI/bge-reranker-base", "BGE Reranker Base"),
-        ("BAAI/bge-reranker-large", "BGE Reranker Large"),
-        ("jinaai/jina-reranker-v2-base-multilingual", "Jina Reranker v2 Multilingual"),
-        ("mixedbread-ai/mxbai-rerank-base-v1", "mxbai Rerank Base v1"),
-        ("cross-encoder/ms-marco-TinyBERT-L-2-v2", "MS MARCO TinyBERT L2 v2"),
+        ("Qwen/Qwen3-Reranker-0.6B", "Qwen3 Reranker 0.6B (Local CPU)"),
     )
 
     def __init__(self, *, base_url: str | None = None, local_runtime: bool = False) -> None:
@@ -98,10 +83,15 @@ class SentenceTransformersEmbeddingProvider:
             from app.local_vector.services import load_local_embedding_model
 
             texts = list(request.texts)
-            if request.input_type == "query" and (
-                "e5" in request.model.lower() or "bge" in request.model.lower()
-            ):
-                texts = [f"query: {text}" for text in texts]
+            if request.input_type == "query":
+                if "qwen3-embedding" in request.model.lower():
+                    instruction = (
+                        "Instruct: Given a web search query, retrieve relevant passages "
+                        "that answer the query\nQuery: "
+                    )
+                    texts = [f"{instruction}{text}" for text in texts]
+                elif "e5" in request.model.lower() or "bge" in request.model.lower():
+                    texts = [f"query: {text}" for text in texts]
             model = load_local_embedding_model(request.model, self.settings)
             encoded = model.encode(
                 texts,
@@ -309,7 +299,11 @@ class SentenceTransformersEmbeddingProvider:
 
             model = load_local_reranker_model(request.model, self.settings)
             pairs = [(request.query, document) for document in request.documents]
-            raw_scores = model.predict(pairs, show_progress_bar=False)
+            raw_scores = model.predict(
+                pairs,
+                timeout_seconds=request.timeout_seconds,
+                show_progress_bar=False,
+            )
             scored = [
                 RerankResultItem(index=index, score=float(score))
                 for index, score in enumerate(raw_scores)
@@ -351,12 +345,9 @@ class SentenceTransformersEmbeddingProvider:
 
     @classmethod
     def _is_loadable_model_dir(cls, path: Path) -> bool:
-        if not path.is_dir() or not (path / "config.json").is_file():
-            return False
-        return any(
-            (path / filename).is_file()
-            for filename in ("model.safetensors", "pytorch_model.bin", "model.onnx")
-        )
+        from app.local_vector.onnx_runtime import is_onnx_model_dir_ready
+
+        return is_onnx_model_dir_ready(path)
 
     @classmethod
     def _local_model_exists(
@@ -392,7 +383,7 @@ class SentenceTransformersEmbeddingProvider:
                 latency_ms=int((time.perf_counter() - started) * 1000),
                 error_code="local_model_missing",
                 error_message_redacted=(
-                    "No local embedding or reranker model is installed yet. Download one from Hugging Face."
+                    "No supported local ONNX embedding or reranker model is installed yet."
                 ),
             )
         return HealthCheckResult(
@@ -434,7 +425,7 @@ class SentenceTransformersEmbeddingProvider:
                 status="healthy",
                 latency_ms=0,
                 metadata={
-                    "message": f"Downloaded {model_name} from Hugging Face",
+                    "message": f"Downloaded {model_name} for local ONNX inference",
                     "model_name": model_name,
                     "local_path": str(path),
                 },
@@ -445,7 +436,7 @@ class SentenceTransformersEmbeddingProvider:
                 status="healthy",
                 latency_ms=0,
                 metadata={
-                    "message": f"Downloaded {model_name} from Hugging Face",
+                    "message": f"Downloaded {model_name} for local ONNX inference",
                     "model_name": model_name,
                     "local_path": str(path),
                 },

@@ -152,7 +152,94 @@ CORE_RUNTIME_COMPONENTS: tuple[tuple[str, str, str], ...] = (
         "Plugin registry",
         "Discovers, validates, and scopes optional DeepSpace extensions.",
     ),
+    (
+        "desktop-os",
+        "Desktop OS bridge",
+        "Captures active monitor screenshots, reads/writes clipboard, launches apps/URLs, and lists open windows.",
+    ),
 )
+
+_NATIVE_TOOL_CATEGORY_RULES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    ("desktop_os", "Desktop OS", ("desktop_",)),
+    (
+        "files_search",
+        "Files & Search",
+        ("fs_", "patch", "workspace_diff", "office_"),
+    ),
+    (
+        "terminal_shell",
+        "Terminal & Shell",
+        ("terminal_", "user_terminal_", "shell_", "sandbox_", "job_"),
+    ),
+    ("browser_web", "Browser & Web", ("browser_", "web_", "url_")),
+    ("computer_use", "Computer Use", ("computer_",)),
+    (
+        "code_analysis",
+        "Code & Intelligence",
+        ("type_graph_", "averqel_inspect_", "worktree_", "load_workspace_dependencies"),
+    ),
+    (
+        "agents_workflow",
+        "Agents & Workflow",
+        (
+            "delegate_",
+            "spawn_",
+            "wait_",
+            "team_",
+            "workflow_",
+            "ralph_",
+            "goal_",
+            "plan_",
+            "todo_",
+            "schedule_",
+        ),
+    ),
+    ("media_vision", "Media & Vision", ("image_", "read_image", "media_", "generate_")),
+    (
+        "mcp_extensions",
+        "MCP & Extensions",
+        ("mcp_", "read_mcp_", "list_mcp_", "plugin_", "extension_", "skill_", "hook_"),
+    ),
+    (
+        "session_runtime",
+        "Session & Runtime",
+        ("session_", "spill_", "compact_", "ssh_", "instructions_"),
+    ),
+)
+
+_EXACT_TOOL_CATEGORIES: dict[str, tuple[str, str]] = {
+    "read": ("files_search", "Files & Search"),
+    "write": ("files_search", "Files & Search"),
+    "edit": ("files_search", "Files & Search"),
+    "delete": ("files_search", "Files & Search"),
+    "find": ("files_search", "Files & Search"),
+    "grep": ("files_search", "Files & Search"),
+    "glob": ("files_search", "Files & Search"),
+    "bash": ("terminal_shell", "Terminal & Shell"),
+    "pwsh": ("terminal_shell", "Terminal & Shell"),
+    "lsp": ("code_analysis", "Code & Intelligence"),
+    "analyze": ("code_analysis", "Code & Intelligence"),
+    "run_code": ("code_analysis", "Code & Intelligence"),
+    "list_agents": ("agents_workflow", "Agents & Workflow"),
+    "list_subagent_models": ("agents_workflow", "Agents & Workflow"),
+    "ask_user": ("agents_workflow", "Agents & Workflow"),
+    "present": ("agents_workflow", "Agents & Workflow"),
+    "runtime_discover": ("session_runtime", "Session & Runtime"),
+    "discover_tools": ("session_runtime", "Session & Runtime"),
+    "get_tool_result": ("session_runtime", "Session & Runtime"),
+    "file_reference": ("session_runtime", "Session & Runtime"),
+}
+
+
+def categorize_native_tool(name: str) -> tuple[str, str]:
+    """Return ``(category_id, category_label)`` for one DeepSpace native tool."""
+    exact = _EXACT_TOOL_CATEGORIES.get(name)
+    if exact is not None:
+        return exact
+    for category_id, label, prefixes in _NATIVE_TOOL_CATEGORY_RULES:
+        if any(name.startswith(prefix) for prefix in prefixes):
+            return category_id, label
+    return "session_runtime", "Session & Runtime"
 
 
 class PluginError(ValueError):
@@ -2587,6 +2674,39 @@ def plugin_runtime_summary(
         entry["available_in_presets"] = available_in[manifest.id]
 
     from app.deepspace.services.presets import COMPATIBILITY_TOOL_NAMES, native_tool_names
+    from app.deepspace.services.tools import NATIVE_TOOL_SPECS
+
+    native_catalogue: list[dict[str, Any]] = []
+    category_counts: dict[tuple[str, str], int] = {}
+    for spec in NATIVE_TOOL_SPECS:
+        cat_id, cat_label = categorize_native_tool(spec.name)
+        category_counts[(cat_id, cat_label)] = category_counts.get((cat_id, cat_label), 0) + 1
+        definition = getattr(spec, "definition", None)
+        description = ""
+        if isinstance(definition, dict):
+            fn = definition.get("function")
+            if isinstance(fn, dict):
+                description = str(fn.get("description") or "")
+        else:
+            fn = getattr(definition, "function", None)
+            description = str(getattr(fn, "description", "") or "")
+        native_catalogue.append(
+            {
+                "name": spec.name,
+                "description": description,
+                "mode": str(spec.mode),
+                "category_id": cat_id,
+                "category_label": cat_label,
+                "concurrency_safe": bool(spec.concurrency_safe),
+            }
+        )
+    native_catalogue.sort(key=lambda item: (item["category_label"], item["name"]))
+    native_tool_categories = [
+        {"id": cat_id, "label": cat_label, "count": count}
+        for (cat_id, cat_label), count in sorted(
+            category_counts.items(), key=lambda pair: pair[0][1]
+        )
+    ]
 
     registered_tool_names = sorted({tool.name for manifest in manifests for tool in manifest.tools})
     native_names = set(native_tool_names())
@@ -2597,6 +2717,7 @@ def plugin_runtime_summary(
         "enabled_extensions": sum(1 for entry in global_entries if entry["deployment_enabled"]),
         "tools": len(registered_tool_names),
         "native_tools": len(registered_tools & native_names),
+        "all_native_tools": len(native_catalogue),
         "compatibility_tools": len(registered_tools & compatibility_names),
         "extension_tools": len(registered_tools - native_names - compatibility_names),
     }
@@ -2611,6 +2732,8 @@ def plugin_runtime_summary(
             {"id": component_id, "name": name, "description": description}
             for component_id, name, description in CORE_RUNTIME_COMPONENTS
         ],
+        "native_tools_catalogue": native_catalogue,
+        "native_tool_categories": native_tool_categories,
         "counts": counts,
         "default_preset": selected_default,
         "plugins_enabled": deployment_plugins_enabled,

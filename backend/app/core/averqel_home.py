@@ -215,6 +215,13 @@ def averqel_rerankers_path() -> Path:
     return path
 
 
+def averqel_ocr_models_path() -> Path:
+    """Return the app-owned directory for RapidOCR ONNX models."""
+    path = get_averqel_home() / "models" / "ocr" / "ppocrv5"
+    path.mkdir(parents=True, exist_ok=True)
+    return path
+
+
 def sqlite_url(name: str = "knowledge.db") -> str:
     """Return a SQLite connection URL inside ``.averqel-harness/db/``.
 

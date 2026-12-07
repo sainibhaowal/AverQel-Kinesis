@@ -1155,6 +1155,17 @@ class Settings(BaseSettings):
             ".csv",
             ".tsv",
             ".ipynb",
+            ".epub",
+            ".mbox",
+            ".mp3",
+            ".wav",
+            ".ogg",
+            ".m4a",
+            ".flac",
+            ".webm",
+            ".aac",
+            ".opus",
+            ".wma",
         ]
     )
 
@@ -1169,8 +1180,8 @@ class Settings(BaseSettings):
     # -----------------------------------------------------------------------
 
     ocr_enabled: bool = True
-    ocr_engine: Literal["paddleocr"] = "paddleocr"
-    ocr_device: Literal["cpu", "gpu"] = "cpu"
+    ocr_engine: Literal["paddleocr", "rapidocr"] = "rapidocr"
+    ocr_device: Literal["cpu"] = "cpu"
     ocr_enable_mkldnn: bool = False
     ocr_timeout_seconds: int = 20
     ocr_max_pages: int = 200
@@ -1215,7 +1226,7 @@ class Settings(BaseSettings):
         "embeddings_only"
     )
 
-    embedding_dimension: int = 384
+    embedding_dimension: int = 1024
     embedding_provider: Literal[
         "local-deterministic",
         "sentence-transformers",
@@ -1230,8 +1241,8 @@ class Settings(BaseSettings):
         "vllm",
         "lmstudio",
         "custom",
-    ] = "local-deterministic"
-    embedding_model: str = "intfloat/multilingual-e5-small"
+    ] = "sentence-transformers"
+    embedding_model: str = "Qwen/Qwen3-Embedding-0.6B"
     embedding_batch_size: int = 32
     embedding_normalize: bool = True
     embedding_timeout_seconds: int = 8
@@ -1249,7 +1260,7 @@ class Settings(BaseSettings):
     reranking_provider: Literal["disabled", "sentence-transformers", "cohere"] = (
         "sentence-transformers"
     )
-    reranking_model: str = "BAAI/bge-reranker-v2-m3"
+    reranking_model: str = "Qwen/Qwen3-Reranker-0.6B"
     reranking_timeout_seconds: int = 8
     reranking_top_k_retrieve: int = 12
     reranking_top_k_rerank: int = 8
@@ -1260,7 +1271,7 @@ class Settings(BaseSettings):
     # Local Vector Search (sqlite-vec + FTS5)
     # -----------------------------------------------------------------------
     local_vector_enabled: bool = True
-    local_vector_dimension: int = 384
+    local_vector_dimension: int = 1024
     local_vector_db_path: str | None = None  # defaults inside ~/.averqel-harness/db
     sqlite_vec_extension_path: str | None = None  # auto-detect if None
 

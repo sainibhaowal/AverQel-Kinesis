@@ -459,6 +459,18 @@ class _EventsMixin:
                 after=collect_snapshot_files(Path(root)),
                 root=Path(root),
             )
+            assistant_msg = getattr(state, "assistant_message", None)
+            if assistant_msg is not None and getattr(assistant_msg, "id", None) is not None:
+                from app.deepspace.services.turn_snapshots import TurnSnapshotService
+
+                TurnSnapshotService().capture_message_snapshot(
+                    tenant_id=state.auth.tenant_id,
+                    conversation_id=state.conversation_id,
+                    message_id=assistant_msg.id,
+                    workspace_root=Path(root),
+                    role="assistant",
+                    turn=int(getattr(state, "turn_number", 0) or 0),
+                )
         except Exception:  # noqa: BLE001
             logger.debug("The turn's changed files could not be recorded.", exc_info=True)
 
