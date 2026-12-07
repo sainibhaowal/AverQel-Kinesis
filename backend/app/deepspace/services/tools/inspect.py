@@ -186,6 +186,22 @@ def _capabilities() -> list[Capability]:
                 "schedule_delete",
             ),
         ),
+        Capability(
+            name="desktop_os",
+            kind="desktop-os",
+            description=(
+                "Cross-platform AverQel Desktop OS tools for active-monitor screenshots, "
+                "clipboard read/write, safe app/URL launching, and open window listing."
+            ),
+            tools=(
+                "desktop_screenshot",
+                "desktop_read_clipboard",
+                "desktop_write_clipboard",
+                "desktop_open_app",
+                "desktop_open_url",
+                "desktop_list_windows",
+            ),
+        ),
     ]
 
 
@@ -383,6 +399,12 @@ def _schedule_detail(context: ToolContext) -> tuple[dict[str, Any], dict[str, An
     return settings, {"schedule_count": count}
 
 
+def _desktop_os_detail(context: ToolContext) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Return the settings and availability state of the Desktop OS tools."""
+    enabled = bool(getattr(context.settings, "deepspace_desktop_tools_enabled", True))
+    return {"deepspace_desktop_tools_enabled": enabled}, {"enabled": enabled}
+
+
 #: The detail each capability answers with.
 _CAPABILITY_DETAIL: dict[str, Any] = {
     "plugins": _plugin_detail,
@@ -392,6 +414,7 @@ _CAPABILITY_DETAIL: dict[str, Any] = {
     "providers": _provider_detail,
     "terminal": _terminal_detail,
     "schedule": _schedule_detail,
+    "desktop_os": _desktop_os_detail,
 }
 
 
