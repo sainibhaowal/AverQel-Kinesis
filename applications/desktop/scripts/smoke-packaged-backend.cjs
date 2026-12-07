@@ -124,8 +124,8 @@ async function main() {
     const paths = Object.keys(openApi.paths ?? {});
     for (const requiredPath of [
       "/api/v1/health/ready",
-      "/api/v1/providers/embeddings/hub",
-      "/api/v1/providers/rerankers/hub",
+      "/api/v1/providers/catalog/supported-types",
+      "/api/v1/deepspace/chats/plugins",
     ]) {
       assert.ok(paths.includes(requiredPath), `Frozen API omitted ${requiredPath}`);
     }
@@ -140,7 +140,7 @@ async function main() {
     );
 
     process.stdout.write(
-      `Packaged backend smoke passed (${process.platform}/${process.arch}): live=${live.status}, ready=${ready.status}, Hugging Face embedding/reranker routes present.\n`,
+      `Packaged backend smoke passed (${process.platform}/${process.arch}): live=${live.status}, ready=${ready.status}, provider catalog and DeepSpace plugin routes present.\n`,
     );
   } catch (error) {
     process.stderr.write(`${error.stack ?? error}\n`);
