@@ -9,6 +9,7 @@ __pycache__/
 .env
 .env.*
 .coverage
+.coverage.*
 htmlcov/
 backend/data/
 # Local-only standalone DeepSpace E2E scripts (kept on disk, not versioned).
@@ -116,4 +117,3 @@ backend/pytest-of-*
 backend/dist/
 
 backend/.venv/
-opencode-2.4.1

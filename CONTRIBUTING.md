@@ -153,15 +153,18 @@ ordinary pull request merge.
 
 After a merge, a maintainer may run **Actions → Source semantic release** on
 `main`. Use `preview` to inspect the next version; use `publish` to create a
-source-only GitHub Release with a `v0.3.PATCH` tag, categorized merged PRs,
-GitHub-generated ZIP/tarball, and a downloadable per-version Markdown
+source-only GitHub Release with the next shared `vMAJOR.MINOR.PATCH` tag,
+categorized merged PRs, GitHub-generated ZIP/tarball, and a downloadable
+per-version Markdown
 changelog. Publishing also opens a changelog pull request for the protected
-`main` branch; review and merge that PR to update `CHANGELOGS/`. The first
-source release establishes `v0.3.0`; later
-release-worthy Conventional Commits increment only the patch number, including
-features and breaking changes. This project keeps source releases on the
-`v0.3.x` line. Docs-only and maintenance-only changes do not create a release.
-These tags do not build desktop installers. See
+`main` branch containing `CHANGELOGS/vX.Y.Z.md` and the updated changelog
+index; review and merge that PR to save the version files to `CHANGELOGS/`.
+Release-worthy Conventional Commits increment the patch number, including
+features and breaking changes. Docs-only and maintenance-only changes do not
+create a release.
+Source publishing does not automatically build desktop installers. To add them
+to that same release, run **Desktop build and release** on `main`, enter the
+published tag, and keep both target selections on `all`. See
 [.github/RELEASE_SECURITY.md](.github/RELEASE_SECURITY.md).
 
 For generated changelog pull requests to work, repository settings must allow

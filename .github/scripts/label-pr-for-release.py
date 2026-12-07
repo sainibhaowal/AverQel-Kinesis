@@ -12,22 +12,38 @@ from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 
-TITLE_RE = re.compile(r"^(?P<type>[a-z][a-z0-9-]*)(?:\((?P<scope>[^()]+)\))?(?P<breaking>!)?:\s+\S.*$")
+TITLE_RE = re.compile(
+    r"^(?P<type>[a-z][a-z0-9-]*)(?:\((?P<scope>[^()]+)\))?(?P<breaking>!)?:\s+\S.*$"
+)
 MANAGED_PREFIX = "release:"
 LABELS = {
-    "release:breaking": ("b60205", "Contains a breaking API, behavior, or compatibility change."),
+    "release:breaking": (
+        "b60205",
+        "Contains a breaking API, behavior, or compatibility change.",
+    ),
     "release:highlight": ("5319e7", "Selected as a release highlight by a maintainer."),
     "release:feature": ("1d76db", "Adds a user-visible capability."),
+    "release:removed": ("b60205", "Removes a user-visible capability or behavior."),
+    "release:deprecated": (
+        "fbca04",
+        "Deprecates a capability before a planned removal.",
+    ),
     "release:improvement": ("0e8a16", "Improves an existing user-visible capability."),
     "release:bug-fix": ("d73a4a", "Fixes user-visible incorrect or failing behavior."),
-    "release:security": ("b60205", "Changes security behavior or fixes a security issue."),
+    "release:security": (
+        "b60205",
+        "Changes security behavior or fixes a security issue.",
+    ),
     "release:performance": ("fbca04", "Improves performance or resource use."),
     "release:documentation": ("0075ca", "Changes user or developer documentation."),
     "release:dependencies": ("0366d6", "Updates or changes dependencies."),
     "release:build": ("c5def5", "Changes build, release, or CI delivery behavior."),
     "release:maintenance": ("ededed", "Internal maintenance, tests, or refactoring."),
     "release:other": ("cfd3d7", "Release change that does not match another category."),
-    "skip-changelog": ("ededed", "Exclude this internal-only pull request from public release notes."),
+    "skip-changelog": (
+        "ededed",
+        "Exclude this internal-only pull request from public release notes.",
+    ),
 }
 
 
@@ -40,6 +56,10 @@ def category_labels(title: str, body: str = "") -> list[str]:
     mapping = {
         "feat": "release:feature",
         "feature": "release:feature",
+        "remove": "release:removed",
+        "removed": "release:removed",
+        "deprecate": "release:deprecated",
+        "deprecated": "release:deprecated",
         "enhancement": "release:improvement",
         "improvement": "release:improvement",
         "fix": "release:bug-fix",
@@ -56,7 +76,9 @@ def category_labels(title: str, body: str = "") -> list[str]:
         "style": "release:maintenance",
         "revert": "release:other",
     }
-    if kind in {"deps", "dependency", "dependencies"} or re.search(r"(^|[-_])deps?($|[-_])", scope):
+    if kind in {"deps", "dependency", "dependencies"} or re.search(
+        r"(^|[-_])deps?($|[-_])", scope
+    ):
         label = "release:dependencies"
     else:
         label = mapping.get(kind, "release:other")
@@ -85,12 +107,16 @@ def api_request(url: str, token: str, method: str = "GET", payload: dict | None 
     )
     try:
         with urlopen(request, timeout=20) as response:
-            return json.loads(response.read().decode()) if response.status != 204 else None
+            return (
+                json.loads(response.read().decode()) if response.status != 204 else None
+            )
     except HTTPError as exc:
         if exc.code == 404:
             return None
         detail = exc.read().decode(errors="replace")
-        raise RuntimeError(f"GitHub API {method} {url} failed with {exc.code}: {detail}") from exc
+        raise RuntimeError(
+            f"GitHub API {method} {url} failed with {exc.code}: {detail}"
+        ) from exc
 
 
 def reconcile_labels(
@@ -112,11 +138,22 @@ def reconcile_labels(
         if name in names:
             continue
         color, description = LABELS[name]
-        api_request(f"{base}/labels", token, "POST", {"name": name, "color": color, "description": description})
+        api_request(
+            f"{base}/labels",
+            token,
+            "POST",
+            {"name": name, "color": color, "description": description},
+        )
 
     for old in current_labels:
-        if old.startswith(MANAGED_PREFIX) and old not in desired and old != "release:highlight":
-            api_request(f"{base}/issues/{number}/labels/{quote(old, safe='')}", token, "DELETE")
+        if (
+            old.startswith(MANAGED_PREFIX)
+            and old not in desired
+            and old != "release:highlight"
+        ):
+            api_request(
+                f"{base}/issues/{number}/labels/{quote(old, safe='')}", token, "DELETE"
+            )
     api_request(f"{base}/issues/{number}/labels", token, "POST", {"labels": desired})
     return desired
 
@@ -127,7 +164,9 @@ def main() -> None:
     token = os.environ.get("GITHUB_TOKEN")
     api_url = os.environ.get("GITHUB_API_URL", "https://api.github.com")
     if not event_path or not repository or not token:
-        raise SystemExit("GITHUB_EVENT_PATH, GITHUB_REPOSITORY, and GITHUB_TOKEN are required")
+        raise SystemExit(
+            "GITHUB_EVENT_PATH, GITHUB_REPOSITORY, and GITHUB_TOKEN are required"
+        )
     event = json.loads(open(event_path, encoding="utf-8").read())
     pr = event.get("pull_request") or {}
     number = pr.get("number")

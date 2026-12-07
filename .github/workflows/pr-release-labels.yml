@@ -9,7 +9,10 @@ on:
       - edited
       - reopened
       - synchronize
+      - ready_for_review
       - closed
+      - labeled
+      - unlabeled
 
 permissions:
   contents: read
@@ -36,3 +39,51 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: python .github/scripts/label-pr-for-release.py
+
+  generate-changelog:
+    name: Generate the PR changelog record
+    if: github.event.action != 'closed' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: read
+    steps:
+      - name: Check out trusted base-branch automation
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+
+      - name: Create or refresh the PR changelog record
+        id: entry
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_API_URL: ${{ github.api_url }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: python .github/scripts/generate-pr-changelog.py
+
+      - name: Run CI against the changelog-updated PR commit
+        if: steps.entry.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+          SOURCE_HEAD_SHA: ${{ steps.entry.outputs.source_head_sha }}
+        run: |
+          set -euo pipefail
+          gh workflow run .github/workflows/ci.yml \
+            --ref "$HEAD_BRANCH" \
+            --field "pull_request_number=${PR_NUMBER}" \
+            --field "changelog_source_sha=${SOURCE_HEAD_SHA}"
+
+  fork-branch-not-supported:
+    name: Changelog automation needs an in-repository branch
+    if: github.event.action != 'closed' && github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Explain the branch permission requirement
+        run: |
+          echo "::error::Automatic changelog generation needs a branch in the base repository. GitHub does not grant this workflow permission to commit to a fork branch."
+          exit 1

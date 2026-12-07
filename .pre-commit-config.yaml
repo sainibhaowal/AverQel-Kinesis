@@ -109,6 +109,14 @@ repos:
         types_or: [ts, tsx, javascript, jsx, json, css, scss, markdown]
         files: ^frontend/
 
+      - id: desktop-electron-tests
+        name: desktop electron unit tests
+        entry: bash -c "node --test applications/desktop/tests/auto-updater.test.cjs applications/desktop/tests/deep-links.test.cjs applications/desktop/tests/notifications.test.cjs applications/desktop/tests/desktop-tools.test.cjs"
+        language: system
+        stages: [pre-commit]
+        files: ^applications/desktop/(electron|tests)/
+        pass_filenames: false
+
   # --- locally reproducible pull-request CI before every push ----------------
   - repo: local
     hooks:

@@ -8,9 +8,19 @@ on:
     branches:
       - main
   workflow_dispatch:
+    inputs:
+      pull_request_number:
+        description: PR number when CI is dispatched for an automatically updated PR changelog
+        required: false
+        type: string
+      changelog_source_sha:
+        description: Latest non-automation PR commit represented by its generated changelog
+        required: false
+        type: string
 
 permissions:
   contents: read
+  pull-requests: read
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -19,7 +29,7 @@ concurrency:
 jobs:
   pull-request-title:
     name: Pull request title
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.pull_request_number != '')
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -31,7 +41,49 @@ jobs:
       - name: Validate Conventional Commit title for versioning and release notes
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
-        run: bash .github/scripts/validate-conventional-pr-title.sh "$PR_TITLE"
+          PR_NUMBER: ${{ inputs.pull_request_number }}
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          title="$PR_TITLE"
+          if [[ -z "$title" && -n "$PR_NUMBER" ]]; then
+            title="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq .title)"
+          fi
+          bash .github/scripts/validate-conventional-pr-title.sh "$title"
+
+  pull-request-changelog:
+    name: Pull request changelog
+    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.pull_request_number != '')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out tested pull request commit
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Require the generated pull request record
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pull_request_number }}
+          PR_SOURCE_SHA: ${{ github.event.pull_request.head.sha || inputs.changelog_source_sha }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == pull_request ]]; then
+            base_workflow="$(gh api "repos/${GITHUB_REPOSITORY}/contents/.github/workflows/pr-release-labels.yml" --field "ref=${PR_BASE_SHA}" --jq .content | tr -d '\n' | base64 --decode)"
+            if ! grep -Fq 'Generate the PR changelog record' <<< "$base_workflow"; then
+              echo "The base branch does not have automatic PR changelog generation yet; allowing the workflow setup PR to bootstrap it."
+              exit 0
+            fi
+          fi
+          python .github/scripts/validate-pr-changelog.py \
+            --pr-number "$PR_NUMBER" \
+            --source-sha "$PR_SOURCE_SHA" \
+            --commit "$GITHUB_SHA"
 
   workflow-lint:
     name: Workflow lint
@@ -366,6 +418,7 @@ jobs:
     if: always()
     needs:
       - pull-request-title
+      - pull-request-changelog
       - workflow-lint
       - backend
       - frontend
@@ -381,6 +434,7 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           PR_TITLE: ${{ needs.pull-request-title.result }}
+          PR_CHANGELOG: ${{ needs.pull-request-changelog.result }}
           WORKFLOW_LINT: ${{ needs.workflow-lint.result }}
           BACKEND: ${{ needs.backend.result }}
           FRONTEND: ${{ needs.frontend.result }}
@@ -394,6 +448,7 @@ jobs:
           failed=0
           for check in \
             "pull-request-title:$PR_TITLE" \
+            "pull-request-changelog:$PR_CHANGELOG" \
             "workflow-lint:$WORKFLOW_LINT" \
             "backend:$BACKEND" \
             "frontend:$FRONTEND" \
@@ -406,6 +461,9 @@ jobs:
             name="${check%%:*}"
             result="${check#*:}"
             if [[ "$name" == pull-request-title && "$EVENT_NAME" != pull_request && "$result" == skipped ]]; then
+              continue
+            fi
+            if [[ "$name" == pull-request-changelog && "$EVENT_NAME" != pull_request && "$result" == skipped ]]; then
               continue
             fi
             if [[ "$name" == dependency-review* && "$result" == skipped ]]; then

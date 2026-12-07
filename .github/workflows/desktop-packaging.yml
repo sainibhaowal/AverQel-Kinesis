@@ -26,12 +26,17 @@ on:
           - all
           - x64
           - arm64
+      release_tag:
+        description: Existing source release tag to attach the signed desktop installers to; leave empty for build artifacts only
+        type: string
+        required: false
+        default: ""
 
 permissions:
   contents: read
 
 concurrency:
-  group: desktop-build-${{ github.ref }}
+  group: desktop-build-${{ inputs.release_tag || github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -41,6 +46,9 @@ jobs:
     timeout-minutes: 5
     outputs:
       matrix: ${{ steps.targets.outputs.matrix }}
+      release_tag: ${{ steps.validate-inputs.outputs.release_tag }}
+      release_sha: ${{ steps.validate-inputs.outputs.release_sha }}
+      publish_release: ${{ steps.validate-inputs.outputs.publish_release }}
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -56,10 +64,15 @@ jobs:
           ARCH: ${{ inputs.arch }}
         run: python .github/scripts/select-desktop-build-matrix.py
 
-      - name: Validate package scripts, lockfiles, tag, and release credentials
+      - name: Validate package scripts, lockfiles, release target, and credentials
+        id: validate-inputs
         env:
           EVENT_NAME: ${{ github.event_name }}
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.release_tag }}
+          PLATFORM: ${{ inputs.platform }}
+          ARCH: ${{ inputs.arch }}
+          GH_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
@@ -97,8 +110,12 @@ jobs:
           if missing_lockfiles:
               raise SystemExit(f"Missing frozen lockfiles: {', '.join(missing_lockfiles)}")
 
-          if os.environ["EVENT_NAME"] == "push":
-              tag = os.environ["RELEASE_TAG"]
+          event_name = os.environ["EVENT_NAME"]
+          tag = os.environ.get("RELEASE_TAG", "")
+          publish_release = event_name == "push" or bool(tag)
+          target_sha = os.environ["GITHUB_SHA"]
+
+          if publish_release:
               if not re.fullmatch(r"v\d+\.\d+\.\d+", tag):
                   raise SystemExit("Release tags must use the stable vMAJOR.MINOR.PATCH format.")
               if not re.fullmatch(r"v[1-9]\d*\.\d+\.\d+", tag):
@@ -108,13 +125,28 @@ jobs:
 
               import subprocess
 
+              if event_name == "workflow_dispatch":
+                  if os.environ.get("GITHUB_REF") != "refs/heads/main":
+                      raise SystemExit("Publishing to an existing release must be dispatched from protected main.")
+                  if os.environ.get("PLATFORM") != "all" or os.environ.get("ARCH") != "all":
+                      raise SystemExit("Publishing to an existing release requires platform=all and arch=all.")
+                  result = subprocess.run(
+                      ["python", ".github/scripts/validate-desktop-release-target.py", tag, os.environ["GITHUB_REPOSITORY"]],
+                      check=False,
+                      capture_output=True,
+                      text=True,
+                  )
+                  if result.returncode:
+                      raise SystemExit(result.stderr.strip() or result.stdout.strip())
+                  target_sha = result.stdout.strip()
+
               if subprocess.run(
                   ["git", "show-ref", "--verify", "--quiet", "refs/remotes/origin/main"],
                   check=False,
               ).returncode != 0:
                   raise SystemExit("The complete checkout must include origin/main for release provenance validation.")
               reachable = subprocess.run(
-                  ["git", "merge-base", "--is-ancestor", os.environ["GITHUB_SHA"], "origin/main"],
+                  ["git", "merge-base", "--is-ancestor", target_sha, "origin/main"],
                   check=False,
               )
               if reachable.returncode != 0:
@@ -135,6 +167,11 @@ jobs:
                       "Configure these Actions secrets before publishing a signed release: "
                       + ", ".join(missing_credentials)
                   )
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write(f"release_tag={tag if publish_release else ''}\n")
+              output.write(f"release_sha={target_sha}\n")
+              output.write(f"publish_release={str(publish_release).lower()}\n")
           PY
 
   build:
@@ -150,12 +187,15 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
         with:
+          ref: ${{ needs.validate.outputs.release_tag || github.ref }}
           persist-credentials: false
 
       - name: Stamp desktop package version from release tag
-        if: github.event_name == 'push'
+        if: needs.validate.outputs.publish_release == 'true'
+        env:
+          RELEASE_TAG: ${{ needs.validate.outputs.release_tag }}
         shell: bash
-        run: node .github/scripts/stamp-desktop-version.mjs "${GITHUB_REF_NAME#v}"
+        run: node .github/scripts/stamp-desktop-version.mjs "${RELEASE_TAG#v}"
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v4
@@ -219,11 +259,11 @@ jobs:
       - name: Build installer
         run: pnpm --dir applications/desktop ${{ matrix.build_script }}
         env:
-          CSC_IDENTITY_AUTO_DISCOVERY: ${{ github.event_name == 'push' && 'true' || 'false' }}
-          CSC_LINK: ${{ github.event_name == 'push' && matrix.platform == 'macos' && secrets.MACOS_CSC_LINK || '' }}
-          CSC_KEY_PASSWORD: ${{ github.event_name == 'push' && matrix.platform == 'macos' && secrets.MACOS_CSC_KEY_PASSWORD || '' }}
-          WIN_CSC_LINK: ${{ github.event_name == 'push' && matrix.platform == 'windows' && secrets.WINDOWS_CSC_LINK || '' }}
-          WIN_CSC_KEY_PASSWORD: ${{ github.event_name == 'push' && matrix.platform == 'windows' && secrets.WINDOWS_CSC_KEY_PASSWORD || '' }}
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ needs.validate.outputs.publish_release == 'true' && 'true' || 'false' }}
+          CSC_LINK: ${{ needs.validate.outputs.publish_release == 'true' && matrix.platform == 'macos' && secrets.MACOS_CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ needs.validate.outputs.publish_release == 'true' && matrix.platform == 'macos' && secrets.MACOS_CSC_KEY_PASSWORD || '' }}
+          WIN_CSC_LINK: ${{ needs.validate.outputs.publish_release == 'true' && matrix.platform == 'windows' && secrets.WINDOWS_CSC_LINK || '' }}
+          WIN_CSC_KEY_PASSWORD: ${{ needs.validate.outputs.publish_release == 'true' && matrix.platform == 'windows' && secrets.WINDOWS_CSC_KEY_PASSWORD || '' }}
 
       - name: Verify packaged DeepSpace runtime manifest
         working-directory: backend
@@ -289,6 +329,7 @@ jobs:
         shell: pwsh
         run: |
           $release = Join-Path $env:GITHUB_WORKSPACE "applications/desktop/release"
+          $isReleaseBuild = "${{ needs.validate.outputs.publish_release }}" -eq "true"
           $extensions = switch ("${{ matrix.platform }}") {
             "linux" { @(".deb", ".rpm", ".AppImage") }
             "windows" { @(".exe") }
@@ -303,11 +344,11 @@ jobs:
             if ($matches[0].Length -le 0) { throw "Package is empty: $($matches[0].FullName)" }
           }
 
-          if ($env:GITHUB_EVENT_NAME -eq "push" -and "${{ matrix.platform }}" -eq "linux" -and "${{ matrix.arch }}" -eq "x64") {
+          if ($isReleaseBuild -and "${{ matrix.platform }}" -eq "linux" -and "${{ matrix.arch }}" -eq "x64") {
             $deb = Get-ChildItem -LiteralPath $release -Filter "*.deb" -File
             Move-Item -LiteralPath $deb.FullName -Destination (Join-Path $release "AverQel-linux-amd64.deb") -Force
           }
-          if ($env:GITHUB_EVENT_NAME -eq "push" -and "${{ matrix.platform }}" -eq "windows" -and "${{ matrix.arch }}" -eq "x64") {
+          if ($isReleaseBuild -and "${{ matrix.platform }}" -eq "windows" -and "${{ matrix.arch }}" -eq "x64") {
             $installer = Get-ChildItem -LiteralPath $release -Filter "*.exe" -File
             Move-Item -LiteralPath $installer.FullName -Destination (Join-Path $release "AverQel-windows-x64.exe") -Force
             $signature = Get-AuthenticodeSignature -LiteralPath (Join-Path $release "AverQel-windows-x64.exe")
@@ -315,7 +356,7 @@ jobs:
           }
 
       - name: Notarize and validate macOS release package
-        if: github.event_name == 'push' && matrix.platform == 'macos'
+        if: needs.validate.outputs.publish_release == 'true' && matrix.platform == 'macos'
         shell: pwsh
         env:
           APPLE_ID: ${{ secrets.APPLE_ID }}
@@ -411,6 +452,11 @@ jobs:
             --repository "$GITHUB_REPOSITORY" \
             --target-sha "$GITHUB_SHA" \
             --previous-tag "$previous_tag"
+          python .github/scripts/backfill-pr-changelog-records.py \
+            --repository "$GITHUB_REPOSITORY" \
+            --target-sha "$GITHUB_SHA" \
+            --previous-tag "$previous_tag" \
+            --output-dir release-output/pr-notes
           args=(
             --method POST
             "repos/${GITHUB_REPOSITORY}/releases/generate-notes"
@@ -457,6 +503,7 @@ jobs:
             --previous-tag "$(cat release-output/previous-tag.txt)" \
             --release-date "$(cat release-output/release-date.txt)" \
             --generated-notes release-output/generated-notes.md \
+            --pr-notes-dir release-output/pr-notes \
             --changelog-output "release-output/CHANGELOG-${GITHUB_REF_NAME}.md" \
             --release-body-output release-output/release-body.md \
             --index release-output/CHANGELOG.md
@@ -494,6 +541,7 @@ jobs:
             --previous-tag "$(cat release-output/previous-tag.txt)" \
             --release-date "$(cat release-output/release-date.txt)" \
             --generated-notes release-output/generated-notes.md \
+            --pr-notes-dir release-output/pr-notes \
             --changelog-output "main-checkout/CHANGELOGS/${GITHUB_REF_NAME}.md" \
             --release-body-output "$RUNNER_TEMP/release-body.md" \
             --index main-checkout/CHANGELOGS/CHANGELOG.md
@@ -546,5 +594,91 @@ jobs:
             if [[ -n "$PR_URL" ]]; then
               echo "- **Versioned changelog PR:** $PR_URL"
               echo "- **Main branch:** The changelog change is submitted through review; the workflow does not write directly to protected main."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  attach-to-existing-source-release:
+    name: Attach desktop installers to the source release
+    if: github.event_name == 'workflow_dispatch' && needs.validate.outputs.publish_release == 'true'
+    needs: [validate, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified installer artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: AverQel-Kinesis-*
+          path: artifacts
+          merge-multiple: true
+
+      - name: Check out the release tooling
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Create checksummed desktop release manifest
+        env:
+          RELEASE_TAG: ${{ needs.validate.outputs.release_tag }}
+          RELEASE_SHA: ${{ needs.validate.outputs.release_sha }}
+        run: |
+          python .github/scripts/create-release-manifest.py \
+            --version "$RELEASE_TAG" \
+            --git-sha "$RELEASE_SHA" \
+            --asset-dir artifacts \
+            --base-url "https://github.com/${GITHUB_REPOSITORY}/releases/download/${RELEASE_TAG}" \
+            --output artifacts/release-manifest.json
+
+      - name: Prepare release notes with desktop download details
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.validate.outputs.release_tag }}
+        run: |
+          set -euo pipefail
+          gh release view "$RELEASE_TAG" --json body --jq .body > "$RUNNER_TEMP/source-release-body.md"
+          python .github/scripts/mark-desktop-release-published.py \
+            --input "$RUNNER_TEMP/source-release-body.md" \
+            --output "$RUNNER_TEMP/release-body-with-desktop.md"
+
+      - name: Attach installers and checksums to the existing release
+        id: upload-assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.validate.outputs.release_tag }}
+        run: gh release upload "$RELEASE_TAG" artifacts/*
+
+      - name: Update the existing release page
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.validate.outputs.release_tag }}
+        run: |
+          gh release edit "$RELEASE_TAG" \
+            --title "AverQel Kinesis $RELEASE_TAG" \
+            --notes-file "$RUNNER_TEMP/release-body-with-desktop.md" \
+            --latest
+
+      - name: Summarize desktop release attachment
+        if: always()
+        env:
+          JOB_STATUS: ${{ job.status }}
+          RELEASE_TAG: ${{ needs.validate.outputs.release_tag }}
+          UPLOAD_STATUS: ${{ steps.upload-assets.outcome }}
+        run: |
+          {
+            if [[ "$JOB_STATUS" == success ]]; then
+              echo "## Desktop installers attached"
+              echo
+              echo "- **Release:** https://github.com/${GITHUB_REPOSITORY}/releases/tag/${RELEASE_TAG}"
+              echo "- Verified installers and release-manifest.json are attached to the existing version release."
+            else
+              echo "## Desktop release attachment did not complete"
+              echo
+              if [[ "$UPLOAD_STATUS" == failure ]]; then
+                echo "- Asset upload failed. Inspect the release page for any partially uploaded files before retrying."
+              else
+                echo "- Check the failed job step; no complete desktop release attachment is confirmed."
+              fi
             fi
           } >> "$GITHUB_STEP_SUMMARY"

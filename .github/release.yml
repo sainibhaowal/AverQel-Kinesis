@@ -6,6 +6,20 @@ changelog:
     - title: Breaking Changes
       labels:
         - release:breaking
+    - title: Removed
+      labels:
+        - release:removed
+      exclude:
+        labels:
+          - release:breaking
+          - release:highlight
+    - title: Deprecations
+      labels:
+        - release:deprecated
+      exclude:
+        labels:
+          - release:breaking
+          - release:highlight
     - title: Highlights
       labels:
         - release:highlight
@@ -19,6 +33,8 @@ changelog:
         labels:
           - release:breaking
           - release:highlight
+          - release:removed
+          - release:deprecated
     - title: Improvements
       labels:
         - release:improvement
@@ -26,6 +42,8 @@ changelog:
         labels:
           - release:breaking
           - release:highlight
+          - release:removed
+          - release:deprecated
     - title: Bug Fixes
       labels:
         - release:bug-fix
@@ -33,6 +51,8 @@ changelog:
         labels:
           - release:breaking
           - release:highlight
+          - release:removed
+          - release:deprecated
     - title: Security
       labels:
         - release:security
@@ -40,6 +60,8 @@ changelog:
         labels:
           - release:breaking
           - release:highlight
+          - release:removed
+          - release:deprecated
     - title: Performance
       labels:
         - release:performance
@@ -47,6 +69,8 @@ changelog:
         labels:
           - release:breaking
           - release:highlight
+          - release:removed
+          - release:deprecated
     - title: Documentation
       labels:
         - release:documentation
@@ -54,6 +78,8 @@ changelog:
         labels:
           - release:breaking
           - release:highlight
+          - release:removed
+          - release:deprecated
     - title: Dependencies
       labels:
         - release:dependencies
@@ -61,6 +87,8 @@ changelog:
         labels:
           - release:breaking
           - release:highlight
+          - release:removed
+          - release:deprecated
     - title: Build and Release
       labels:
         - release:build
@@ -68,6 +96,8 @@ changelog:
         labels:
           - release:breaking
           - release:highlight
+          - release:removed
+          - release:deprecated
     - title: Maintenance
       labels:
         - release:maintenance
@@ -75,6 +105,8 @@ changelog:
         labels:
           - release:breaking
           - release:highlight
+          - release:removed
+          - release:deprecated
     - title: Other Changes
       labels:
         - "*"
@@ -82,3 +114,5 @@ changelog:
         labels:
           - release:breaking
           - release:highlight
+          - release:removed
+          - release:deprecated

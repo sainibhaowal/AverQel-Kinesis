@@ -24,13 +24,17 @@ class ReleaseLabelTests(unittest.TestCase):
 
     def test_body_breaking_change_is_classified(self):
         self.assertEqual(
-            module.category_labels("fix(auth): rotate tokens", "BREAKING CHANGE: old tokens expire"),
+            module.category_labels(
+                "fix(auth): rotate tokens", "BREAKING CHANGE: old tokens expire"
+            ),
             ["release:breaking", "release:bug-fix"],
         )
 
     def test_types_map_to_user_facing_categories(self):
         cases = {
             "fix: handle timeout": ["release:bug-fix"],
+            "remove(api): retire legacy endpoint": ["release:removed"],
+            "deprecate(api): mark v1 endpoint for removal": ["release:deprecated"],
             "perf(search): reduce latency": ["release:performance"],
             "security(auth): validate origin": ["release:security"],
             "docs: explain setup": ["release:documentation"],
@@ -49,29 +53,53 @@ class ReleaseLabelTests(unittest.TestCase):
 
     def test_release_range_excludes_previous_tag_and_unreachable_prs(self):
         backfill_path = Path(__file__).parents[1] / "backfill-release-labels.py"
-        backfill_spec = importlib.util.spec_from_file_location("backfill_release_labels", backfill_path)
+        backfill_spec = importlib.util.spec_from_file_location(
+            "backfill_release_labels", backfill_path
+        )
         assert backfill_spec and backfill_spec.loader
         backfill = importlib.util.module_from_spec(backfill_spec)
         backfill_spec.loader.exec_module(backfill)
         with tempfile.TemporaryDirectory() as directory:
             repo = Path(directory)
             subprocess.run(["git", "init", "--quiet", str(repo)], check=True)
-            subprocess.run(["git", "-C", str(repo), "config", "user.name", "Release test"], check=True)
-            subprocess.run(["git", "-C", str(repo), "config", "user.email", "release@example.invalid"], check=True)
+            subprocess.run(
+                ["git", "-C", str(repo), "config", "user.name", "Release test"],
+                check=True,
+            )
+            subprocess.run(
+                [
+                    "git",
+                    "-C",
+                    str(repo),
+                    "config",
+                    "user.email",
+                    "release@example.invalid",
+                ],
+                check=True,
+            )
 
             def commit(message: str) -> str:
                 (repo / "file.txt").write_text(message, encoding="utf-8")
                 subprocess.run(["git", "-C", str(repo), "add", "file.txt"], check=True)
-                subprocess.run(["git", "-C", str(repo), "commit", "-m", message, "--quiet"], check=True)
+                subprocess.run(
+                    ["git", "-C", str(repo), "commit", "-m", message, "--quiet"],
+                    check=True,
+                )
                 return subprocess.run(
-                    ["git", "-C", str(repo), "rev-parse", "HEAD"], check=True, capture_output=True, text=True
+                    ["git", "-C", str(repo), "rev-parse", "HEAD"],
+                    check=True,
+                    capture_output=True,
+                    text=True,
                 ).stdout.strip()
 
             initial = commit("chore: initial")
             previous = commit("feat: previous release")
             current = commit("fix: current release")
             main_branch = subprocess.run(
-                ["git", "-C", str(repo), "branch", "--show-current"], check=True, capture_output=True, text=True
+                ["git", "-C", str(repo), "branch", "--show-current"],
+                check=True,
+                capture_output=True,
+                text=True,
             ).stdout.strip()
             subprocess.run(
                 ["git", "-C", str(repo), "checkout", "--orphan", "unrelated"],
@@ -81,17 +109,27 @@ class ReleaseLabelTests(unittest.TestCase):
             )
             (repo / "other.txt").write_text("unrelated", encoding="utf-8")
             subprocess.run(["git", "-C", str(repo), "add", "other.txt"], check=True)
-            subprocess.run(["git", "-C", str(repo), "commit", "-m", "feat: unrelated", "--quiet"], check=True)
+            subprocess.run(
+                ["git", "-C", str(repo), "commit", "-m", "feat: unrelated", "--quiet"],
+                check=True,
+            )
             unrelated_sha = subprocess.run(
-                ["git", "-C", str(repo), "rev-parse", "HEAD"], check=True, capture_output=True, text=True
+                ["git", "-C", str(repo), "rev-parse", "HEAD"],
+                check=True,
+                capture_output=True,
+                text=True,
             ).stdout.strip()
-            subprocess.run(["git", "-C", str(repo), "checkout", "--quiet", main_branch], check=True)
+            subprocess.run(
+                ["git", "-C", str(repo), "checkout", "--quiet", main_branch], check=True
+            )
             original_cwd = Path.cwd()
             try:
                 os.chdir(repo)
                 self.assertTrue(backfill.in_release_range(current, previous, current))
                 self.assertFalse(backfill.in_release_range(previous, previous, current))
-                self.assertFalse(backfill.in_release_range(unrelated_sha, previous, current))
+                self.assertFalse(
+                    backfill.in_release_range(unrelated_sha, previous, current)
+                )
                 self.assertTrue(backfill.in_release_range(initial, "", current))
             finally:
                 os.chdir(original_cwd)
