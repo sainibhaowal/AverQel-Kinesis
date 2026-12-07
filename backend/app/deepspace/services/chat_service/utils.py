@@ -1098,6 +1098,7 @@ class _TurnState:
     selected_tool_names: Any = None
     selection: Any = None
     sent_image_ids: Any = None
+    user_message: Any = None
     session_input_tokens: Any = None
     session_output_tokens: Any = None
     signature: Any = None

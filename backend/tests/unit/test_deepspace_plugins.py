@@ -371,11 +371,13 @@ def test_plugin_runtime_summary_publishes_global_and_preset_planes(
 
     assert summary["plugins"] == summary["global_plugins"]
     assert summary["core_runtime"]
+    assert summary["counts"]["all_native_tools"] >= 1
     assert summary["counts"] == {
         "extensions": 1,
         "enabled_extensions": 1,
         "tools": 1,
         "native_tools": 0,
+        "all_native_tools": summary["counts"]["all_native_tools"],
         "compatibility_tools": 0,
         "extension_tools": 1,
     }

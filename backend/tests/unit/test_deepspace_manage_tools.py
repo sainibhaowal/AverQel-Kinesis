@@ -356,7 +356,16 @@ def test_the_inspection_tool_names_the_capabilities_of_the_runtime() -> None:
 
     assert result["status"] == "ok"
     names = {capability["name"] for capability in result["capabilities"]}
-    assert names == {"plugins", "tools", "files", "sandbox", "providers", "terminal", "schedule"}
+    assert names == {
+        "plugins",
+        "tools",
+        "files",
+        "sandbox",
+        "providers",
+        "terminal",
+        "schedule",
+        "desktop_os",
+    }
     for capability in result["capabilities"]:
         assert capability["kind"]
         assert capability["description"]
