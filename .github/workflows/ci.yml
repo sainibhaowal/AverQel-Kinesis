@@ -74,7 +74,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$EVENT_NAME" == pull_request ]]; then
-            base_workflow="$(gh api "repos/${GITHUB_REPOSITORY}/contents/.github/workflows/pr-release-labels.yml" --field "ref=${PR_BASE_SHA}" --jq .content | tr -d '\n' | base64 --decode)"
+            base_workflow="$(gh api "repos/${GITHUB_REPOSITORY}/contents/.github/workflows/pr-release-labels.yml" --field "ref=${PR_BASE_SHA}" --jq .content 2>/dev/null | tr -d '\n' | base64 --decode 2>/dev/null || true)"
             if ! grep -Fq 'Generate the PR changelog record' <<< "$base_workflow"; then
               echo "The base branch does not have automatic PR changelog generation yet; allowing the workflow setup PR to bootstrap it."
               exit 0
