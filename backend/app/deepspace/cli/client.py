@@ -33,6 +33,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+from collections.abc import Iterator
 from typing import Any
 
 __all__ = ["DeepSpaceApiClient", "DeepSpaceApiError"]
@@ -244,6 +245,133 @@ class DeepSpaceApiClient:
         """
         route = f"{CHATS_ROUTE}/{_segment(conversation_id)}/plan"
         return self._request("GET", route)
+
+    def create_chat(self, *, title: str = "DeepSpace TUI") -> dict[str, Any]:
+        """Create a new DeepSpace conversation."""
+        return self._request("POST", CHATS_ROUTE, {"title": title})
+
+    def create_workspace(self, *, name: str, path: str) -> dict[str, Any]:
+        """Register or return a named workspace for a host directory."""
+        return self._request("POST", f"{CHATS_ROUTE}/workspaces", {"name": name, "path": path})
+
+    def set_conversation_workspace(self, conversation_id: str, workspace: str) -> dict[str, Any]:
+        """Bind a conversation to a workspace identifier."""
+        return self._request(
+            "PUT",
+            f"{CHATS_ROUTE}/{_segment(conversation_id)}/workspace",
+            {"workspace": workspace},
+        )
+
+    def get_recovery_state(self, conversation_id: str) -> dict[str, Any]:
+        """Read crash-recovery checkpoint state for a conversation."""
+        return self._request("GET", f"{CHATS_ROUTE}/{_segment(conversation_id)}/recovery")
+
+    def preview_revert(self, conversation_id: str, message_id: str) -> dict[str, Any]:
+        """Preview file diffs for a time-machine revert to message_id."""
+        q = urllib.parse.urlencode({"message_id": message_id})
+        return self._request("GET", f"{CHATS_ROUTE}/{_segment(conversation_id)}/revert/preview?{q}")
+
+    def apply_revert(
+        self,
+        conversation_id: str,
+        *,
+        message_id: str,
+        selected_paths: list[str] | None = None,
+        rewind_messages: bool = False,
+    ) -> dict[str, Any]:
+        """Apply a selective time-machine revert to message_id."""
+        return self._request(
+            "POST",
+            f"{CHATS_ROUTE}/{_segment(conversation_id)}/revert",
+            {
+                "message_id": message_id,
+                "selected_paths": selected_paths,
+                "rewind_messages": rewind_messages,
+            },
+        )
+
+    def handoff(self, conversation_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+        """Hand off or move a conversation to a worktree, workspace, or directory."""
+        return self._request("POST", f"{CHATS_ROUTE}/{_segment(conversation_id)}/handoff", payload)
+
+    def cancel_turn(self, conversation_id: str) -> dict[str, Any]:
+        """Cancel the active streaming turn on a conversation."""
+        return self._request("POST", f"{CHATS_ROUTE}/{_segment(conversation_id)}/cancel", {})
+
+    def stream_turn(
+        self,
+        *,
+        conversation_id: str,
+        message: str,
+        resume_from_checkpoint: bool = False,
+        resume_approval_id: str | None = None,
+        approval_decision: str | None = None,
+        thinking_enabled: bool = True,
+    ) -> Iterator[tuple[str, dict[str, Any]]]:
+        """Stream SSE events from DeepSpace live as (event, data) tuples."""
+        payload: dict[str, Any] = {
+            "conversation_id": conversation_id,
+            "message": message,
+            "thinking_enabled": thinking_enabled,
+        }
+        if resume_from_checkpoint:
+            payload["resume_from_checkpoint"] = True
+        if resume_approval_id:
+            payload["resume_approval_id"] = resume_approval_id
+        if approval_decision:
+            payload["decision"] = approval_decision
+        body = json.dumps(payload).encode("utf-8")
+        target_url = self._url(STREAM_ROUTE)
+        if not target_url.startswith(("http://", "https://")):
+            raise DeepSpaceApiError(f"Unsupported URL scheme for DeepSpace stream: {target_url}")
+        request = urllib.request.Request(
+            target_url,
+            data=body,
+            method="POST",
+            headers=self._headers(accept="text/event-stream", body=body),
+        )
+        try:
+            response: Any = urllib.request.urlopen(
+                request, timeout=self.timeout
+            )  # nosec B310 - scheme validated above
+        except urllib.error.HTTPError as exc:
+            raw = exc.read()
+            raise DeepSpaceApiError(
+                _error_message(raw, fallback=f"HTTP {exc.code}"),
+                status=exc.code,
+                code=_error_code(raw),
+            ) from exc
+        except urllib.error.URLError as exc:
+            raise DeepSpaceApiError(
+                f"Could not reach DeepSpace at {self.base_url}: {exc.reason}"
+            ) from exc
+
+        def _iter_events() -> Iterator[tuple[str, dict[str, Any]]]:
+            event_name = "message"
+            data_lines: list[str] = []
+            with response:
+                for raw_line in response:
+                    line = raw_line.decode("utf-8", errors="replace").rstrip("\r\n")
+                    if not line:
+                        if data_lines:
+                            raw_data = "\n".join(data_lines)
+                            try:
+                                parsed = json.loads(raw_data)
+                            except json.JSONDecodeError:
+                                parsed = {"raw": raw_data}
+                            yield (
+                                event_name,
+                                parsed if isinstance(parsed, dict) else {"value": parsed},
+                            )
+                            event_name = "message"
+                            data_lines = []
+                        continue
+                    if line.startswith("event:"):
+                        event_name = line[len("event:") :].strip()
+                    elif line.startswith("data:"):
+                        data_lines.append(line[len("data:") :].strip())
+
+        return _iter_events()
 
     def _url(self, route: str) -> str:
         """Return the absolute URL of one API route.

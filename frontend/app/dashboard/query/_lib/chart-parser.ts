@@ -1,4 +1,12 @@
-export type VisualChartType = "line" | "bar" | "pie" | "area" | "scatter";
+export type VisualChartType =
+  | "line"
+  | "bar"
+  | "pie"
+  | "area"
+  | "scatter"
+  | "radar-chart"
+  | "gauge-chart"
+  | "stat-row";
 
 export interface VisualChartPoint {
   label: string | number;
@@ -25,6 +33,13 @@ export interface VisualChartContext {
 }
 
 const KEYWORDS_TYPE: Record<string, VisualChartType> = {
+  "radar-chart": "radar-chart",
+  radar: "radar-chart",
+  "gauge-chart": "gauge-chart",
+  gauge: "gauge-chart",
+  "stat-row": "stat-row",
+  stat: "stat-row",
+  kpi: "stat-row",
   pie: "pie",
   circle: "pie",
   donut: "pie",

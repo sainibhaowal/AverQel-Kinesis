@@ -8,11 +8,133 @@ QUERY_RAG_TOOLS: list[dict[str, object]] = [
     {
         "type": "function",
         "function": {
+            "name": "create_evidence_plan",
+            "description": (
+                "Create the structured checklist for this user request before searching. Use one task "
+                "for a simple question and one task for each separately requested fact, comparison side, "
+                "or conclusion for a compound question. Keep tasks independently answerable and bounded. "
+                "Do not add tasks the user did not ask for."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "task_id": {
+                                    "type": "string",
+                                    "pattern": "^[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}$",
+                                },
+                                "question": {"type": "string", "minLength": 1, "maxLength": 500},
+                                "evidence_target": {"type": "string", "maxLength": 300},
+                            },
+                            "required": ["task_id", "question", "evidence_target"],
+                            "additionalProperties": False,
+                        },
+                    }
+                },
+                "required": ["items"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "audit_evidence_plan",
+            "description": (
+                "Required completion check after research and before the final answer. Assess every "
+                "task in the recorded plan exactly once as supported, partial, or not_found. For each "
+                "supported or partial task, enumerate every material factual claim and assess it as "
+                "supported, partial, or unsupported. Include current-turn chunk IDs and short verbatim "
+                "quotes for chunk evidence; for inventory/table tools, include the current-turn "
+                "tool_call_id and an exact quote from that tool result. For not_found tasks or unsupported claims, state "
+                "what is missing. This tool validates task coverage, chunk ownership, and exact quote "
+                "presence; you still judge whether each passage entails each claim. If a task is partial "
+                "or missing, do targeted research when useful, then audit again before answering."
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "minItems": 1,
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "task_id": {"type": "string", "minLength": 1, "maxLength": 32},
+                                "status": {
+                                    "type": "string",
+                                    "enum": ["supported", "partial", "not_found"],
+                                },
+                                "reason": {"type": "string", "maxLength": 500},
+                                "claims": {
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "claim": {
+                                                "type": "string",
+                                                "minLength": 1,
+                                                "maxLength": 500,
+                                            },
+                                            "status": {
+                                                "type": "string",
+                                                "enum": ["supported", "partial", "unsupported"],
+                                            },
+                                            "reason": {"type": "string", "maxLength": 300},
+                                            "evidence": {
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "chunk_id": {
+                                                            "type": "string",
+                                                            "maxLength": 120,
+                                                        },
+                                                        "tool_call_id": {
+                                                            "type": "string",
+                                                            "maxLength": 120,
+                                                            "description": "Use instead of chunk_id for authorized inventory/table tool output.",
+                                                        },
+                                                        "quote": {
+                                                            "type": "string",
+                                                            "minLength": 1,
+                                                            "maxLength": 500,
+                                                        },
+                                                    },
+                                                    "required": ["quote"],
+                                                    "additionalProperties": False,
+                                                },
+                                            },
+                                        },
+                                        "required": ["claim", "status", "reason", "evidence"],
+                                        "additionalProperties": False,
+                                    },
+                                },
+                            },
+                            "required": ["task_id", "status", "reason", "claims"],
+                            "additionalProperties": False,
+                        },
+                    }
+                },
+                "required": ["items"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    {
+        "type": "function",
+        "function": {
             "name": "delegate_research",
             "description": (
                 "Spawn parallel read-only subagents for GENUINELY INDEPENDENT research questions. "
-                "Each subagent receives the same authorized document scope, its own bounded tool loop "
-                "(search/read/verify only — no further delegation), and returns source-linked evidence. "
+                "Each subagent receives the same authorized document scope and its own read-only tool loop "
+                "(inventory, outline, search, read, tabular analysis, and verification only — no further "
+                "delegation), and returns source-linked evidence. "
                 "Use ONLY when sub-questions can be answered in parallel without shared context. "
                 'Example: "Compare marketing spend in Q3 vs Q4" → two delegates (Q3, Q4). '
                 "Do NOT use for follow-ups, clarifications, or sequential steps."
@@ -41,8 +163,7 @@ QUERY_RAG_TOOLS: list[dict[str, object]] = [
                             "additionalProperties": False,
                         },
                         "minItems": 1,
-                        "maxItems": 4,
-                        "description": "1-4 independent research tasks. Each spawns one subagent.",
+                        "description": "Independent research tasks. Each spawns one subagent; delegate only work that benefits from parallel investigation.",
                     },
                 },
                 "required": ["tasks"],
@@ -55,12 +176,12 @@ QUERY_RAG_TOOLS: list[dict[str, object]] = [
         "function": {
             "name": "verify_claim_evidence",
             "description": (
-                "MANDATORY verification step before finalizing any factual claim. "
+                "Optional targeted reference lookup for a specific factual claim. "
                 "Given a claim and the chunk_ids you believe support it, returns the EXACT authorized "
                 "passages for each valid chunk_id and reports missing/out-of-scope IDs. "
                 "It does NOT judge entailment — you must read the returned passages and decide if they "
-                "support the claim. If unsupported: search again or weaken the claim. "
-                "Call this for EVERY key fact in your final answer."
+                "support the claim. For the required final task/claim audit, use `audit_evidence_plan`. "
+                "If a targeted reference is unsupported: search again or weaken the claim."
             ),
             "parameters": {
                 "type": "object",
@@ -141,8 +262,9 @@ QUERY_RAG_TOOLS: list[dict[str, object]] = [
             "name": "search_documents",
             "description": (
                 "PRIMARY SEARCH TOOL. Runs hybrid retrieval (BM25 + semantic vector + RRF fusion) with "
-                "configured reranking over the authorized document scope. Default mode=hybrid, depth=standard "
-                "covers 95% of questions. Start here for ANY document content question. "
+                "the configured reranker when available over the authorized document scope. Default "
+                "mode=hybrid; omitted depth uses the Query-assigned retrieval profile. Start here for "
+                "document content questions. "
                 "Returns: ranked chunks with filename, page, section, score, text preview. "
                 "Do NOT chain granular tools (bm25/semantic/rerank/read) unless this demonstrably fails."
             ),
@@ -164,8 +286,12 @@ QUERY_RAG_TOOLS: list[dict[str, object]] = [
                     "depth": {
                         "type": "string",
                         "enum": ["quick", "standard", "deep", "ultra"],
-                        "default": "standard",
-                        "description": "Retrieval budget. quick=fast/low recall. standard=balanced. deep=high recall. ultra=exhaustive.",
+                        "description": "Optional retrieval breadth. If omitted, uses the current Query depth; supported range is quick through ultra.",
+                    },
+                    "task_id": {
+                        "type": "string",
+                        "maxLength": 32,
+                        "description": "The matching task_id from create_evidence_plan.",
                     },
                 },
                 "required": ["query"],
@@ -196,6 +322,11 @@ QUERY_RAG_TOOLS: list[dict[str, object]] = [
                         "enum": ["quick", "standard", "deep", "ultra"],
                         "default": "standard",
                     },
+                    "task_id": {
+                        "type": "string",
+                        "maxLength": 32,
+                        "description": "The matching task_id from create_evidence_plan.",
+                    },
                 },
                 "required": ["query"],
                 "additionalProperties": False,
@@ -224,6 +355,11 @@ QUERY_RAG_TOOLS: list[dict[str, object]] = [
                         "type": "string",
                         "enum": ["quick", "standard", "deep", "ultra"],
                         "default": "standard",
+                    },
+                    "task_id": {
+                        "type": "string",
+                        "maxLength": 32,
+                        "description": "The matching task_id from create_evidence_plan.",
                     },
                 },
                 "required": ["query"],
@@ -438,9 +574,9 @@ QUERY_RAG_TOOLS: list[dict[str, object]] = [
         "function": {
             "name": "set_retrieval_depth",
             "description": (
-                "Request a LOWER retrieval profile for subsequent searches. The user's requested depth "
-                "(quick/standard/deep/ultra) is a HARD CEILING — you may lower it to save budget, "
-                "never raise it. Use when early searches are sufficient and you want to conserve budget."
+                "Choose the retrieval breadth for subsequent searches (quick/standard/deep/ultra). "
+                "The user-selected effort profile guides how thoroughly to investigate; it does not "
+                "limit tool calls or prohibit deeper retrieval. Raise or lower depth when evidence needs change."
             ),
             "parameters": {
                 "type": "object",
@@ -448,7 +584,7 @@ QUERY_RAG_TOOLS: list[dict[str, object]] = [
                     "depth": {
                         "type": "string",
                         "enum": ["quick", "standard", "deep", "ultra"],
-                        "description": "New depth ceiling for remaining searches in this turn.",
+                        "description": "New retrieval breadth for remaining searches in this turn.",
                     },
                 },
                 "required": ["depth"],
@@ -457,5 +593,157 @@ QUERY_RAG_TOOLS: list[dict[str, object]] = [
         },
     },
 ]
+
+QUERY_RESEARCH_TOOL_NAMES = frozenset(
+    {
+        "list_scope_documents",
+        "get_document_outline",
+        "search_documents",
+        "search_bm25_keyword",
+        "search_semantic_vector",
+        "rerank_candidates",
+        "read_retrieved_chunks",
+        "read_document_pages",
+        "inspect_dataset_schema",
+        "analyze_dataset",
+        "verify_claim_evidence",
+    }
+)
+
+
+QUERY_WEB_SEARCH_TOOL: dict[str, object] = {
+    "type": "function",
+    "function": {
+        "name": "web_search",
+        "description": (
+            "Search the live public web when the user enabled Web Search in Query "
+            "and local Documents Hub files do not answer the question."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string",
+                    "description": "Concise web search query.",
+                },
+                "limit": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10,
+                    "description": "Maximum number of web results to return (default 5).",
+                },
+                "task_id": {
+                    "type": "string",
+                    "description": "Evidence plan task_id when a plan is active.",
+                },
+            },
+            "required": ["query"],
+            "additionalProperties": False,
+        },
+    },
+}
+
+
+def query_rag_tool_selection_guidance(available_tool_names: set[str]) -> str:
+    """Describe when to use only the tools actually exposed for this model call."""
+
+    lines = [
+        "## Tool selection (follow the schemas in this request)",
+        "Call only tools present in the current tool list. The tool schemas are authoritative.",
+        "For greetings or non-document small talk, answer directly without calling tools.",
+    ]
+    if "create_evidence_plan" in available_tool_names:
+        lines.append(
+            "Before substantive research, call `create_evidence_plan` with one task per requested "
+            "fact or independently answerable part. For simple questions use one task. Do not start "
+            "searching until the plan is first in the tool-call order; you may include its independent "
+            "search calls after it in the same response, using each task_id."
+        )
+    if "audit_evidence_plan" in available_tool_names:
+        lines.append(
+            "Before finalizing, call `audit_evidence_plan` for every task after reviewing the returned "
+            "evidence. Enumerate material factual claims, include short exact quotes and current-turn "
+            "chunk IDs (or authorized tool_call_id for non-chunk tool data) for each supported/partial claim. The server checks quote "
+            "presence and reference ownership; your entailment judgment is still required. If a task "
+            "is partial or missing, search for it when useful or report that gap explicitly."
+        )
+    if "search_documents" in available_tool_names:
+        lines.append(
+            "For document facts, start with `search_documents` using hybrid mode and the "
+            "assigned depth; include the matching plan `task_id`. Hybrid requests BM25 + vector retrieval, rank fusion, and the "
+            "configured reranker; the result states which stages actually ran and any fallback."
+        )
+    if "list_scope_documents" in available_tool_names:
+        lines.append("Use `list_scope_documents` only for inventory or file-list questions.")
+    if "get_document_outline" in available_tool_names:
+        lines.append(
+            "Use `get_document_outline` for section, heading, or table-of-contents questions."
+        )
+    if (
+        "inspect_dataset_schema" in available_tool_names
+        and "analyze_dataset" in available_tool_names
+    ):
+        lines.append(
+            "For a CSV/TSV calculation or row question, identify the authorized dataset first, "
+            "call `inspect_dataset_schema`, then use `analyze_dataset` with its exact column names. "
+            "Do not estimate table results from text search."
+        )
+    if "read_document_pages" in available_tool_names:
+        lines.append(
+            "Use `read_document_pages` only when the user requests a specific page or page range."
+        )
+    if "read_retrieved_chunks" in available_tool_names:
+        lines.append(
+            "Use `read_retrieved_chunks` for full passage or neighboring context only when a search "
+            "preview is insufficient; pass chunk IDs returned in this turn."
+        )
+    if "search_bm25_keyword" in available_tool_names:
+        lines.append(
+            "Use `search_bm25_keyword` as a focused follow-up for exact IDs, codes, names, or "
+            "phrases that hybrid search missed; it is lexical-only."
+        )
+    if "search_semantic_vector" in available_tool_names:
+        lines.append(
+            "Use `search_semantic_vector` as a focused follow-up when the question is conceptual "
+            "or paraphrased and hybrid search missed it; it is vector-only."
+        )
+    if "rerank_candidates" in available_tool_names:
+        lines.append(
+            "Use `rerank_candidates` only on candidate chunk IDs already retrieved in this turn "
+            "when combining searches or ranking for a focused sub-question; do not rerank a normal "
+            "hybrid result again because its configured reranker already ran when available."
+        )
+    if "verify_claim_evidence" in available_tool_names:
+        lines.append(
+            "Use `verify_claim_evidence` as a targeted lookup when you need to inspect a reference. "
+            "The required final coverage and claim audit is `audit_evidence_plan`; neither tool "
+            "independently proves entailment."
+        )
+    if "delegate_research" in available_tool_names:
+        lines.append(
+            "Use `delegate_research` only for genuinely independent sub-questions that can be "
+            "researched in parallel; do not delegate sequential follow-ups."
+        )
+    if "set_retrieval_depth" in available_tool_names:
+        lines.append(
+            "`set_retrieval_depth` may raise or lower retrieval breadth when the evidence needs "
+            "change; the supported range is quick through ultra."
+        )
+    if "web_search" in available_tool_names:
+        lines.append(
+            "Use `web_search` when live public web information is needed and local Documents Hub "
+            "evidence is insufficient."
+        )
+    lines.extend(
+        [
+            "After each search, inspect the returned evidence and pipeline summary. Do not repeat "
+            "the same search or send semantically overlapping paraphrases; make another focused "
+            "search only to resolve a specific missing fact or distinct plan task.",
+            "If no relevant evidence is found after a targeted follow-up, report the gap instead "
+            "of guessing. Never claim a retrieval stage ran unless the result confirms it.",
+        ]
+    )
+    return "\n".join(f"- {line}" for line in lines)
+
 
 MAX_QUERY_RAG_CONTEXT_CHARS = 18_000

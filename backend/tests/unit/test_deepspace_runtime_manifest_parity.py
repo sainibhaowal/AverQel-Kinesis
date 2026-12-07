@@ -39,6 +39,7 @@ pytestmark = pytest.mark.unit_no_db
 
 def test_runtime_manifest_tracks_bundled_playwright_dependency() -> None:
     assert ("playwright", "playwright") in RUNTIME_PACKAGE_DISTRIBUTIONS
+    assert ("qdrant-edge-py", "qdrant_edge") in RUNTIME_PACKAGE_DISTRIBUTIONS
 
 
 def _settings(**values: Any) -> SimpleNamespace:

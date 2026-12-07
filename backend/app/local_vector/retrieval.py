@@ -24,8 +24,9 @@ from app.local_vector.models import (
     search_bm25_chunks,
     search_similar_chunks,
 )
-from app.local_vector.services import LocalEmbeddingService, LocalRerankerService
+from app.local_vector.services import LocalEmbeddingService
 from app.query.services.query_classifier import QueryClassifier, QueryType
+from app.query.services.reranker_service import RerankerService
 from app.query.services.trace_service import TraceCollector
 from app.system.services.metrics_service import QUERY_PIPELINE_DURATION_SECONDS
 
@@ -76,7 +77,7 @@ class LocalRetrievalService:
         self.db = db
         self.settings = settings
         self.embeddings = LocalEmbeddingService(settings, db=db)
-        self.reranker = LocalRerankerService(db, settings)
+        self.reranker = RerankerService(db, settings)
 
         # Ensure local vector tables exist
         from app.platform.database.session import get_engine

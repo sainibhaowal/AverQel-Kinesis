@@ -36,13 +36,10 @@ binaries = []
 # These packages load native extensions, tokenizer/model metadata, or plugin
 # modules dynamically. collect_all preserves those pieces in the frozen bundle.
 runtime_packages = (
-    "torch",
-    "sentence_transformers",
-    "transformers",
-    "huggingface_hub",
     "tokenizers",
     "fakeredis",
     "onnxruntime",
+    "rapidocr",
     "mcp",
     "playwright",
     # Celery imports fixups, task classes, and transports by dotted name.
@@ -53,6 +50,7 @@ runtime_packages = (
     "polars",
     "pypdfium2",
     "sqlite_vec",
+    "qdrant_edge",
 )
 
 for package in runtime_packages:
@@ -63,19 +61,18 @@ for package in runtime_packages:
     binaries += package_binaries
     hiddenimports += package_hiddenimports
 
-# OCR is an optional platform capability. The main application works without
-# PaddleOCR; include it on platforms where its wheel is available.
-for package in ("paddle", "paddleocr"):
-    if find_spec(package) is not None:
-        package_datas, package_binaries, package_hiddenimports = collect_all(package)
-        datas += package_datas
-        binaries += package_binaries
-        hiddenimports += package_hiddenimports
-
-# python-magic's Windows native loader crashes when PyInstaller scans its
-# binary dependencies. Windows uses IngestionService's portable signature
-# detector instead; keep libmagic on Linux and macOS.
-excluded_modules = ["pytest", "tests", "test"]
+# PyInstaller exclusions keep test tooling and removed heavy ML frameworks out of the bundle.
+excluded_modules = [
+    "pytest",
+    "tests",
+    "test",
+    "torch",
+    "sentence_transformers",
+    "transformers",
+    "huggingface_hub",
+    "paddle",
+    "paddleocr",
+]
 if sys.platform == "win32":
     excluded_modules.append("magic")
 

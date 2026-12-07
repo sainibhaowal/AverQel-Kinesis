@@ -1,0 +1,210 @@
+{
+  "ann_exact_comparison": {
+    "ann_recall_at_k": {
+      "10": 1.0,
+      "20": 1.0,
+      "5": 1.0
+    },
+    "ann_search_latency": {
+      "p50_ms": 51.46907499874942,
+      "p95_ms": 119.117284019012,
+      "p99_ms": 202.57662699441426,
+      "throughput_per_second": 17.15421500887761
+    },
+    "edge_algorithm_counts": {
+      "hnsw_available": 323
+    },
+    "interpretation": "HNSW candidate recall versus exact cosine top-k over canonical authorized embeddings; no answer quality claim.",
+    "queries_compared": 323,
+    "status": "measured",
+    "unavailable_reason": null
+  },
+  "configuration": {
+    "computer": "Linux x86_64",
+    "cpu_count_logical": 32,
+    "database": "isolated temporary SQLite database; corpus ingestion completed before retrieval resume",
+    "embedding_model": "Qwen/Qwen3-Embedding-0.6B",
+    "embedding_provider": "sentence-transformers",
+    "malware_scanner": "disabled for public text corpus",
+    "python": "3.12.15",
+    "remote_api_calls": "none; only public Hugging Face corpus metadata/data was downloaded",
+    "reranker_model": "Qwen/Qwen3-Reranker-0.6B",
+    "reranker_requested": true,
+    "single_user_workers": 1
+  },
+  "corpus": {
+    "chunks_indexed": 9481,
+    "content_hash_deduplicated_records": 40,
+    "corpus_records_processed": 3633,
+    "corpus_revision": "b5026a0e96e8a7ac4f95f482a596389289d46269",
+    "dataset": "BeIR/nfcorpus",
+    "documents_ingested": 3593,
+    "judged_documents_loaded": 3633,
+    "license": "CC-BY-SA-4.0",
+    "positive_qrel_document_coverage": 1.0,
+    "qrels_dataset": "BeIR/nfcorpus-qrels",
+    "qrels_queries_loaded": 323,
+    "qrels_revision": "a451b3b26d3ae1358f259c1a3a4dd61fcea35a65",
+    "queries_available": 323,
+    "queries_evaluated": 323,
+    "queries_run": 323,
+    "split": "test",
+    "stop_reason": "stream_exhausted",
+    "streaming": "true"
+  },
+  "documents_hub": {
+    "idempotency_and_tenant_scope": "real isolated tenant/user and normal service path",
+    "ingestion_latency": "not recorded; original runner terminated before report writing",
+    "parser_chunker_embedder_storage_indexing": "executed by backend services with local Qwen3 CPU ONNX embeddings",
+    "pipeline": "real IngestionService.upload_document + process_ingestion_job",
+    "upload_and_ingestion_status": "completed"
+  },
+  "generated_at_utc": "2026-12-06T17:18:44.845542+00:00",
+  "limitations": [
+    "This benchmark exercises real local ingestion and retrieval on the full pinned NFCorpus text corpus.",
+    "It does not exercise live chat planning, HTTP/SSE streaming, answer/citation quality, OCR, office parsing, malware scanning, lifecycle, sharing, or external provider calls.",
+    "The original runner terminated after ingestion, so per-document ingestion latency samples were not preserved; query latency and quality are measured by the resumed retrieval pass.",
+    "The sqlite-vec comparison path was unavailable in the first attempt; ANN recall here uses exact cosine over canonical stored embeddings when Edge HNSW is available.",
+    "One local single-user machine result is not a multi-user capacity or universal production guarantee."
+  ],
+  "performance": {
+    "query_hybrid": {
+      "p50_ms": 3034.138154995162,
+      "p95_ms": 4093.476087000454,
+      "p99_ms": 9698.011235013837,
+      "throughput_per_second": 0.30085470467983383
+    },
+    "query_hybrid_first_request_cold_start_ms": 3956.310989015037,
+    "query_hybrid_steady_state": {
+      "p50_ms": 3029.3872480106074,
+      "p95_ms": 4093.476087000454,
+      "p99_ms": 9698.011235013837,
+      "throughput_per_second": 0.3010325894872813
+    },
+    "query_keyword": {
+      "p50_ms": 2768.4504560020287,
+      "p95_ms": 3488.754653983051,
+      "p99_ms": 4099.148605979281,
+      "throughput_per_second": 0.39349499046920805
+    },
+    "query_keyword_first_request_cold_start_ms": 10300.920528999995,
+    "query_keyword_steady_state": {
+      "p50_ms": 2762.71137301228,
+      "p95_ms": 3467.391380982008,
+      "p99_ms": 3729.4393549964298,
+      "throughput_per_second": 0.3972620221975873
+    },
+    "query_semantic": {
+      "p50_ms": 2931.7190750152804,
+      "p95_ms": 3567.8626489825547,
+      "p99_ms": 3821.5964369883295,
+      "throughput_per_second": 0.336474308150445
+    },
+    "query_semantic_first_request_cold_start_ms": 16518.595320987515,
+    "query_semantic_steady_state": {
+      "p50_ms": 2928.577293001581,
+      "p95_ms": 3543.472618999658,
+      "p99_ms": 3813.2549959991593,
+      "throughput_per_second": 0.34130567325586875
+    }
+  },
+  "reproduction_command": "python -m benchmarks.run --corpus nfcorpus --include-reranker",
+  "retrieval": {
+    "hybrid": {
+      "quality": {
+        "evaluated_queries": 323,
+        "hit_rate@10": 0.6873065015479877,
+        "hit_rate@20": 0.6873065015479877,
+        "hit_rate@5": 0.6811145510835913,
+        "mrr@10": 0.583311219224532,
+        "mrr@20": 0.583311219224532,
+        "mrr@5": 0.583311219224532,
+        "ndcg@10": 0.30138621716640973,
+        "ndcg@20": 0.24951290987433228,
+        "ndcg@5": 0.385363794608789,
+        "precision@10": 0.17244582043343654,
+        "precision@20": 0.08622291021671827,
+        "precision@5": 0.32074303405572757,
+        "qrel_queries": 323,
+        "recall@10": 0.13662080280426966,
+        "recall@20": 0.13662080280426966,
+        "recall@5": 0.13229541593804847
+      },
+      "queries_run": 323,
+      "reranker_requested": true,
+      "trace_backend_counts": {
+        "bm25_backend=fts5": 308,
+        "bm25_backend=python_exact": 15,
+        "reranker_model=Qwen/Qwen3-Reranker-0.6B": 323,
+        "reranker_provider=sentence-transformers": 323,
+        "reranking_applied=True": 323,
+        "vector_search_backend=qdrant_edge": 323
+      },
+      "trace_queries_counted": 323
+    },
+    "keyword": {
+      "quality": {
+        "evaluated_queries": 323,
+        "hit_rate@10": 0.6377708978328174,
+        "hit_rate@20": 0.6377708978328174,
+        "hit_rate@5": 0.6377708978328174,
+        "mrr@10": 0.554437564499484,
+        "mrr@20": 0.554437564499484,
+        "mrr@5": 0.554437564499484,
+        "ndcg@10": 0.26950912050185627,
+        "ndcg@20": 0.22533036090403302,
+        "ndcg@5": 0.35261725551988077,
+        "precision@10": 0.1393188854489164,
+        "precision@20": 0.0696594427244582,
+        "precision@5": 0.2786377708978328,
+        "qrel_queries": 323,
+        "recall@10": 0.1239670518285952,
+        "recall@20": 0.1239670518285952,
+        "recall@5": 0.1239670518285952
+      },
+      "queries_run": 323,
+      "reranker_requested": true,
+      "trace_backend_counts": {
+        "bm25_backend=fts5": 323,
+        "reranker_model=Qwen/Qwen3-Reranker-0.6B": 308,
+        "reranker_provider=sentence-transformers": 308,
+        "reranking_applied=True": 308,
+        "vector_search_backend=not_run": 323
+      },
+      "trace_queries_counted": 323
+    },
+    "semantic": {
+      "quality": {
+        "evaluated_queries": 323,
+        "hit_rate@10": 0.6718266253869969,
+        "hit_rate@20": 0.6718266253869969,
+        "hit_rate@5": 0.6687306501547987,
+        "mrr@10": 0.5478328173374613,
+        "mrr@20": 0.5478328173374613,
+        "mrr@5": 0.5478328173374613,
+        "ndcg@10": 0.2833126159856342,
+        "ndcg@20": 0.23440560893095283,
+        "ndcg@5": 0.3644702708472888,
+        "precision@10": 0.15944272445820434,
+        "precision@20": 0.07972136222910217,
+        "precision@5": 0.3027863777089783,
+        "qrel_queries": 323,
+        "recall@10": 0.12889908632804106,
+        "recall@20": 0.12889908632804106,
+        "recall@5": 0.12562601126791634
+      },
+      "queries_run": 323,
+      "reranker_requested": true,
+      "trace_backend_counts": {
+        "bm25_backend=none": 323,
+        "reranker_model=Qwen/Qwen3-Reranker-0.6B": 323,
+        "reranker_provider=sentence-transformers": 323,
+        "reranking_applied=True": 323,
+        "vector_search_backend=qdrant_edge": 323
+      },
+      "trace_queries_counted": 323
+    }
+  },
+  "run_id": "nfcorpus-full-20261206-real",
+  "workspace_path": "isolated local scratch database; removable after review"
+}

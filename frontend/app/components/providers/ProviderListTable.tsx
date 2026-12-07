@@ -6,7 +6,11 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { ProviderConfig } from "@/lib/providers-api";
 import ProviderHealthBadge from "@/app/components/providers/ProviderHealthBadge";
 import ProviderLogo from "@/app/components/providers/ProviderLogo";
-import { providerMatchesInventoryTab } from "@/app/components/providers/provider-visibility";
+import {
+  formatProviderDisplayName,
+  formatProviderTypeLabel,
+  providerMatchesInventoryTab,
+} from "@/app/components/providers/provider-visibility";
 
 interface ProviderListTableProps {
   activeServiceKind: "chat" | "embedding" | "reranker" | "web" | "all";
@@ -90,10 +94,11 @@ export default function ProviderListTable({
                     <div
                       className={`truncate text-sm font-bold tracking-tight ${selected ? "text-primary" : "text-foreground"}`}
                     >
-                      {entry.display_name}
+                      {formatProviderDisplayName(entry.display_name)}
                     </div>
                     <div className="text-muted-foreground mt-0.5 truncate text-[11px] font-medium">
-                      {entry.provider_type} · {entry.auth_mode.replace("_", " ")}
+                      {formatProviderTypeLabel(entry.provider_type)} ·{" "}
+                      {entry.auth_mode.replace("_", " ")}
                     </div>
                   </div>
 
@@ -106,7 +111,7 @@ export default function ProviderListTable({
 
                 {onDelete ? (
                   <RemoveProviderButton
-                    providerName={entry.display_name}
+                    providerName={formatProviderDisplayName(entry.display_name)}
                     onRemove={() => onDelete(entry)}
                   />
                 ) : null}

@@ -224,6 +224,8 @@ _FALLBACK_NATIVE_TOOL_NAMES: tuple[str, ...] = (
     "list_mcp_events",
     "terminal_list",
     "terminal_read",
+    "user_terminal_list",
+    "user_terminal_read",
     "workspace_diff",
     "subagent",
     "subagent_fork",
@@ -280,10 +282,15 @@ _FALLBACK_NATIVE_READ_TOOL_NAMES: tuple[str, ...] = (
     "list_mcp_events",
     "terminal_list",
     "terminal_read",
+    "user_terminal_list",
+    "user_terminal_read",
     "workspace_diff",
     "worktree_list",
     "media_models",
     "web_fetch",
+    "desktop_screenshot",
+    "desktop_read_clipboard",
+    "desktop_list_windows",
 )
 
 #: The content tools the creator preset uses: the note, Library, memory, and

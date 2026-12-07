@@ -15,7 +15,7 @@ import { useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
-import ChartBlock from "../../query/_components/ChartBlock";
+import DeepSpaceChartBlock from "./DeepSpaceChartBlock";
 import DiagramBlock from "../../query/_components/DiagramBlock";
 import GalleryBlock, {
   type GalleryAssetRef,
@@ -24,7 +24,6 @@ import GalleryBlock, {
 import TableBlock from "../../query/_components/TableBlock";
 import VisualBlockExport from "./VisualBlockExport";
 import type {
-  StreamChartBlock as QueryChartBlock,
   StreamDiagramBlock as QueryDiagramBlock,
   StreamTableBlock as QueryTableBlock,
 } from "../../query/_lib/stream-protocol";
@@ -89,17 +88,15 @@ export default function DeepSpaceRichContent({
           case "chart":
             return (
               <VisualBlockExport key={block.id} block={block}>
-                <ChartBlock
-                  block={toQueryChartBlock(block)}
+                <DeepSpaceChartBlock
+                  block={block}
                   onChange={(next) =>
                     messageId && onVisualBlockChange
-                      ? onVisualBlockChange(messageId, fromQueryChartBlock(next, block))
+                      ? onVisualBlockChange(messageId, next)
                       : undefined
                   }
                   onSaveArtifact={(next) =>
-                    void Promise.resolve(
-                      onSaveVisualArtifact?.(fromQueryChartBlock(next, block)),
-                    ).catch(() => undefined)
+                    void Promise.resolve(onSaveVisualArtifact?.(next)).catch(() => undefined)
                   }
                 />
               </VisualBlockExport>
@@ -184,13 +181,6 @@ export default function DeepSpaceRichContent({
       })}
     </div>
   );
-}
-
-function fromQueryChartBlock(
-  block: QueryChartBlock,
-  previous: Extract<StructuredBlock, { type: "chart" }>,
-): Extract<StructuredBlock, { type: "chart" }> {
-  return { ...previous, ...block } as Extract<StructuredBlock, { type: "chart" }>;
 }
 
 function fromQueryDiagramBlock(
@@ -467,14 +457,6 @@ function CardActionButton({
 
 function toQueryTableBlock(block: Extract<StructuredBlock, { type: "table" }>): QueryTableBlock {
   return { ...block, title: block.title ?? undefined };
-}
-
-function toQueryChartBlock(block: Extract<StructuredBlock, { type: "chart" }>): QueryChartBlock {
-  return {
-    ...block,
-    series: block.series,
-    is_streaming: false,
-  } as unknown as QueryChartBlock;
 }
 
 function toQueryDiagramBlock(

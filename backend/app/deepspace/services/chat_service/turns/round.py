@@ -87,6 +87,19 @@ class _TurnRoundMixin:
             step=state.round_index,
             payload={"phase": "model"},
         )
+        try:
+            from app.deepspace.services.execution_claims import ExecutionClaimService
+
+            last_tool = state.round_tool_names[-1] if state.round_tool_names else None
+            ExecutionClaimService().checkpoint_step(
+                tenant_id=state.auth.tenant_id,
+                conversation_id=state.conversation_id,
+                round_index=state.round_index,
+                last_tool=last_tool,
+                partial_answer="".join(state.answer_parts) if state.answer_parts else None,
+            )
+        except Exception:  # noqa: BLE001
+            logger.debug("Execution step checkpoint failed.", exc_info=True)
         # The model ends the loop by returning its final text. Model rounds do
         # not have a separate fixed ceiling; tool-loop, runtime, cancellation,
         # provider, and resource safeguards remain authoritative below.

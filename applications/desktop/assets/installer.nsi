@@ -111,9 +111,6 @@ Section "AverQel Kinesis" SecMain
     ; Frontend
     File /r "frontend\*"
 
-    ; Playwright browsers
-    File /r "playwright-browsers\*"
-
     ; Assets
     File "assets\icon.ico"
     File "assets\installer.ico"
@@ -195,7 +192,6 @@ UninstallSection "Uninstall" SecUninstall
     Delete "$INSTDIR\*.*"
     RMDir /r "$INSTDIR\backend-runtime"
     RMDir /r "$INSTDIR\frontend"
-    RMDir /r "$INSTDIR\playwright-browsers"
     RMDir /r "$INSTDIR\assets"
 
     Delete "$INSTDIR\uninstall.exe"

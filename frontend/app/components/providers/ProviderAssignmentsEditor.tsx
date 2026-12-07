@@ -6,6 +6,10 @@ import { ArrowRightLeft, BrainCircuit, Globe2, Layers3, SearchCheck, Sparkles } 
 import ProviderDropdown from "@/app/components/providers/ProviderDropdown";
 import ProviderLogo from "@/app/components/providers/ProviderLogo";
 import ProviderModelPicker from "@/app/components/providers/ProviderModelPicker";
+import {
+  formatProviderDisplayName,
+  formatProviderTypeLabel,
+} from "@/app/components/providers/provider-visibility";
 import type { ProviderAssignment, ProviderConfig, ProviderModel } from "@/lib/providers-api";
 
 const FEATURE_SCOPES = [
@@ -221,8 +225,8 @@ function AssignmentRow({
             : []),
           ...compatibleProviders.map((provider) => ({
             value: provider.id,
-            label: provider.display_name,
-            hint: provider.provider_type,
+            label: formatProviderDisplayName(provider.display_name),
+            hint: formatProviderTypeLabel(provider.provider_type),
             icon: <ProviderLogo providerType={provider.provider_type} size={18} />,
           })),
         ]}

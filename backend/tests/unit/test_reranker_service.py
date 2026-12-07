@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import pytest
+
 from app.auth.models.tenant import Tenant
 from app.core.ids import generate_uuid7_with_fallback
 from app.documents.repositories.chunks import RetrievedChunkRow
+from app.local_vector.retrieval import RetrievedChunk as LocalRetrievedChunk
 from app.platform.database.session import set_db_tenant_context
 from app.providers.services.registry import ProviderRegistry
 from app.providers.services.selection_service import ProviderSelectionService
@@ -108,3 +111,53 @@ def test_reranker_service_falls_back_when_unconfigured(settings, monkeypatch, db
     )
     assert [chunk.content for chunk in result.chunks] == ["alpha", "beta"]
     assert result.metadata.applied is False
+
+
+@pytest.mark.unit_no_db
+def test_reranker_service_scores_frozen_local_retrieval_chunks(settings, monkeypatch) -> None:
+    tenant_id = generate_uuid7_with_fallback()
+    service = RerankerService(None, settings)  # type: ignore[arg-type]
+    monkeypatch.setattr(
+        ProviderSelectionService,
+        "resolve_reranking",
+        lambda self, **_: ProviderSelectionResult(
+            feature_scope="reranking",
+            candidates=[
+                ProviderSelectionCandidate(
+                    provider_type="sentence-transformers",
+                    model_name="local-reranker",
+                    feature_scope="reranking",
+                    source="env_fallback",
+                )
+            ],
+        ),
+    )
+
+    class _FakeReranker:
+        def rerank(self, _request):  # type: ignore[no-untyped-def]
+            return RerankResponse(results=[RerankResultItem(index=0, score=0.75)])
+
+    monkeypatch.setattr(
+        ProviderRegistry,
+        "get_reranker_provider_from_selection",
+        lambda self, _: _FakeReranker(),
+    )
+    local_chunk = LocalRetrievedChunk(
+        document_id=generate_uuid7_with_fallback(),
+        chunk_id=generate_uuid7_with_fallback(),
+        filename="local.md",
+        content="Local evidence passage",
+        similarity_score=0.4,
+    )
+
+    result = service.rerank_chunks(
+        tenant_id=tenant_id,
+        workspace_id=None,
+        actor_user_id=None,
+        query="evidence",
+        chunks=[local_chunk],
+        top_n=1,
+    )
+
+    assert result.chunks[0].similarity_score == 0.75
+    assert local_chunk.similarity_score == 0.4

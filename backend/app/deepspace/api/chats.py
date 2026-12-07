@@ -8,6 +8,7 @@ import logging
 import re
 import uuid
 from collections.abc import AsyncIterator, Iterable
+from pathlib import Path
 from time import monotonic
 from typing import Annotated, Any
 
@@ -21,6 +22,7 @@ from fastapi import (
     Response,
 )
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -1101,6 +1103,322 @@ async def fork_conversation(
         auth=auth, event_type="conversation.forked", conversation_id=new_conversation.id
     )
     return result
+
+
+class ConversationRevertRequest(BaseModel):
+    message_id: uuid.UUID
+    selected_paths: list[str] | None = None
+    rewind_messages: bool = False
+
+
+def _resolve_chat_workspace_root(
+    db: Session,
+    auth: AuthContext,
+    settings: Settings,
+    conversation_id: uuid.UUID,
+) -> Path:
+    from app.deepspace.services.workspace_root import workspace_root_for
+
+    repo = DeepSpaceChatRepository(db)
+    conv = repo.get_conversation(
+        tenant_id=auth.tenant_id,
+        user_id=auth.user_id,
+        conversation_id=conversation_id,
+    )
+    if conv is None:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    workspace_id = getattr(conv, "workspace_id", None)
+    return workspace_root_for(
+        settings,
+        auth.tenant_id,
+        auth.user_id,
+        str(workspace_id) if workspace_id is not None else None,
+    )
+
+
+@router.get(
+    "/{conversation_id}/snapshots",
+    dependencies=[Depends(require_permissions("queries:run"))],
+)
+async def list_turn_snapshots(
+    conversation_id: uuid.UUID,
+    auth: AuthContext = Depends(get_auth_context),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    """List durable turn-by-turn workspace snapshots for a conversation."""
+    from app.deepspace.services.turn_snapshots import TurnSnapshotService
+
+    _resolve_chat_workspace_root(db, auth, settings, conversation_id)
+    return TurnSnapshotService().list_snapshots(
+        tenant_id=auth.tenant_id,
+        conversation_id=conversation_id,
+    )
+
+
+@router.get(
+    "/{conversation_id}/revert/preview",
+    dependencies=[Depends(require_permissions("queries:run"))],
+)
+async def preview_message_revert(
+    conversation_id: uuid.UUID,
+    message_id: uuid.UUID = Query(...),
+    auth: AuthContext = Depends(get_auth_context),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    """Preview workspace file diffs for reverting to a specific message snapshot."""
+    from app.deepspace.services.turn_snapshots import TurnSnapshotService
+
+    root = _resolve_chat_workspace_root(db, auth, settings, conversation_id)
+    try:
+        return TurnSnapshotService().preview_revert(
+            tenant_id=auth.tenant_id,
+            conversation_id=conversation_id,
+            message_id=message_id,
+            workspace_root=root,
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.post(
+    "/{conversation_id}/revert",
+    dependencies=[Depends(require_permissions("queries:run"))],
+)
+async def revert_to_message(
+    conversation_id: uuid.UUID,
+    payload: ConversationRevertRequest,
+    auth: AuthContext = Depends(get_auth_context),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    """Selectively revert workspace files (and optionally rewind messages) to a turn snapshot."""
+    from app.deepspace.services.turn_snapshots import TurnSnapshotService
+
+    root = _resolve_chat_workspace_root(db, auth, settings, conversation_id)
+    try:
+        result = TurnSnapshotService().apply_revert(
+            tenant_id=auth.tenant_id,
+            conversation_id=conversation_id,
+            message_id=payload.message_id,
+            workspace_root=root,
+            selected_paths=payload.selected_paths,
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    rewound_count = 0
+    if payload.rewind_messages:
+        repo = DeepSpaceChatRepository(db)
+        messages = repo.list_messages(
+            tenant_id=auth.tenant_id,
+            user_id=auth.user_id,
+            conversation_id=conversation_id,
+        )
+        target_index = next(
+            (idx for idx, msg in enumerate(messages) if msg.id == payload.message_id),
+            None,
+        )
+        if target_index is not None:
+            for msg in messages[target_index + 1 :]:
+                if repo.delete_message(
+                    tenant_id=auth.tenant_id,
+                    conversation_id=conversation_id,
+                    message_id=msg.id,
+                    user_id=auth.user_id,
+                ):
+                    rewound_count += 1
+            db.commit()
+
+    return {**result, "rewound_messages": rewound_count}
+
+
+@router.post(
+    "/{conversation_id}/revert/undo",
+    dependencies=[Depends(require_permissions("queries:run"))],
+)
+async def undo_last_revert(
+    conversation_id: uuid.UUID,
+    auth: AuthContext = Depends(get_auth_context),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    """Undo the last time-machine revert using the saved pre-revert workspace backup."""
+    from app.deepspace.services.turn_snapshots import TurnSnapshotService
+
+    root = _resolve_chat_workspace_root(db, auth, settings, conversation_id)
+    try:
+        return TurnSnapshotService().undo_revert(
+            tenant_id=auth.tenant_id,
+            conversation_id=conversation_id,
+            workspace_root=root,
+        )
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@router.get(
+    "/{conversation_id}/recovery",
+    dependencies=[Depends(require_permissions("queries:run"))],
+)
+async def get_conversation_recovery_state(
+    conversation_id: uuid.UUID,
+    auth: AuthContext = Depends(get_auth_context),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    """Return durable crash-recovery checkpoint state for a DeepSpace conversation."""
+    from app.deepspace.services.execution_claims import ExecutionClaimService
+
+    _resolve_chat_workspace_root(db, auth, settings, conversation_id)
+    return ExecutionClaimService().get_recovery_state(
+        tenant_id=auth.tenant_id,
+        conversation_id=conversation_id,
+    )
+
+
+@router.post(
+    "/{conversation_id}/recovery/dismiss",
+    dependencies=[Depends(require_permissions("queries:run"))],
+)
+async def dismiss_conversation_recovery_state(
+    conversation_id: uuid.UUID,
+    auth: AuthContext = Depends(get_auth_context),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    """Dismiss an interrupted crash-recovery checkpoint for a DeepSpace conversation."""
+    from app.deepspace.services.execution_claims import ExecutionClaimService
+
+    _resolve_chat_workspace_root(db, auth, settings, conversation_id)
+    return ExecutionClaimService().dismiss_recovery(
+        tenant_id=auth.tenant_id,
+        conversation_id=conversation_id,
+    )
+
+
+class ConversationHandoffRequest(BaseModel):
+    mode: str = "worktree"  # "worktree" | "workspace" | "directory"
+    branch_name: str | None = None
+    base_ref: str | None = None
+    target_workspace_id: str | None = None
+    target_path: str | None = None
+    target_name: str | None = None
+    summary: str | None = None
+    create_new_session: bool = False
+
+
+@router.post(
+    "/{conversation_id}/handoff",
+    dependencies=[Depends(require_permissions("queries:run"))],
+)
+async def handoff_conversation_workspace(
+    conversation_id: uuid.UUID,
+    payload: ConversationHandoffRequest,
+    auth: AuthContext = Depends(get_auth_context),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    """Hand off or move a DeepSpace session to a new git worktree or another workspace/directory."""
+    from app.deepspace.services.workspaces import (
+        WorkspaceSelectionService,
+        create_workspace,
+        find_workspace,
+    )
+    from app.deepspace.services.worktree import WorktreeError, create_worktree
+
+    mode = str(payload.mode or "").strip().lower()
+    if mode not in {"worktree", "workspace", "directory"}:
+        raise HTTPException(
+            status_code=422, detail="mode must be worktree, workspace, or directory"
+        )
+
+    current_root = _resolve_chat_workspace_root(db, auth, settings, conversation_id)
+    branch: str | None = None
+
+    if mode == "worktree":
+        try:
+            wt = create_worktree(
+                current_root,
+                name=(payload.branch_name or "").strip() or None,
+                base_ref=(payload.base_ref or "").strip() or None,
+                settings=settings,
+            )
+        except WorktreeError as exc:
+            raise HTTPException(status_code=400, detail=exc.message) from exc
+        branch = wt.branch
+        ws_name = (payload.target_name or "").strip() or wt.name
+        workspace = create_workspace(
+            settings,
+            auth.tenant_id,
+            auth.user_id,
+            name=ws_name,
+            path=wt.directory,
+        )
+    elif mode == "workspace":
+        identifier = (payload.target_workspace_id or "").strip()
+        if not identifier:
+            raise HTTPException(status_code=422, detail="target_workspace_id is required")
+        workspace = find_workspace(settings, auth.tenant_id, auth.user_id, identifier)
+        if workspace is None:
+            raise HTTPException(status_code=404, detail="Target workspace not found")
+    else:
+        target_path = (payload.target_path or "").strip()
+        if not target_path:
+            raise HTTPException(status_code=422, detail="target_path is required")
+        ws_name = (payload.target_name or "").strip() or Path(target_path).name or "Workspace"
+        workspace = create_workspace(
+            settings,
+            auth.tenant_id,
+            auth.user_id,
+            name=ws_name,
+            path=target_path,
+        )
+
+    target_conv_id = conversation_id
+    if payload.create_new_session:
+        fork_result = await get_conversation_fork_service(settings).fork(
+            db,
+            auth=auth,
+            conversation_id=conversation_id,
+            title=f"Handoff: {workspace.name}",
+            copy_files=False,
+        )
+        target_conv_id = fork_result.conversation_id
+
+    WorkspaceSelectionService(db).set_workspace(
+        tenant_id=auth.tenant_id,
+        user_id=auth.user_id,
+        conversation_id=target_conv_id,
+        workspace=workspace.id,
+    )
+
+    summary_text = (payload.summary or "").strip()
+    handoff_note = (
+        f"Session handed off to workspace **{workspace.name}** (`{workspace.path}`)"
+        + (f" on branch `{branch}`" if branch else "")
+        + (f".\n\nHandoff summary:\n{summary_text}" if summary_text else ".")
+    )
+    repo = DeepSpaceChatRepository(db)
+    repo.add_message(
+        tenant_id=auth.tenant_id,
+        conversation_id=target_conv_id,
+        role="assistant",
+        content=handoff_note,
+        metadata_json={"surface": "deepspace", "kind": "workspace_handoff"},
+    )
+    db.commit()
+
+    return {
+        "conversation_id": str(target_conv_id),
+        "forked": bool(payload.create_new_session),
+        "workspace_id": workspace.id,
+        "workspace_name": workspace.name,
+        "workspace_path": str(workspace.path),
+        "branch": branch,
+        "handoff_summary": summary_text,
+    }
 
 
 @router.get(
@@ -2615,6 +2933,16 @@ async def _stream_deepspace_chat_payload(
             )
     resume_approval_id = str(raw_payload.get("resume_approval_id") or "").strip() or None
     resume_user_question_id = str(raw_payload.get("resume_user_question_id") or "").strip() or None
+    resume_from_checkpoint = bool(raw_payload.get("resume_from_checkpoint"))
+    if resume_from_checkpoint and conversation_id is not None and not prompt.strip():
+        from app.deepspace.services.execution_claims import ExecutionClaimService
+
+        checkpoint_prompt = ExecutionClaimService().build_resume_instruction(
+            tenant_id=auth.tenant_id,
+            conversation_id=conversation_id,
+        )
+        if checkpoint_prompt:
+            prompt = checkpoint_prompt
     if (
         not prompt.strip()
         and not resume_approval_id

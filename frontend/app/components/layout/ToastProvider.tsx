@@ -35,11 +35,11 @@ export default function ToastProvider({ children }: { children: React.ReactNode 
             },
             success: {
               iconTheme: {
-                primary: "#3b82f6",
+                primary: "#22c55e",
                 secondary: "#fff",
               },
               style: {
-                borderLeft: "3px solid #3b82f6",
+                borderLeft: "3px solid #22c55e",
               },
             },
             error: {

@@ -47,8 +47,15 @@ def main(argv: list[str] | None = None) -> int:
     except SystemExit as exc:
         return _exit_code(exc)
 
+    # Handle TUI launch (explicit `tui` subcommand or no subcommand)
+    command_name = getattr(args, "command", None)
+    if command_name is None or str(command_name) == "tui":
+        from app.deepspace.cli.tui import run_deepspace_tui
+
+        return run_deepspace_tui(target_path=getattr(args, "path", None))
+
     # Handle serve-stdio separately (long-running server)
-    if str(args.command) == "serve-stdio":
+    if str(command_name) == "serve-stdio":
         import asyncio
 
         from app.deepspace.sdk.server import main as serve_main
@@ -80,7 +87,7 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     _add_json_flag(parser, default=False)
     commands = parser.add_subparsers(dest="command", metavar="command")
-    commands.required = True
+    commands.required = False
 
     def _command(name: str, help_text: str) -> argparse.ArgumentParser:
         """Add one command to the parser.
@@ -118,6 +125,14 @@ def _build_parser() -> argparse.ArgumentParser:
 
     plan = _command("plan", "Print the plan of a conversation.")
     plan.add_argument("conversation_id", help="The conversation whose plan to print.")
+
+    tui = _command("tui", "Launch the interactive DeepSpace Terminal TUI.")
+    tui.add_argument(
+        "path",
+        nargs="?",
+        default=None,
+        help="Optional workspace directory path (defaults to current directory).",
+    )
 
     serve = _command("serve-stdio", "Run the stdio JSON-RPC server for SDK clients.")
     serve.add_argument("--debug", action="store_true", help="Enable debug logging")

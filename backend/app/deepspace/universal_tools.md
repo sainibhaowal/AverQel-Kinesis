@@ -105,8 +105,10 @@ message; retry resumes from successful tool results and repairs that call.
 DeepSpace answers remain Markdown-first. Models may add one of the following
 fenced blocks when the information benefits from a visual surface:
 
-- `chart`: JSON with `title`, `chart_type` (`line`, `bar`, `area`, `scatter`, or
-  `pie`), and at least two `{label, value}` series points. Optional
+- `chart`: JSON with `title`, `chart_type` (`line`, `bar`, `area`, `scatter`, `pie`,
+  `radar-chart`, `gauge-chart`, or `stat-row`), and `{label, value}` series
+  points (at least two for standard/radar charts, or one+ for `gauge-chart` /
+  `stat-row`). Optional
   `series_groups` entries provide named multi-series data with `axis` (`left` or
   `right`), `color`, and `visible`; `annotations`, `legend`, and
   `secondary_y_label` provide interactive chart controls. Optional `equation`,

@@ -8,8 +8,8 @@ hosted API server, or manual port startup is required.
 
 The app uses product ID `com.averqel.kinesis` and one app-owned data home,
 `~/.averqel-harness`. Chats, sessions, SQLite databases, logs, encrypted
-secrets, AverQel-downloaded embedding/reranker models, Hugging Face cache,
-and Electron profile live below that directory. The default project workspace
+secrets, downloaded ONNX embedding/reranker models, and the Electron profile
+live below that directory. The default project workspace
 is `~/Kinesis` itself. On first use, old default-workspace files are moved
 there when safe; conflicts remain in the old folder. If symlinks exist, regular
 files are copied and the old folder stays intact so relative links keep working.
@@ -55,6 +55,20 @@ so the development shell keeps its `11000` API and `11030` renderer ports even
 when the same checkout was previously used for the web profile on ports
 `10000` and `10030`. Restart the desktop command after changing launcher or
 runtime environment values.
+
+Built-in embedding and reranker model downloads are started from **Providers**
+with **Download & Install**. The Query runtime card installs PP-OCRv5 with its
+**Install** action. Each download shows a progress toast and confirms readiness;
+OCR models are saved in the app-owned models folder and run on CPU. Embeddings use Qwen3's 1,024-dimensional vectors; the
+local SQLite vector store creates dimension-specific indexes and retains legacy
+384-dimensional indexes for existing data. Re-embed documents after changing the
+embedding model or its dimensions. Local OCR uses RapidOCR PP-OCRv5 through ONNX
+Runtime on CPU and respects the configured OCR language. Configured API providers
+can be used in place of the built-in local embedding or reranking model. SQLite
+Documents Hub indexing records each vector's provider and model. Query uses only
+vectors produced by the selected provider/model; keyword retrieval remains available
+for older vectors, and documents must be reindexed after changing embedding providers
+or models. Query applies the configured reranking assignment to retrieved chunks.
 
 Local provider API keys are encrypted with a persistent AES keyring at
 `~/.averqel-harness/secrets/provider-secret-keyring.json`, created with mode
@@ -117,30 +131,50 @@ pnpm --dir applications/desktop build:mac:arm64
 Linux commands produce `.deb`, `.rpm`, and `.AppImage`; Windows commands
 produce NSIS `.exe` installers; macOS commands produce `.dmg` images. Build
 The Windows ARM64 installer uses a native ARM64 Electron shell and an x64
-Python/AI backend, because upstream PyTorch does not publish a Windows ARM64
-wheel. Windows 11 runs that backend through its built-in x64 emulation; this
-preserves Hugging Face model downloads and inference but is slower than a native
-ARM inference runtime. Intel Macs use the last supported Intel PyTorch line
-(2.2.2) and ONNX Runtime 1.23.2. Their native CI runner builds the current
-cryptography release from source with Rust and OpenSSL because upstream no
+Python backend because the bundled desktop runtime is built and validated for
+x64 Windows emulation. Windows 11 runs that backend through its built-in x64
+emulation. Embedding and reranking use CPU ONNX Runtime; OCR uses RapidOCR with
+PP-OCRv5 ONNX models. Intel Macs use ONNX Runtime 1.23.2. Their native CI
+runner builds the current cryptography release from source with Rust and OpenSSL because upstream no
 longer publishes Intel-Mac wheels. Other desktop builds use the current runtime
 pins. Windows builds use portable upload-signature detection and exclude the
 native `python-magic` module because its Windows loader crashes during
 PyInstaller dependency scanning. Linux and macOS retain libmagic detection.
 The `Desktop build and release` GitHub workflow builds on native runners. A
-manual run can select a platform and architecture and uploads each installer
-format as a separate workflow artifact. A stable `vMAJOR.MINOR.PATCH` tag
-builds the full matrix, signs Windows packages, notarizes macOS packages, and
-publishes a GitHub Release only after every target and the release manifest
-pass validation. It does not deploy the VPS. Artifact names follow
+manual run without a release tag can select a platform and architecture and
+uploads each installer format as a separate workflow artifact. To add desktop
+packages to a source release, run it on `main`, enter the already-published
+source tag in **Release tag**, and keep **Platform** and **Architecture** set
+to **all**. It checks that the tag is a published source release on `main`,
+builds the exact tagged commit, signs Windows packages, notarizes macOS
+packages, and attaches all installers and the checksum manifest to that same
+GitHub release page. It updates that page's title and notes and marks it latest;
+it does not create another tag or release. A pushed stable tag continues to
+build and publish the full matrix. It does not deploy the VPS. Artifact names follow
 `AverQel-Kinesis-<platform>-<architecture>-<format>`:
 
+Tagged desktop releases include categorized merged-PR notes and a downloadable
+`CHANGELOG-vX.Y.Z.md` asset alongside the verified installers and
+`release-manifest.json`. The workflow opens a reviewed changelog pull request
+for the versioned file and `CHANGELOGS/CHANGELOG.md`; it does not push directly
+to protected `main`.
+
 For a source-only release after merging to `main`, use the separate **Source
-semantic release** workflow. The initial source release is `v0.3.0`; later
-releases stay on `v0.3.x`. Run `preview` first, then `publish` to create the
-source release with GitHub-generated ZIP and tarball only. These tags do not
-build installers, upload binaries, change the latest desktop release, or trigger
-this desktop workflow. See
+semantic release** workflow. New source-only and desktop releases share one
+`vMAJOR.MINOR.PATCH` sequence, calculated from the highest reachable tag whose
+major version is greater than zero. The former local `v0.3.0` tag is preserved
+as `archive/v0.3.0`; its commit is now tagged `v1.0.2`. The hosted `v0.3.0`
+release remains unchanged until remote access is available. Run `preview`
+first, then `publish` to create the source release with GitHub-generated ZIP
+and tarball, categorized merged-PR notes, and a versioned Markdown changelog.
+PR changelog records are committed on the code PR branch before merge. Publish
+also opens a protected-branch changelog PR containing `CHANGELOGS/vX.Y.Z.md`
+and the updated `CHANGELOGS/CHANGELOG.md`; merge it to save the versioned file
+on `main`. A source tag does not automatically start a desktop build. After
+publishing, run **Desktop build and release** on `main`, enter that tag, and
+leave platform and architecture set to `all`; the workflow attaches signed
+installers to the same release page. Source publishing itself does not change
+the latest desktop release. See
 [release security and source release instructions](../../.github/RELEASE_SECURITY.md).
 
 | Platform | Architecture | Separate artifact |
@@ -158,8 +192,9 @@ this desktop workflow. See
 
 This produces ten independently downloadable artifacts for a full matrix run.
 Packages are large because they include the local API and ML runtime. Manual
-build artifacts are unsigned; tag releases require valid Windows and Apple
-signing credentials configured as GitHub Actions secrets.
+build artifacts are unsigned; pushed-tag releases and manual attachments to an
+existing source release require valid Windows and Apple signing credentials
+configured as GitHub Actions secrets.
 
 Pull requests run the Electron shell tests and a Linux packaged-backend smoke
 test through `.github/workflows/ci.yml`. That merge gate verifies that the
@@ -167,12 +202,15 @@ frozen local API starts, reports readiness, serves the expected OpenAPI routes,
 and creates its isolated SQLite/storage directories. It does not build the
 full desktop matrix on every PR.
 
-Desktop builds bundle the Playwright Python package and Chromium for browser
-automation, and the frozen runtime manifest verifies Playwright is present.
-The Browser tab uses Electron's isolated `WebContentsView` for normal in-app
-website browsing; it does not use the headless screenshot browser runtime or
-the Playwright automation tools. The dedicated browser profile stores website
-cookies and storage separately from the Kinesis renderer.
+Desktop builds bundle the Playwright Python package, but do not bundle a
+Chromium binary. Browser automation checks the Playwright browser cache first,
+then searches for an installed Chromium, Chrome, Edge, or Brave executable. Install a browser
+on the device if the runtime status reports that none is available. Automation
+launches its own managed browser process and private profile; it does not drive
+the user's regular browser session by default. The Browser tab uses Electron's
+isolated `WebContentsView` for normal in-app website browsing and remains
+separate from Playwright automation. The dedicated Browser tab profile stores
+website cookies and storage separately from the Kinesis renderer.
 Linux `.deb` and `.rpm` packages declare `xdotool`, screenshot, OCR, virtual
 display, bubblewrap, and `prlimit` dependencies for desktop automation and
 isolated execution. AppImage users need the corresponding host tools installed.
@@ -288,3 +326,24 @@ storage are local. The packaged desktop does not automatically install the
 optional source-cloning SearXNG development runtime; configure a search
 provider if web search is needed. A configured local model continues to work
 without network access once its model is installed.
+
+## DeepSpace Desktop OS Tools
+
+When AverQel Desktop is running, `CodexRuntimeBridge` relays authenticated
+`desktop_tool_request` RPC calls over `/deepspace/codex-runtime/ws` to Electron
+(`electron/desktop-tools.cjs`):
+
+- `desktop_screenshot`: captures the display under the user's cursor (`<=1568px` PNG for vision + `512px` JPEG thumbnail) and checks macOS Screen Recording permission.
+- `desktop_read_clipboard` / `desktop_write_clipboard`: reads and writes plain text via Electron's clipboard.
+- `desktop_open_app` / `desktop_open_url`: opens `http(s)://` URLs in the default browser and launches local applications via `execFile` without shell invocation across macOS, Linux, and Windows.
+- `desktop_list_windows`: lists visible application windows across macOS (`osascript`), Linux (`wmctrl` / `desktopCapturer`), and Windows (`desktopCapturer`).
+
+DeepSpace's **Capabilities & Extensions** settings view (`PluginInventoryTab`)
+lists these tools under the **Desktop OS** category alongside all other
+categorized native tools.
+
+## Auto-Updater, Deep Links, and Native OS Notifications
+
+- **Auto-Updater (`electron/auto-updater.cjs`)**: Uses `electron-updater` with `autoDownload = false` and `autoInstallOnAppQuit = true`. Packaged builds check for updates in the background, prompt the user with **Download & Restart** / **Later**, and offer **Restart Now** once downloaded.
+- **Deep Links (`electron/deep-links.cjs`)**: Registers `averqel://` (`app.setAsDefaultProtocolClient("averqel")` + `build.protocols` in `package.json`). Handles cold-start arguments, `second-instance`, and macOS `open-url`, routing links such as `averqel://deepspace?chatId=<id>` through `CodexRuntimeBridge` once the renderer is ready.
+- **Native OS Notifications (`electron/notifications.cjs`)**: Shows native desktop notifications when a DeepSpace run finishes or requires approval while the window is minimized or unfocused, focusing the window and opening the target chat on click.

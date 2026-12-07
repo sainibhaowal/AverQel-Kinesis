@@ -235,23 +235,18 @@ def test_sentence_transformer_loader_cache_and_import_error(
         service._embed_provider_call(["a"])
 
 
-def test_sentence_transformer_provider_is_registered_for_its_type(
+def test_cpu_onnx_provider_advertises_the_installed_qwen_model(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from app.core.averqel_home import get_averqel_home
 
     monkeypatch.setenv("AVERQEL_HOME", str(tmp_path / "averqel-home"))
     get_averqel_home.cache_clear()
-    model_dir = (
-        tmp_path
-        / "averqel-home"
-        / "models"
-        / "embeddings"
-        / "sentence-transformers--all-MiniLM-L6-v2"
-    )
-    model_dir.mkdir(parents=True)
+    model_dir = tmp_path / "averqel-home" / "models" / "embeddings" / "Qwen--Qwen3-Embedding-0.6B"
+    (model_dir / "onnx").mkdir(parents=True)
     (model_dir / "config.json").write_text("{}", encoding="utf-8")
-    (model_dir / "model.safetensors").write_bytes(b"test fixture")
+    (model_dir / "tokenizer.json").write_text("{}", encoding="utf-8")
+    (model_dir / "onnx" / "model_quantized.onnx").write_bytes(b"test fixture")
 
     settings = get_settings()
     settings.embedding_provider = "sentence-transformers"
@@ -260,17 +255,15 @@ def test_sentence_transformer_provider_is_registered_for_its_type(
             "sentence-transformers"
         )
 
-        # The local provider advertises an installed model without downloading
-        # model weights or requiring network access.
+        # The local provider advertises only an installed ONNX model, without
+        # requiring network access or exposing removed PyTorch models.
         from app.providers.services.sentence_transformers_provider import (
             SentenceTransformersEmbeddingProvider,
         )
 
         assert isinstance(provider, SentenceTransformersEmbeddingProvider)
         embedding_models = provider.list_embedding_models()
-        assert [model.name for model in embedding_models] == [
-            "sentence-transformers/all-MiniLM-L6-v2"
-        ]
+        assert [model.name for model in embedding_models] == ["Qwen/Qwen3-Embedding-0.6B"]
         assert all(model.kind == "embedding" for model in embedding_models)
     finally:
         get_averqel_home.cache_clear()

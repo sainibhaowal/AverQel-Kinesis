@@ -24,11 +24,14 @@ const events: QueryAgentEvent[] = [
     sequence: 3,
     kind: "tool_call",
     status: "completed",
-    title: "Searched documents",
+    title: "Hybrid RAG search",
     toolName: "search_documents",
     toolCallId: "call_1",
-    toolInput: '{"query":"refund policy"}',
-    toolOutput: "Found 4 scoped evidence chunks",
+    toolInput: '{"query":"refund policy","mode":"hybrid"}',
+    toolOutput:
+      "Retrieval pipeline: BM25 term search found 9; embedding vector search found 12; combined rankings with reciprocal-rank fusion (RRF); query embedded with sentence-transformers/Qwen/Qwen3-Embedding-0.6B; reranked 8 candidates with Qwen/Qwen3-Reranker-0.6B, kept 5\nFound 4 authorized evidence chunks",
+    detail:
+      "Found 4 scoped evidence passage(s) · BM25 term search found 9; embedding vector search found 12; combined rankings with reciprocal-rank fusion (RRF); query embedded with sentence-transformers/Qwen/Qwen3-Embedding-0.6B; reranked 8 candidates with Qwen/Qwen3-Reranker-0.6B, kept 5",
     durationMs: 120,
   },
   {
@@ -94,8 +97,10 @@ it("shows the ordered investigation, nested subagents, and expandable tool paylo
   expect(startRow).toHaveAttribute("aria-expanded", "false");
   fireEvent.click(startRow);
   expect(screen.getByText(/authorized document scope/i)).toBeInTheDocument();
-  expect(screen.getByText("Search documents")).toBeInTheDocument();
-  const toolRow = screen.getByRole("button", { name: /Search documents/ });
+  expect(screen.getByText("Hybrid RAG search")).toBeInTheDocument();
+  expect(screen.getByText("Searched for “refund policy”")).toBeInTheDocument();
+  expect(screen.getByText("searched")).toBeInTheDocument();
+  const toolRow = screen.getByRole("button", { name: /Hybrid RAG search/ });
   expect(toolRow).toHaveAttribute("aria-expanded", "false");
   expect(screen.getByText("Research subagent").closest('[aria-hidden="true"]')).toBeTruthy();
   fireEvent.click(toolRow);
@@ -106,12 +111,14 @@ it("shows the ordered investigation, nested subagents, and expandable tool paylo
     "false",
   );
   expect(
-    screen.getByRole("button", { name: /Result Found 4 scoped evidence chunks/i, hidden: true }),
+    screen.getByRole("button", { name: /Result Found 4 scoped evidence passage/i, hidden: true }),
   ).toHaveAttribute("aria-expanded", "false");
   fireEvent.click(screen.getByRole("button", { name: /Request Input parameters/i }));
   expect(screen.getByText(/"query": "refund policy"/)).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: /Result Found 4 scoped evidence chunks/i }));
-  expect(screen.getAllByText("No additional result details were recorded.")).not.toHaveLength(0);
+  fireEvent.click(screen.getByRole("button", { name: /Result Found 4 scoped evidence passage/i }));
+  expect(
+    screen.getAllByText(/BM25 term search found 9; embedding vector search found 12/),
+  ).toHaveLength(2);
   expect(screen.getByText(/2 tool calls/)).toBeInTheDocument();
   expect(screen.getByText(/1 research agent/)).toBeInTheDocument();
   expect(screen.queryByText("test-model")).not.toBeInTheDocument();
@@ -120,18 +127,18 @@ it("shows the ordered investigation, nested subagents, and expandable tool paylo
   fireEvent.click(screen.getByRole("button", { name: "Expand all" }));
 
   expect(screen.getByText(/"query": "refund policy"/)).toBeInTheDocument();
-  expect(screen.getByText("Found 4 scoped evidence chunks")).toBeInTheDocument();
+  expect(screen.getByText(/Found 4 scoped evidence passage/)).toBeInTheDocument();
   expect(screen.getByText(/Page 2 mentions the refund window/)).toBeInTheDocument();
   expect(
     screen.queryByText("PRIVATE_PROVIDER_REASONING_SHOULD_NOT_APPEAR"),
   ).not.toBeInTheDocument();
 
   fireEvent.click(screen.getByRole("button", { name: "Collapse all" }));
-  const toolRowAfterCollapseAll = screen.getByRole("button", { name: /Search documents/ });
+  const toolRowAfterCollapseAll = screen.getByRole("button", { name: /Hybrid RAG search/ });
   expect(toolRowAfterCollapseAll).toHaveAttribute("aria-expanded", "false");
   fireEvent.click(toolRowAfterCollapseAll);
   expect(
-    screen.getByRole("button", { name: /Result Found 4 scoped evidence chunks/i }),
+    screen.getByRole("button", { name: /Result Found 4 scoped evidence passage/i }),
   ).toHaveAttribute("aria-expanded", "true");
   fireEvent.click(toolRowAfterCollapseAll);
   expect(toolRowAfterCollapseAll).toHaveAttribute("aria-expanded", "false");
@@ -199,7 +206,7 @@ it("renders retrieved chunks as source passages and keeps chunk IDs in technical
           sequence: 1,
           kind: "tool_call",
           status: "completed",
-          title: "Hybrid RRF evidence search",
+          title: "Hybrid RAG search",
           toolName: "search_documents",
           toolInput: '{"query":"release decision","mode":"hybrid"}',
           toolOutput: `hybrid search returned 2 authorized evidence chunks.\n\n[${firstChunkId}] Release Decisions.md: The rollout is planned in two stages.\n\n[chunk_id=${secondChunkId} doc_id=01a2353f-92c2-726e-8ac9-0572368317ec page=4] Meeting Notes.md: Security review is the release gate.`,
@@ -210,7 +217,7 @@ it("renders retrieved chunks as source passages and keeps chunk IDs in technical
   );
 
   fireEvent.click(screen.getByRole("button", { name: "Query investigation" }));
-  fireEvent.click(screen.getByRole("button", { name: /Hybrid document search/i }));
+  fireEvent.click(screen.getByRole("button", { name: /Hybrid RAG search/i }));
   fireEvent.click(
     screen.getByRole("button", { name: /Result Found 2 authorized evidence passages/i }),
   );

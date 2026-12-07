@@ -11,7 +11,9 @@ import {
   ChevronDown,
   CircleCheck,
   FolderOpen,
+  Globe,
   ListPlus,
+  Mic,
   Pause,
   Play,
   Paperclip,
@@ -21,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
+import toast from "react-hot-toast";
 import ProviderLogo from "@/app/components/providers/ProviderLogo";
 import { fetchWithAuth } from "@/lib/api";
 import { MAX_QUERY_ATTACHMENTS } from "../_lib/query-limits";
@@ -62,11 +65,13 @@ interface QueryComposerProps {
   filtersOpen: boolean;
   supportsThinking: boolean;
   thinkingEnabled: boolean;
+  webSearchEnabled?: boolean;
   onQueryChange: (value: string) => void;
   onSearchModeChange: (value: "hybrid" | "semantic" | "keyword") => void;
   onCollectionChange: (value: string) => void;
   onToggleFilters: () => void;
   onThinkingChange: (value: boolean) => void;
+  onWebSearchChange?: (value: boolean) => void;
   onSubmit: (attachments: QueryComposerAttachment[], queryOverride?: string) => void;
   onStop: () => void;
   modelName?: string | null;
@@ -119,8 +124,10 @@ export default function QueryComposer({
   requestPending = false,
   supportsThinking,
   thinkingEnabled,
+  webSearchEnabled = false,
   onQueryChange,
   onThinkingChange,
+  onWebSearchChange,
   onSubmit,
   onStop,
   modelName,
@@ -157,6 +164,158 @@ export default function QueryComposer({
   const dropdownRef = useRef<HTMLDivElement | null>(null);
   const modelTriggerRef = useRef<HTMLButtonElement | null>(null);
   const modelSearchRef = useRef<HTMLInputElement | null>(null);
+
+  const [isRecordingVoice, setIsRecordingVoice] = useState(false);
+  const [isTranscribingVoice, setIsTranscribingVoice] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [voiceLevels, setVoiceLevels] = useState<number[]>(() => Array(14).fill(0.2));
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const voiceChunksRef = useRef<Blob[]>([]);
+  const voiceTimerRef = useRef<number | null>(null);
+  const voiceRafRef = useRef<number | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const queryRef = useRef(query);
+  useEffect(() => {
+    queryRef.current = query;
+  }, [query]);
+
+  const stopVoiceMeters = () => {
+    if (voiceTimerRef.current !== null) {
+      window.clearInterval(voiceTimerRef.current);
+      voiceTimerRef.current = null;
+    }
+    if (voiceRafRef.current !== null) {
+      window.cancelAnimationFrame(voiceRafRef.current);
+      voiceRafRef.current = null;
+    }
+    if (audioContextRef.current) {
+      void audioContextRef.current.close().catch(() => undefined);
+      audioContextRef.current = null;
+    }
+    setVoiceLevels(Array(14).fill(0.2));
+  };
+
+  useEffect(() => {
+    return () => {
+      stopVoiceMeters();
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== "inactive") {
+        try {
+          mediaRecorderRef.current.stop();
+        } catch {
+          // ignore cleanup errors
+        }
+      }
+    };
+  }, []);
+
+  const toggleVoiceDictation = async () => {
+    if (isTranscribingVoice) return;
+    if (isRecordingVoice) {
+      stopVoiceMeters();
+      const recorder = mediaRecorderRef.current;
+      if (recorder && recorder.state !== "inactive") {
+        recorder.stop();
+      }
+      setIsRecordingVoice(false);
+      return;
+    }
+
+    if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
+      toast.error("Voice dictation is unavailable in this browser.");
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      voiceChunksRef.current = [];
+      setRecordingSeconds(0);
+
+      try {
+        const AudioCtx =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          if (ctx.state === "suspended") {
+            void ctx.resume().catch(() => undefined);
+          }
+          const source = ctx.createMediaStreamSource(stream);
+          const analyser = ctx.createAnalyser();
+          analyser.fftSize = 64;
+          analyser.smoothingTimeConstant = 0.7;
+          source.connect(analyser);
+          audioContextRef.current = ctx;
+          const bins = new Uint8Array(analyser.frequencyBinCount);
+          const barCount = 14;
+          const tick = () => {
+            analyser.getByteFrequencyData(bins);
+            const nextLevels: number[] = [];
+            const step = Math.max(1, Math.floor(bins.length / barCount));
+            for (let i = 0; i < barCount; i += 1) {
+              const raw = bins[Math.min(bins.length - 1, i * step)] ?? 0;
+              nextLevels.push(Math.max(0.18, Math.min(1, raw / 160)));
+            }
+            setVoiceLevels(nextLevels);
+            voiceRafRef.current = window.requestAnimationFrame(tick);
+          };
+          voiceRafRef.current = window.requestAnimationFrame(tick);
+        }
+      } catch {
+        // Fallback: keep baseline bars if Web Audio API is unavailable
+      }
+
+      voiceTimerRef.current = window.setInterval(() => {
+        setRecordingSeconds((prev) => prev + 1);
+      }, 1000);
+
+      recorder.ondataavailable = (event) => {
+        if (event.data && event.data.size > 0) {
+          voiceChunksRef.current.push(event.data);
+        }
+      };
+      recorder.onstop = async () => {
+        stopVoiceMeters();
+        stream.getTracks().forEach((track) => track.stop());
+        const blob = new Blob(voiceChunksRef.current, {
+          type: recorder.mimeType || "audio/webm",
+        });
+        voiceChunksRef.current = [];
+        if (blob.size === 0) return;
+        setIsTranscribingVoice(true);
+        try {
+          const form = new FormData();
+          form.append("file", blob, "dictation.webm");
+          const res = await fetchWithAuth("/queries/voice/transcribe", {
+            method: "POST",
+            body: form,
+          });
+          if (!res.ok) {
+            const detail = await res.text();
+            throw new Error(detail || "Voice transcription failed.");
+          }
+          const data = (await res.json()) as { text?: string };
+          const transcript = String(data.text || "").trim();
+          if (transcript) {
+            const current = queryRef.current;
+            onQueryChange(
+              (current ? `${current.trimEnd()} ${transcript}` : transcript).slice(0, 4000),
+            );
+          }
+        } catch (err) {
+          toast.error(err instanceof Error ? err.message : "Voice transcription failed.");
+        } finally {
+          setIsTranscribingVoice(false);
+        }
+      };
+      mediaRecorderRef.current = recorder;
+      recorder.start();
+      setIsRecordingVoice(true);
+    } catch (err) {
+      stopVoiceMeters();
+      toast.error(err instanceof Error ? err.message : "Microphone access denied.");
+    }
+  };
 
   const filteredModels = useMemo(() => {
     const search = modelSearch.trim().toLocaleLowerCase();
@@ -415,35 +574,58 @@ export default function QueryComposer({
           </div>
         ) : null}
 
-        <textarea
-          ref={textareaRef}
-          value={query}
-          onChange={(event) => onQueryChange(event.target.value.slice(0, 4000))}
-          onPaste={(event) => {
-            const pasted = event.clipboardData?.getData("text/plain") ?? "";
-            const lines = pasted ? pasted.split(/\r?\n/).length : 0;
-            if (pasted.length >= 800 || lines >= 12) {
-              event.preventDefault();
-              setPastedBlocks((current) => [
-                ...current,
-                {
-                  id: `paste-${Date.now()}-${current.length + 1}`,
-                  text: pasted.slice(0, 4000),
-                  lineCount: lines,
-                },
-              ]);
-            }
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-              event.preventDefault();
-              submitComposer();
-            }
-          }}
-          placeholder="Ask a question about your documents..."
-          aria-label="Ask a grounded query"
-          className="text-foreground placeholder:text-foreground/40 max-h-[7rem] min-h-[4.5rem] w-full resize-none border-none bg-transparent px-2.5 py-2 text-[15px] leading-6 outline-none sm:px-3"
-        />
+        <div className="relative w-full">
+          {isRecordingVoice ? (
+            <div
+              aria-live="polite"
+              className="bg-background/95 absolute inset-0 z-20 flex items-center gap-3 rounded-lg px-2 py-2 backdrop-blur-sm"
+            >
+              <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-sky-500" />
+              <div className="flex h-6 items-center gap-[3px]">
+                {voiceLevels.map((level, idx) => (
+                  <span
+                    key={idx}
+                    className="bg-foreground/75 w-[2.5px] rounded-full transition-[height] duration-75"
+                    style={{ height: `${Math.round(level * 22)}px` }}
+                  />
+                ))}
+              </div>
+              <span className="text-foreground/70 font-mono text-xs tabular-nums">
+                {Math.floor(recordingSeconds / 60)}:{String(recordingSeconds % 60).padStart(2, "0")}
+              </span>
+              <span className="text-foreground/50 text-xs">Listening…</span>
+            </div>
+          ) : null}
+          <textarea
+            ref={textareaRef}
+            value={query}
+            onChange={(event) => onQueryChange(event.target.value.slice(0, 4000))}
+            onPaste={(event) => {
+              const pasted = event.clipboardData?.getData("text/plain") ?? "";
+              const lines = pasted ? pasted.split(/\r?\n/).length : 0;
+              if (pasted.length >= 800 || lines >= 12) {
+                event.preventDefault();
+                setPastedBlocks((current) => [
+                  ...current,
+                  {
+                    id: `paste-${Date.now()}-${current.length + 1}`,
+                    text: pasted.slice(0, 4000),
+                    lineCount: lines,
+                  },
+                ]);
+              }
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                submitComposer();
+              }
+            }}
+            placeholder="Ask a question about your documents..."
+            aria-label="Ask a grounded query"
+            className="text-foreground placeholder:text-foreground/40 max-h-[7rem] min-h-[4.5rem] w-full resize-none border-none bg-transparent px-2.5 py-2 text-[15px] leading-6 outline-none sm:px-3"
+          />
+        </div>
 
         {queueItems.length > 0 ? (
           <div className="border-glass-border/70 mt-2 overflow-hidden rounded-xl border">
@@ -745,8 +927,10 @@ export default function QueryComposer({
             </div>
 
             <span className="theme-pill !bg-foreground/5 !border-foreground/10 !text-foreground/70 flex-shrink-0 !rounded-lg italic">
-              Retrieval Depth
-              <span className="sr-only">AVERQEL adjusts retrieval depth automatically.</span>
+              Effort Level
+              <span className="sr-only">
+                The selected effort guides Query&apos;s investigation.
+              </span>
             </span>
             <span className="theme-pill !bg-foreground/5 !border-foreground/10 !text-foreground/70 flex-shrink-0 !rounded-lg capitalize">
               {searchMode}
@@ -765,6 +949,22 @@ export default function QueryComposer({
                 <span>Think {thinkingEnabled ? "On" : "Off"}</span>
               </button>
             ) : null}
+            {onWebSearchChange ? (
+              <button
+                type="button"
+                onClick={() => onWebSearchChange(!webSearchEnabled)}
+                disabled={requestActive || queueItems.length > 0}
+                title="Allow Query to search the live web when local documents are insufficient"
+                className={`theme-pill flex-shrink-0 !rounded-lg transition-all disabled:opacity-60 ${
+                  webSearchEnabled
+                    ? "!border-sky-500/35 !bg-sky-500/15 !text-sky-400 shadow-sm"
+                    : "!bg-foreground/5 !border-foreground/10 !text-foreground/70"
+                }`}
+              >
+                <Globe size={12} />
+                <span>Web {webSearchEnabled ? "On" : "Off"}</span>
+              </button>
+            ) : null}
           </div>
 
           <input
@@ -776,6 +976,32 @@ export default function QueryComposer({
             onChange={handleFileInput}
           />
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => void toggleVoiceDictation()}
+              disabled={isTranscribingVoice}
+              aria-label={isRecordingVoice ? "Stop voice dictation" : "Voice dictation"}
+              title={
+                isTranscribingVoice
+                  ? "Transcribing audio..."
+                  : isRecordingVoice
+                    ? "Stop recording"
+                    : "Dictate query"
+              }
+              className={`flex h-9 w-9 items-center justify-center rounded-lg border transition-colors disabled:opacity-50 ${
+                isRecordingVoice
+                  ? "border-red-500/50 bg-red-500/15 text-red-500"
+                  : "border-glass-border text-foreground/70 hover:text-primary"
+              }`}
+            >
+              {isTranscribingVoice ? (
+                <AverQelLoader size={16} className="animate-spin" />
+              ) : isRecordingVoice ? (
+                <Square size={13} className="fill-current" />
+              ) : (
+                <Mic size={16} />
+              )}
+            </button>
             <button
               type="button"
               aria-label="Attach documents"

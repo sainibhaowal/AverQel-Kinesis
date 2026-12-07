@@ -335,6 +335,24 @@ under `/api/v1/integrations`.
 A connector's own credential is encrypted at rest, in the same way an MCP
 credential is.
 
+The built-in `web-crawler` connector (`WebConnector`) performs an SSRF-safe BFS
+crawl (`max_depth` default `1`, max `3`; `max_pages` default `20`, max `50`)
+with manual redirect validation, a 2 MiB per-page streaming limit, `robots.txt`
+compliance, structured Markdown extraction (headings, lists, code blocks, and
+tables), content deduplication, and optional Playwright SPA rendering
+(`render_js`: `auto` | `never` | `always`).
+
+Additional zero-broker built-in connectors (seeded into `integrations` by
+`ensure_builtin_integrations`) run without Composio: `git-repo` (GitHub, GitLab,
+Gitea), `youtube-transcript`, `obsidian-vault`, `confluence`, and
+`paperless-ngx`. All are configurable from the Documents Hub **Sources** dialog;
+see [built-in zero-broker sources](../integrations/builtin-sources.md) for
+config options and security boundaries.
+
+MCP marketplace catalog entries compute `review_due_at` as `+90` days from
+`reviewed_at`, and live Composio toolkit syncs stamp `reviewed_at` with the
+current UTC sync timestamp.
+
 ## What to watch for
 
 - The tool catalogue the model sees is a summary. A tool whose name and

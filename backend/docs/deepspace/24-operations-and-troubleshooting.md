@@ -272,7 +272,10 @@ included with the turn to identify the actual boundary.
 
 `GET /api/v1/deepspace/sandbox/runtime` reports `browser_automation.available`
 and `computer_use.available`, with a `reason` when either feature cannot run.
-The desktop build includes the Playwright Python package and Chromium. Linux
+The desktop build includes the Playwright Python package. Chromium is not
+bundled: install Chromium, Chrome, Edge, or Brave on the device, or install the browser into
+the Playwright cache. Automation launches its own managed browser and private
+profile, separate from the visible Electron Browser tab. Linux
 `.deb` and `.rpm` installers include the local computer driver's `xdotool`
 and `scrot` prerequisites; AppImage deployments need these on the host. The
 local driver requires `DISPLAY` and an X11 or XWayland session. Tools are not

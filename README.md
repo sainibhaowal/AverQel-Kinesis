@@ -31,6 +31,25 @@ you can connect local models or configure hosted providers and integrations.
 
 Feature availability depends on the provider, platform, and configuration.
 
+Developers can run the isolated single-user Query and Documents Hub evaluation
+suite against pinned Hugging Face BEIR corpora; see the
+[benchmark guide](benchmarks/README.md) for setup, metrics, safety boundaries,
+and reproducible commands.
+
+Latest full-corpus retrieval results use the pinned NFCorpus test split, all
+323 judged queries, local Qwen3 embedding and reranking models, and one local
+user. Latency includes local embedding and reranking when applied.
+
+| Retrieval mode | nDCG@5 | Recall@10 | Hit rate@10 | Query latency p50 / p95 |
+|---|---:|---:|---:|---:|
+| Keyword (FTS5) | 0.3526 | 0.1240 | 0.6378 | 2,768 / 3,489 ms |
+| Semantic (Edge HNSW) | 0.3645 | 0.1289 | 0.6718 | 2,932 / 3,568 ms |
+| Hybrid | **0.3854** | **0.1366** | **0.6873** | 3,034 / 4,093 ms |
+
+These are retrieval metrics, not answer-quality or whole-system guarantees. See
+the [full benchmark report](benchmarks/results/nfcorpus-full-20261206-real/report.md)
+for corpus revisions, backend traces, all metrics, and limitations.
+
 ## How the desktop app works
 
 ```mermaid
@@ -73,16 +92,32 @@ backend under Windows emulation. Read the [desktop packaging guide](applications
 for target details, requirements, and limitations.
 
 The **Desktop build and release** GitHub Actions workflow can build selected
-platforms and architectures as workflow artifacts. Validated stable desktop
-release tags build the full matrix and publish a GitHub Release. Pull request
-CI is separate: it runs quality, test, and runtime checks, not the complete
-installer matrix.
+platforms and architectures as workflow artifacts. After a source semantic
+release is published, run it on `main` with that release's tag and the default
+`all` platform and architecture selections. It builds signed installers from
+that exact tag and attaches them to the existing release page. It does not
+create another tag or release. A manual run without a release tag still creates
+workflow artifacts only. Pull request CI does not build the complete installer
+matrix.
 
 For a source-only release, run **Actions → Source semantic release** on
-`main`: preview the version, then publish it after merge. The source series
-starts at `v0.3.0` and remains on `v0.3.x`; releases provide GitHub-generated
-source ZIP and tarball archives without desktop installers. See
+`main`: preview the next shared version, then publish it after merge. New
+source-only and desktop releases continue the same `vMAJOR.MINOR.PATCH`
+sequence from the highest existing stable tag with a major version of 1 or
+greater. The old local `v0.3.0` tag is preserved as `archive/v0.3.0`; its
+release commit is now canonically tagged `v1.0.2`. The hosted release still
+uses the `v0.3.0` name until the remote tag can be synchronized.
+Source-only releases provide categorized notes, GitHub-generated source ZIP
+and tarball archives, and a downloadable version-specific Markdown changelog
+without desktop installers. Publishing also opens a changelog pull request
+that adds `CHANGELOGS/vX.Y.Z.md` and updates `CHANGELOGS/CHANGELOG.md`.
+Merge that generated PR to save the versioned changelog in the repository. See
 [release security and artifact boundaries](.github/RELEASE_SECURITY.md).
+Each in-repository pull request automatically receives a categorized
+changelog record on its branch. The record is saved under `CHANGELOGS/entries/`
+when the PR merges; the source release uses those records in its release notes
+and versioned changelog. Fork-based PRs need a branch in this repository for
+the bot to write the record and run CI on the updated commit.
 
 ## Develop from source
 

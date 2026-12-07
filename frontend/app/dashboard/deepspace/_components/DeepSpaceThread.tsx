@@ -23,6 +23,7 @@ import {
   FileText,
   FileType,
   GitBranch,
+  History,
   ShieldCheck,
   Database,
   ArrowUp,
@@ -222,6 +223,7 @@ interface DeepSpaceThreadProps {
   ) => Promise<GalleryAssetRef>;
   onRetainGalleryAsset?: (messageId: string, fileId: string) => Promise<GalleryAssetRef>;
   onFork?: (messageId: string) => Promise<void> | void;
+  onRevert?: (messageId: string) => Promise<void> | void;
   retryableRequestIds?: ReadonlySet<string>;
   retryingRequestId?: string | null;
   retryActionDisabled?: boolean;
@@ -288,6 +290,7 @@ const MessageBubble = memo(
     onImportGalleryAsset,
     onRetainGalleryAsset,
     onFork,
+    onRevert,
     onOpenWorkspaceFiles,
     onOpenWorkspaceFile,
     onOpenArtifact,
@@ -338,6 +341,7 @@ const MessageBubble = memo(
     ) => Promise<GalleryAssetRef>;
     onRetainGalleryAsset?: (messageId: string, fileId: string) => Promise<GalleryAssetRef>;
     onFork?: (messageId: string) => Promise<void> | void;
+    onRevert?: (messageId: string) => Promise<void> | void;
     onOpenWorkspaceFiles?: () => void;
     onOpenWorkspaceFile?: (path: string) => void;
     onOpenArtifact?: (artifact: DeepSpaceMediaArtifact) => void;
@@ -749,6 +753,17 @@ const MessageBubble = memo(
                       >
                         <Edit3 size={12} />
                         EDIT
+                      </button>
+                    ) : null}
+                    {conversationId && onRevert ? (
+                      <button
+                        type="button"
+                        onClick={() => void onRevert(message.id)}
+                        aria-label="Revert workspace to this message"
+                        className="hover:text-primary flex items-center gap-1.5 transition"
+                      >
+                        <History size={12} />
+                        REVERT
                       </button>
                     ) : null}
                     <button
@@ -1328,6 +1343,22 @@ const MessageBubble = memo(
                       </div>
                     ) : null}
 
+                    {conversationId && onRevert ? (
+                      <div className="group relative">
+                        <button
+                          type="button"
+                          onClick={() => void onRevert(message.id)}
+                          aria-label="Revert workspace to this response"
+                          className={ACTION_ICON_BUTTON_CLASS}
+                        >
+                          <History size={12} />
+                        </button>
+                        <div className={ACTION_TOOLTIP_WRAPPER_CLASS}>
+                          <div className={ACTION_TOOLTIP_CLASS}>Time-machine revert</div>
+                        </div>
+                      </div>
+                    ) : null}
+
                     {/* 5. Files */}
                     <div className="group relative">
                       <button
@@ -1620,6 +1651,7 @@ export default function DeepSpaceThread({
   onImportGalleryAsset,
   onRetainGalleryAsset,
   onFork,
+  onRevert,
   retryableRequestIds = EMPTY_RETRYABLE_REQUEST_IDS,
   retryingRequestId = null,
   retryActionDisabled = false,
@@ -1892,6 +1924,7 @@ export default function DeepSpaceThread({
             onImportGalleryAsset={onImportGalleryAsset}
             onRetainGalleryAsset={onRetainGalleryAsset}
             onFork={onFork}
+            onRevert={onRevert}
             onOpenWorkspaceFiles={onOpenWorkspaceFiles}
             onOpenWorkspaceFile={onOpenWorkspaceFile}
             onOpenArtifact={onOpenArtifact}

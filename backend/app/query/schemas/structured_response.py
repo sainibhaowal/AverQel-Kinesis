@@ -622,7 +622,9 @@ class StructuredChartPointResponse(BaseModel):
 
 class StructuredChartResponse(BaseModel):
     title: str = Field(default="Chart Data")
-    chart_type: Literal["bar", "line", "area", "scatter", "pie"] = "bar"
+    chart_type: Literal[
+        "bar", "line", "area", "scatter", "pie", "radar-chart", "gauge-chart", "stat-row"
+    ] = "bar"
     series: list[StructuredChartPointResponse] = Field(default_factory=list)
     equation: str | None = None
     x_label: str | None = None

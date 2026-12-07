@@ -6,6 +6,7 @@ FRONTEND_DIR="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 TEMP_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/averqel-e2e.XXXXXX")"
 PROJECT_DIR="$TEMP_ROOT/frontend"
 NEXT_PID=""
+BUILD_PID=""
 TEMP_PARENT="${TEMP_ROOT%/*}"
 TEMP_NAME="${TEMP_ROOT##*/}"
 
@@ -54,6 +55,10 @@ cleanup() {
   local status=$?
   local attempt
   trap - EXIT INT TERM
+  if [[ -n "$BUILD_PID" ]]; then
+    kill -TERM -- "-$BUILD_PID" 2>/dev/null || true
+    wait "$BUILD_PID" 2>/dev/null || true
+  fi
   if [[ -n "$NEXT_PID" ]]; then
     # Next spawns worker processes. Give it a private process group so a
     # cancelled Playwright run cannot leave those workers holding the temp
@@ -93,13 +98,32 @@ set +e
 setsid env -i \
   PATH="$PATH" \
   HOME="$TEMP_ROOT/home" \
-  NODE_ENV=development \
+  NODE_ENV=production \
   NEXT_TELEMETRY_DISABLED=1 \
   PLAYWRIGHT_E2E=1 \
   NEXT_PUBLIC_E2E_DISABLE_REALTIME=1 \
   NEXT_PUBLIC_API_URL=/api/v1 \
-  node "$PROJECT_DIR/node_modules/next/dist/bin/next" dev \
-    --webpack \
+  node "$PROJECT_DIR/node_modules/next/dist/bin/next" build --webpack &
+BUILD_PID=$!
+printf '%s\n' "$BUILD_PID" > "$TEMP_ROOT/server-pgid"
+wait "$BUILD_PID"
+status=$?
+BUILD_PID=""
+set -e
+if (( status != 0 )); then
+  exit "$status"
+fi
+
+set +e
+setsid env -i \
+  PATH="$PATH" \
+  HOME="$TEMP_ROOT/home" \
+  NODE_ENV=production \
+  NEXT_TELEMETRY_DISABLED=1 \
+  PLAYWRIGHT_E2E=1 \
+  NEXT_PUBLIC_E2E_DISABLE_REALTIME=1 \
+  NEXT_PUBLIC_API_URL=/api/v1 \
+  node "$PROJECT_DIR/node_modules/next/dist/bin/next" start \
     --hostname 127.0.0.1 \
     -p 3103 &
 NEXT_PID=$!

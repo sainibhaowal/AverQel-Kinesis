@@ -1,12 +1,10 @@
 from __future__ import annotations
 
 import ipaddress
-import json
 import logging
-import shutil
 import uuid
 from dataclasses import dataclass
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel
@@ -78,6 +76,7 @@ from app.providers.services.provider_models_service import (
 )
 from app.providers.services.reasoning_capabilities import merge_reasoning_capabilities
 from app.providers.services.registry import ProviderRegistry
+from app.providers.services.selection_service import ProviderSelectionService
 from app.system.services.user_notifications import add_user_notification, notify_platform_admins
 
 logger = logging.getLogger(__name__)
@@ -664,702 +663,88 @@ async def get_local_codex_models(
     )
 
 
-# ---------------------------------------------------------------------------
-# Hugging Face Open-Source Embedding Model Discovery & Downloader Hub
-# ---------------------------------------------------------------------------
-
-
-class OpenSourceEmbeddingModelItem(BaseModel):
-    model_id: str
-    display_name: str
-    author: str
-    description: str
-    dimensions: int
-    context_window: int
-    size_mb: int
-    speed_tier: str
-    category: str
-    huggingface_url: str
-    is_installed: bool
-    is_active: bool = False
-    local_path: str | None = None
-
-
-class EmbeddingHubResponse(BaseModel):
-    storage_directory: str
-    models: list[OpenSourceEmbeddingModelItem]
-
-
-class InstallEmbeddingModelRequest(BaseModel):
-    model_id: str
-
-
-class InstallEmbeddingModelResponse(BaseModel):
-    status: str
-    message: str
-    model: OpenSourceEmbeddingModelItem
-
-
-class UninstallEmbeddingModelRequest(BaseModel):
-    model_id: str
-
-
-_CURATED_HF_EMBEDDING_MODELS: list[dict[str, Any]] = [
-    {
-        "model_id": "BAAI/bge-small-en-v1.5",
-        "display_name": "BGE Small English v1.5",
-        "author": "BAAI",
-        "description": "High-efficiency state-of-the-art embedding model for English retrieval. Very fast on CPU with superior retrieval accuracy.",
-        "dimensions": 384,
-        "context_window": 512,
-        "size_mb": 133,
-        "speed_tier": "ultra_fast",
-        "category": "lightweight",
-        "huggingface_url": "https://huggingface.co/BAAI/bge-small-en-v1.5",
-    },
-    {
-        "model_id": "sentence-transformers/all-MiniLM-L6-v2",
-        "display_name": "All MiniLM L6 v2",
-        "author": "Sentence Transformers",
-        "description": "Industry-standard ultra-compact semantic model. Fastest inference with 5x speed and tiny 90MB memory footprint.",
-        "dimensions": 384,
-        "context_window": 256,
-        "size_mb": 90,
-        "speed_tier": "ultra_fast",
-        "category": "lightweight",
-        "huggingface_url": "https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2",
-    },
-    {
-        "model_id": "intfloat/multilingual-e5-small",
-        "display_name": "Multilingual E5 Small",
-        "author": "Microsoft / intfloat",
-        "description": "Trained across 100+ languages with outstanding multilingual zero-shot similarity and cross-lingual search performance.",
-        "dimensions": 384,
-        "context_window": 512,
-        "size_mb": 470,
-        "speed_tier": "fast",
-        "category": "multilingual",
-        "huggingface_url": "https://huggingface.co/intfloat/multilingual-e5-small",
-    },
-    {
-        "model_id": "BAAI/bge-base-en-v1.5",
-        "display_name": "BGE Base English v1.5",
-        "author": "BAAI",
-        "description": "Leaderboard champion for high-precision semantic search and dense retrieval across complex knowledge bases.",
-        "dimensions": 768,
-        "context_window": 512,
-        "size_mb": 438,
-        "speed_tier": "accurate",
-        "category": "sota",
-        "huggingface_url": "https://huggingface.co/BAAI/bge-base-en-v1.5",
-    },
-    {
-        "model_id": "nomic-ai/nomic-embed-text-v1.5",
-        "display_name": "Nomic Embed Text v1.5",
-        "author": "Nomic AI",
-        "description": "Extended 8192 token context window with Matryoshka variable embedding dimensions. Excellent for long documents and code.",
-        "dimensions": 768,
-        "context_window": 8192,
-        "size_mb": 548,
-        "speed_tier": "accurate",
-        "category": "long_context",
-        "huggingface_url": "https://huggingface.co/nomic-ai/nomic-embed-text-v1.5",
-    },
-    {
-        "model_id": "mixedbread-ai/mxbai-embed-large",
-        "display_name": "mxbai Embed Large",
-        "author": "Mixedbread AI",
-        "description": "High-capacity dense retrieval model trained on over 680M high-quality pairs. Top score on MTEB retrieval benchmark.",
-        "dimensions": 1024,
-        "context_window": 512,
-        "size_mb": 1340,
-        "speed_tier": "accurate",
-        "category": "sota",
-        "huggingface_url": "https://huggingface.co/mixedbread-ai/mxbai-embed-large",
-    },
-    {
-        "model_id": "Snowflake/snowflake-arctic-embed-m",
-        "display_name": "Snowflake Arctic Embed M",
-        "author": "Snowflake",
-        "description": "Engineered for enterprise production search. Balanced size-to-accuracy ratio with robust out-of-domain retrieval.",
-        "dimensions": 768,
-        "context_window": 512,
-        "size_mb": 436,
-        "speed_tier": "fast",
-        "category": "sota",
-        "huggingface_url": "https://huggingface.co/Snowflake/snowflake-arctic-embed-m",
-    },
-    {
-        "model_id": "sentence-transformers/paraphrase-MiniLM-L3-v2",
-        "display_name": "Paraphrase MiniLM L3 v2",
-        "author": "Sentence Transformers",
-        "description": "Ultra-lightweight 61MB model with minimal memory consumption. Ideal for background indexing on low-resource machines.",
-        "dimensions": 384,
-        "context_window": 128,
-        "size_mb": 61,
-        "speed_tier": "ultra_fast",
-        "category": "lightweight",
-        "huggingface_url": "https://huggingface.co/sentence-transformers/paraphrase-MiniLM-L3-v2",
-    },
-    {
-        "model_id": "Alibaba-NLP/gte-small",
-        "display_name": "GTE Small",
-        "author": "Alibaba NLP",
-        "description": "General Text Embeddings model with high ranking on MTEB. Compact 134MB footprint with fast CPU inference.",
-        "dimensions": 384,
-        "context_window": 512,
-        "size_mb": 134,
-        "speed_tier": "fast",
-        "category": "lightweight",
-        "huggingface_url": "https://huggingface.co/Alibaba-NLP/gte-small",
-    },
-    {
-        "model_id": "sentence-transformers/all-mpnet-base-2",
-        "display_name": "All MPNet Base v2",
-        "author": "Sentence Transformers",
-        "description": "One of the most widely adopted general-purpose embedding models with consistently high sentence-level semantic fidelity.",
-        "dimensions": 768,
-        "context_window": 384,
-        "size_mb": 438,
-        "speed_tier": "accurate",
-        "category": "sota",
-        "huggingface_url": "https://huggingface.co/sentence-transformers/all-mpnet-base-2",
-    },
-]
+class LocalOnnxInstallRequest(BaseModel):
+    kind: Literal["ocr", "embedding", "reranker"]
 
 
 @router.get(
-    "/embeddings/hub",
-    response_model=EmbeddingHubResponse,
+    "/local-onnx/status",
     dependencies=[Depends(require_permissions("providers:read"))],
 )
-def get_embedding_hub_models(
+def get_local_onnx_status(
+    request_tenant_id: uuid.UUID = Depends(require_request_tenant_id),
     auth: AuthContext = Depends(get_auth_context),
-) -> EmbeddingHubResponse:
-    from app.core.averqel_home import averqel_models_path
-    from app.providers.services.builtin_local_models import get_builtin_embedding_dimension
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    _enforce_tenant_scope(request_tenant_id, auth)
+    from app.local_vector.onnx_runtime import get_local_onnx_runtime_status
 
-    models_dir = averqel_models_path()
-    result: list[OpenSourceEmbeddingModelItem] = []
-    seen_ids: set[str] = set()
-
-    # 1. Process curated HuggingFace models
-    for item in _CURATED_HF_EMBEDDING_MODELS:
-        m_id = item["model_id"]
-        safe_name = m_id.replace("/", "--").replace(":", "--")
-        target_dir = models_dir / safe_name
-        is_installed = _local_model_assets_present(target_dir)
-
-        result.append(
-            OpenSourceEmbeddingModelItem(
-                model_id=m_id,
-                display_name=item["display_name"],
-                author=item["author"],
-                description=item["description"],
-                dimensions=item["dimensions"],
-                context_window=item["context_window"],
-                size_mb=item["size_mb"],
-                speed_tier=item["speed_tier"],
-                category=item["category"],
-                huggingface_url=item["huggingface_url"],
-                is_installed=is_installed,
-                local_path=str(target_dir) if is_installed else None,
-            )
-        )
-        seen_ids.add(m_id)
-
-    # 2. Check for any user-installed custom models in the app-owned model directory.
-    if models_dir.exists():
-        for sub in models_dir.iterdir():
-            if sub.is_dir():
-                meta_file = sub / "averqel_model.json"
-                if meta_file.exists():
-                    try:
-                        with open(meta_file, encoding="utf-8") as f:
-                            meta_data = json.load(f)
-                        m_id = meta_data.get("model_id")
-                        if m_id and m_id not in seen_ids:
-                            dim = (
-                                meta_data.get("dimension")
-                                or get_builtin_embedding_dimension(m_id)
-                                or 384
-                            )
-                            author = m_id.split("/")[0] if "/" in m_id else "Community"
-                            if "/" in m_id:
-                                hf_url = f"https://huggingface.co/{m_id}"
-                            else:
-                                alias_map = {
-                                    "all-MiniLM-L6-v2": "sentence-transformers/all-MiniLM-L6-v2",
-                                    "paraphrase-MiniLM-L3-v2": "sentence-transformers/paraphrase-MiniLM-L3-v2",
-                                    "all-mpnet-base-2": "sentence-transformers/all-mpnet-base-2",
-                                    "bge-small-en-v1.5": "BAAI/bge-small-en-v1.5",
-                                    "bge-base-en-v1.5": "BAAI/bge-base-en-v1.5",
-                                }
-                                canon = alias_map.get(m_id)
-                                hf_url = (
-                                    f"https://huggingface.co/{canon}"
-                                    if canon
-                                    else f"https://huggingface.co/models?search={m_id}"
-                                )
-
-                            result.append(
-                                OpenSourceEmbeddingModelItem(
-                                    model_id=m_id,
-                                    display_name=f"{m_id.split('/')[-1]} (Custom Local)",
-                                    author=author,
-                                    description="Custom open-source embedding model downloaded and managed locally by AverQel",
-                                    dimensions=dim,
-                                    context_window=512,
-                                    size_mb=meta_data.get("size_mb", 350),
-                                    speed_tier="fast",
-                                    category="custom",
-                                    huggingface_url=hf_url,
-                                    is_installed=True,
-                                    local_path=str(sub),
-                                )
-                            )
-                            seen_ids.add(m_id)
-                    except Exception:
-                        pass
-
-    return EmbeddingHubResponse(
-        storage_directory=str(models_dir),
-        models=result,
+    status = get_local_onnx_runtime_status()
+    selections = ProviderSelectionService(db, settings)
+    embedding_candidates = selections.resolve_embeddings(
+        tenant_id=auth.tenant_id,
+        actor_user_id=auth.user_id,
+        record_audit=False,
     )
-
-
-@router.post(
-    "/embeddings/hub/install",
-    response_model=InstallEmbeddingModelResponse,
-    dependencies=[Depends(require_permissions("providers:write"))],
-)
-def install_embedding_hub_model(
-    payload: InstallEmbeddingModelRequest,
-    auth: AuthContext = Depends(get_auth_context),
-) -> InstallEmbeddingModelResponse:
-    from app.core.averqel_home import averqel_models_path
-    from app.providers.services.builtin_local_models import get_builtin_embedding_dimension
-
-    model_id = payload.model_id.strip()
-    if not model_id:
-        raise ApiError(code="INVALID_MODEL_ID", message="Model ID cannot be empty", status_code=400)
-
-    models_dir = averqel_models_path()
-    safe_name = model_id.replace("/", "--").replace(":", "--")
-    target_dir = models_dir / safe_name
-    target_dir.mkdir(parents=True, exist_ok=True)
-
-    dimension = get_builtin_embedding_dimension(model_id) or 384
-    try:
-        from huggingface_hub import snapshot_download
-
-        snapshot_download(
-            repo_id=model_id,
-            local_dir=str(target_dir),
-            ignore_patterns=["*.msgpack", "*.h5", "*.ot", "*.tflite", "flax_model*"],
-            max_workers=4,
-        )
-    except Exception as exc:
-        logger.error("Failed to download embedding model %s from Hugging Face: %s", model_id, exc)
-        raise ApiError(
-            code="MODEL_DOWNLOAD_FAILED",
-            message=f"Failed to download model '{model_id}' from Hugging Face: {exc}",
-            status_code=502,
-        ) from exc
-
-    meta_file = target_dir / "averqel_model.json"
-    with open(meta_file, "w", encoding="utf-8") as f:
-        json.dump(
-            {
-                "model_id": model_id,
-                "dimension": dimension,
-                "installed": True,
-                "source": "huggingface",
-                "huggingface_url": f"https://huggingface.co/{model_id}",
-                "path": str(target_dir),
-            },
-            f,
-            indent=2,
-        )
-
-    # Find curated info if available
-    curated = next((m for m in _CURATED_HF_EMBEDDING_MODELS if m["model_id"] == model_id), None)
-    author = (
-        curated["author"]
-        if curated
-        else (model_id.split("/")[0] if "/" in model_id else "HuggingFace")
+    reranking_candidates = selections.resolve_reranking(
+        tenant_id=auth.tenant_id,
+        actor_user_id=auth.user_id,
+        record_audit=False,
     )
-    display_name = curated["display_name"] if curated else model_id
-
-    installed_item = OpenSourceEmbeddingModelItem(
-        model_id=model_id,
-        display_name=display_name,
-        author=author,
-        description=(
-            curated["description"]
-            if curated
-            else "Downloaded HuggingFace embedding model for local retrieval"
-        ),
-        dimensions=dimension,
-        context_window=curated["context_window"] if curated else 512,
-        size_mb=curated["size_mb"] if curated else 350,
-        speed_tier=curated["speed_tier"] if curated else "fast",
-        category=curated["category"] if curated else "custom",
-        huggingface_url=f"https://huggingface.co/{model_id}",
-        is_installed=True,
-        local_path=str(target_dir),
+    external_embedding_ready = any(
+        candidate.provider_type != "sentence-transformers" and bool(candidate.model_name)
+        for candidate in embedding_candidates.candidates
     )
-
-    return InstallEmbeddingModelResponse(
-        status="success",
-        message=f"Model {model_id} downloaded and installed into ~/.averqel-harness/models/embeddings/",
-        model=installed_item,
+    external_reranker_ready = any(
+        candidate.provider_type != "sentence-transformers" and bool(candidate.model_name)
+        for candidate in reranking_candidates.candidates
     )
-
-
-@router.delete(
-    "/embeddings/hub/uninstall",
-    dependencies=[Depends(require_permissions("providers:write"))],
-)
-def uninstall_embedding_hub_model(
-    payload: UninstallEmbeddingModelRequest,
-    auth: AuthContext = Depends(get_auth_context),
-) -> dict[str, str]:
-    from app.core.averqel_home import averqel_models_path
-
-    model_id = payload.model_id.strip()
-    models_dir = averqel_models_path()
-    safe_name = model_id.replace("/", "--").replace(":", "--")
-    target_dir = models_dir / safe_name
-
-    if target_dir.exists():
-        shutil.rmtree(target_dir, ignore_errors=True)
-
-    return {"status": "success", "message": f"Uninstalled {model_id} from ~/.averqel-harness"}
-
-
-# ---------------------------------------------------------------------------
-# Hugging Face Open-Source Reranker Model Discovery & Downloader Hub
-# ---------------------------------------------------------------------------
-
-
-class OpenSourceRerankerModelItem(BaseModel):
-    model_id: str
-    display_name: str
-    author: str
-    description: str
-    architecture: str = "cross-encoder"
-    context_window: int
-    size_mb: int
-    speed_tier: str
-    category: str
-    huggingface_url: str
-    is_installed: bool
-    is_active: bool = False
-    local_path: str | None = None
-
-
-class RerankerHubResponse(BaseModel):
-    storage_directory: str
-    models: list[OpenSourceRerankerModelItem]
-
-
-class InstallRerankerModelRequest(BaseModel):
-    model_id: str
-
-
-class InstallRerankerModelResponse(BaseModel):
-    status: str
-    message: str
-    model: OpenSourceRerankerModelItem
-
-
-class UninstallRerankerModelRequest(BaseModel):
-    model_id: str
-
-
-_CURATED_HF_RERANKER_MODELS: list[dict[str, Any]] = [
-    {
-        "model_id": "BAAI/bge-reranker-v2-m3",
-        "display_name": "BGE Reranker v2 M3",
-        "author": "BAAI",
-        "description": "State-of-the-art multilingual cross-encoder reranker supporting 100+ languages and 8192 token inputs. Highest precision on MTEB reranking.",
-        "architecture": "cross-encoder",
-        "context_window": 8192,
-        "size_mb": 568,
-        "speed_tier": "accurate",
-        "category": "sota",
-        "huggingface_url": "https://huggingface.co/BAAI/bge-reranker-v2-m3",
-    },
-    {
-        "model_id": "cross-encoder/ms-marco-MiniLM-L-12-v2",
-        "display_name": "MS MARCO MiniLM L12 v2",
-        "author": "Sentence Transformers",
-        "description": "Standard high-speed neural cross-encoder fine-tuned on MS MARCO passage ranking. Outstanding speed-to-accuracy balance on CPU.",
-        "architecture": "cross-encoder",
-        "context_window": 512,
-        "size_mb": 134,
-        "speed_tier": "fast",
-        "category": "lightweight",
-        "huggingface_url": "https://huggingface.co/cross-encoder/ms-marco-MiniLM-L-12-v2",
-    },
-    {
-        "model_id": "BAAI/bge-reranker-base",
-        "display_name": "BGE Reranker Base",
-        "author": "BAAI",
-        "description": "Balanced density cross-encoder for English semantic reranking. Provides top-tier precision over vector search candidates.",
-        "architecture": "cross-encoder",
-        "context_window": 512,
-        "size_mb": 438,
-        "speed_tier": "fast",
-        "category": "accurate",
-        "huggingface_url": "https://huggingface.co/BAAI/bge-reranker-base",
-    },
-    {
-        "model_id": "BAAI/bge-reranker-large",
-        "display_name": "BGE Reranker Large",
-        "author": "BAAI",
-        "description": "Flagship 560M parameter cross-encoder offering maximum reranking fidelity on complex queries and technical documentation.",
-        "architecture": "cross-encoder",
-        "context_window": 512,
-        "size_mb": 1340,
-        "speed_tier": "accurate",
-        "category": "sota",
-        "huggingface_url": "https://huggingface.co/BAAI/bge-reranker-large",
-    },
-    {
-        "model_id": "jinaai/jina-reranker-v2-base-multilingual",
-        "display_name": "Jina Reranker v2 Multilingual",
-        "author": "Jina AI",
-        "description": "High-throughput multilingual cross-encoder with 1024 token context window. Excellent for international enterprise search.",
-        "architecture": "cross-encoder",
-        "context_window": 1024,
-        "size_mb": 558,
-        "speed_tier": "fast",
-        "category": "multilingual",
-        "huggingface_url": "https://huggingface.co/jinaai/jina-reranker-v2-base-multilingual",
-    },
-    {
-        "model_id": "mixedbread-ai/mxbai-rerank-base-v1",
-        "display_name": "mxbai Rerank Base v1",
-        "author": "Mixedbread AI",
-        "description": "Optimized cross-encoder scoring top results on BEIR benchmark. Superior candidate re-ranking for RAG and agent knowledge.",
-        "architecture": "cross-encoder",
-        "context_window": 512,
-        "size_mb": 438,
-        "speed_tier": "accurate",
-        "category": "sota",
-        "huggingface_url": "https://huggingface.co/mixedbread-ai/mxbai-rerank-base-v1",
-    },
-    {
-        "model_id": "cross-encoder/ms-marco-TinyBERT-L-2-v2",
-        "display_name": "MS MARCO TinyBERT L2 v2",
-        "author": "Sentence Transformers",
-        "description": "Ultra-compact 17MB cross-encoder for edge devices and low-resource background tasks. Lightning-fast evaluation latency.",
-        "architecture": "cross-encoder",
-        "context_window": 512,
-        "size_mb": 17,
-        "speed_tier": "ultra_fast",
-        "category": "lightweight",
-        "huggingface_url": "https://huggingface.co/cross-encoder/ms-marco-TinyBERT-L-2-v2",
-    },
-]
-
-
-@router.get(
-    "/rerankers/hub",
-    response_model=RerankerHubResponse,
-    dependencies=[Depends(require_permissions("providers:read"))],
-)
-def get_reranker_hub_models(
-    auth: AuthContext = Depends(get_auth_context),
-) -> RerankerHubResponse:
-    from app.core.averqel_home import averqel_rerankers_path
-
-    models_dir = averqel_rerankers_path()
-    result: list[OpenSourceRerankerModelItem] = []
-    seen_ids: set[str] = set()
-
-    # 1. Process curated HuggingFace reranker models
-    for item in _CURATED_HF_RERANKER_MODELS:
-        m_id = item["model_id"]
-        safe_name = m_id.replace("/", "--").replace(":", "--")
-        target_dir = models_dir / safe_name
-        is_installed = _local_model_assets_present(target_dir)
-
-        result.append(
-            OpenSourceRerankerModelItem(
-                model_id=m_id,
-                display_name=item["display_name"],
-                author=item["author"],
-                description=item["description"],
-                architecture=item.get("architecture", "cross-encoder"),
-                context_window=item["context_window"],
-                size_mb=item["size_mb"],
-                speed_tier=item["speed_tier"],
-                category=item["category"],
-                huggingface_url=item["huggingface_url"],
-                is_installed=is_installed,
-                local_path=str(target_dir) if is_installed else None,
-            )
-        )
-        seen_ids.add(m_id)
-
-    # 2. Check for any user-installed custom rerankers in the app-owned model directory.
-    if models_dir.exists():
-        for sub in models_dir.iterdir():
-            if sub.is_dir():
-                meta_file = sub / "averqel_model.json"
-                if meta_file.exists():
-                    try:
-                        with open(meta_file, encoding="utf-8") as f:
-                            meta_data = json.load(f)
-                        m_id = meta_data.get("model_id")
-                        if m_id and m_id not in seen_ids:
-                            author = m_id.split("/")[0] if "/" in m_id else "Community"
-                            if "/" in m_id:
-                                hf_url = f"https://huggingface.co/{m_id}"
-                            else:
-                                hf_url = f"https://huggingface.co/models?pipeline_tag=text-classification&search={m_id}"
-
-                            result.append(
-                                OpenSourceRerankerModelItem(
-                                    model_id=m_id,
-                                    display_name=f"{m_id.split('/')[-1]} (Custom Local)",
-                                    author=author,
-                                    description="Custom open-source reranker model downloaded and managed locally by AverQel",
-                                    architecture="cross-encoder",
-                                    context_window=meta_data.get("context_window", 512),
-                                    size_mb=meta_data.get("size_mb", 350),
-                                    speed_tier="fast",
-                                    category="custom",
-                                    huggingface_url=hf_url,
-                                    is_installed=True,
-                                    local_path=str(sub),
-                                )
-                            )
-                            seen_ids.add(m_id)
-                    except Exception:
-                        pass
-
-    return RerankerHubResponse(
-        storage_directory=str(models_dir),
-        models=result,
-    )
-
-
-@router.post(
-    "/rerankers/hub/install",
-    response_model=InstallRerankerModelResponse,
-    dependencies=[Depends(require_permissions("providers:write"))],
-)
-def install_reranker_hub_model(
-    payload: InstallRerankerModelRequest,
-    auth: AuthContext = Depends(get_auth_context),
-) -> InstallRerankerModelResponse:
-    from app.core.averqel_home import averqel_rerankers_path
-
-    model_id = payload.model_id.strip()
-    if not model_id:
-        raise ApiError(
-            code="INVALID_MODEL_ID",
-            message="Model ID cannot be blank.",
-            status_code=400,
-        )
-
-    models_dir = averqel_rerankers_path()
-    safe_name = model_id.replace("/", "--").replace(":", "--")
-    target_dir = models_dir / safe_name
-    target_dir.mkdir(parents=True, exist_ok=True)
-
-    try:
-        from huggingface_hub import snapshot_download
-
-        snapshot_download(
-            repo_id=model_id,
-            local_dir=str(target_dir),
-            ignore_patterns=["*.msgpack", "*.h5", "*.ot", "flax_model.msgpack", "tf_model.h5"],
-        )
-
-        meta_file = target_dir / "averqel_model.json"
-        meta_payload = {
-            "model_id": model_id,
-            "architecture": "cross-encoder",
-            "installed": True,
-            "source": "huggingface",
-            "huggingface_url": f"https://huggingface.co/{model_id}",
-            "path": str(target_dir),
-            "download_error": None,
-        }
-        with open(meta_file, "w", encoding="utf-8") as f:
-            json.dump(meta_payload, f, indent=2)
-
-    except Exception as exc:
-        logger.error(
-            f"Failed to download reranker model {model_id} from Hugging Face: {exc}", exc_info=True
-        )
-        raise ApiError(
-            code="MODEL_DOWNLOAD_FAILED",
-            message=f"Failed to download model '{model_id}' from Hugging Face: {exc}",
-            status_code=502,
-        ) from exc
-
-    curated = next((m for m in _CURATED_HF_RERANKER_MODELS if m["model_id"] == model_id), None)
-    author = (
-        curated["author"]
-        if curated
-        else (model_id.split("/")[0] if "/" in model_id else "HuggingFace")
-    )
-    display_name = curated["display_name"] if curated else model_id
-
-    installed_item = OpenSourceRerankerModelItem(
-        model_id=model_id,
-        display_name=display_name,
-        author=author,
-        description=(
-            curated["description"]
-            if curated
-            else "Downloaded HuggingFace cross-encoder reranker for local retrieval"
-        ),
-        architecture="cross-encoder",
-        context_window=curated["context_window"] if curated else 512,
-        size_mb=curated["size_mb"] if curated else 350,
-        speed_tier=curated["speed_tier"] if curated else "fast",
-        category=curated["category"] if curated else "custom",
-        huggingface_url=f"https://huggingface.co/{model_id}",
-        is_installed=True,
-        local_path=str(target_dir),
-    )
-
-    return InstallRerankerModelResponse(
-        status="success",
-        message=f"Reranker {model_id} downloaded and installed into ~/.averqel-harness/models/rerankers/",
-        model=installed_item,
-    )
-
-
-@router.delete(
-    "/rerankers/hub/uninstall",
-    dependencies=[Depends(require_permissions("providers:write"))],
-)
-def uninstall_reranker_hub_model(
-    payload: UninstallRerankerModelRequest,
-    auth: AuthContext = Depends(get_auth_context),
-) -> dict[str, str]:
-    from app.core.averqel_home import averqel_rerankers_path
-
-    model_id = payload.model_id.strip()
-    models_dir = averqel_rerankers_path()
-    safe_name = model_id.replace("/", "--").replace(":", "--")
-    target_dir = models_dir / safe_name
-
-    if target_dir.exists():
-        shutil.rmtree(target_dir, ignore_errors=True)
-
+    embedding_ready = bool(status["embedding"]["ready"]) or external_embedding_ready
+    reranker_ready = bool(status["reranker"]["ready"]) or external_reranker_ready
     return {
-        "status": "success",
-        "message": f"Uninstalled {model_id} from ~/.averqel-harness/models/rerankers",
+        **status,
+        # Explicit configuration fields distinguish assignment/model-file
+        # readiness from a remote provider health check. Legacy *_ready keys
+        # remain as compatible aliases for existing desktop clients.
+        "embedding_configured": embedding_ready,
+        "reranker_configured": reranker_ready,
+        "embedding_ready": embedding_ready,
+        "reranker_ready": reranker_ready,
+        # Reranking improves candidate order but is optional; the retrieval
+        # service preserves first-stage results when it is absent or fails.
+        "query_ready": embedding_ready,
     }
+
+
+@router.post(
+    "/local-onnx/install",
+    dependencies=[Depends(require_permissions("providers:write"))],
+)
+def install_local_onnx_runtime_model(
+    payload: LocalOnnxInstallRequest,
+    request_tenant_id: uuid.UUID = Depends(require_request_tenant_id),
+    auth: AuthContext = Depends(get_auth_context),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    _enforce_tenant_scope(request_tenant_id, auth)
+    from app.local_vector.onnx_runtime import install_local_onnx_model
+
+    try:
+        install_local_onnx_model(payload.kind, settings=settings)
+    except Exception as exc:  # noqa: BLE001
+        raise ApiError(
+            code="MODEL_DOWNLOAD_FAILED",
+            message=f"Failed to download local ONNX {payload.kind} model. Check the network and retry.",
+            status_code=502,
+        ) from exc
+    return get_local_onnx_status(
+        request_tenant_id=request_tenant_id,
+        auth=auth,
+        db=db,
+        settings=settings,
+    )
 
 
 @router.post(

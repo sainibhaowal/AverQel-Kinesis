@@ -1,6 +1,7 @@
 "use client";
 
 import { AverQelLoader } from "@/app/components/ui/AverQelLoading";
+import { formatProviderTypeLabel } from "@/app/components/providers/provider-visibility";
 
 import {
   useState,
@@ -379,7 +380,7 @@ export default function DocumentInspector({
                         <Cpu size={12} className="text-primary/60" /> Provider
                       </p>
                       <p className="text-foreground truncate text-[12px] font-bold">
-                        {embeddingProvider}
+                        {formatProviderTypeLabel(embeddingProvider)}
                       </p>
                     </div>
                     <div className="border-glass-border dark:bg-surface-1/80 rounded-[1.35rem] border bg-white p-4 shadow-[0_12px_28px_-26px_rgba(15,23,42,0.14)]">

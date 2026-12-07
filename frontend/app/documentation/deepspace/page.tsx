@@ -524,10 +524,37 @@ export default function DeepSpaceDocsPage() {
 {"title":"Quarterly revenue","chart_type":"line","equation":"y = mx + b","series":[{"label":"Q1","value":12},{"label":"Q2","value":19}]}
 \`\`\`
 
+\`\`\`chart
+{"title":"Model Profile","chart_type":"radar-chart","series":[{"label":"Speed","value":90},{"label":"Accuracy","value":94},{"label":"Cost","value":78}]}
+\`\`\`
+
 \`\`\`card
 {"title":"Decision brief","tone":"success","content":"**Ship** the verified workflow.","metrics":[{"label":"Confidence","value":"92%"}]}
 \`\`\``}</code>
         </pre>
+        <p className="text-muted-foreground mt-3 text-sm">
+          DeepSpace charts support <code>line</code>, <code>bar</code>, <code>area</code>,{" "}
+          <code>scatter</code>, <code>pie</code>, <code>radar-chart</code>, <code>gauge-chart</code>
+          , and <code>stat-row</code>. Fenced <code>card</code> and <code>widget</code> blocks also
+          render shared rich cards (<code>weather-card</code>, <code>twitter-card</code>,{" "}
+          <code>pricing-card</code>, <code>github-stars-button</code>, <code>author-tooltip</code>,{" "}
+          <code>holo-card</code>, <code>raised-button</code>, <code>email-compose</code>, and{" "}
+          <code>calendar-event</code>). Web search results render in tabbed{" "}
+          <strong>All / Web / Images / News</strong> views, and the Memory panel includes a{" "}
+          <strong>List | Graph</strong> 3D/2D Knowledge Graph explorer. Every user and assistant
+          message also supports <strong>Time-machine revert</strong> to preview unified file diffs,
+          selectively restore specific files, optionally rewind later messages, or undo the last
+          revert. If the app closes or a provider fails mid-turn, DeepSpace saves a durable step
+          checkpoint and turns the composer <strong>Send</strong> button into{" "}
+          <strong>Resume</strong> so you can continue on the exact same conversation. Use{" "}
+          <strong>Hand off / Move session…</strong> in the workspace menu to move or fork an active
+          session into a new Git worktree branch or another workspace directory with a handoff
+          context summary, or click any diff line in the side panel to attach inline PR-style review
+          comments to the composer. You can also launch the interactive Terminal TUI from any folder
+          (<code>python3 -m app.deepspace.cli</code>), which shares the exact same conversations and
+          history with the Desktop/Web app. Press <code>Cmd+K</code> / <code>Ctrl+K</code> anywhere
+          to open the Global Command Menu.
+        </p>
       </DocsSection>
       <DocsSection title="Share a conversation">
         <p>

@@ -34,6 +34,22 @@ class _TurnSettleMixin:
     ) -> AsyncIterator[str]:
         """Phase 4 of a turn: answer, citations, memory and background indexing."""
         if state.aborted:
+            try:
+                from app.deepspace.services.execution_claims import ExecutionClaimService
+
+                ExecutionClaimService().release_claim(
+                    tenant_id=state.auth.tenant_id,
+                    conversation_id=state.conversation_id,
+                    status=(
+                        "stopped_by_user"
+                        if state.terminal_status in {"stopped", "cancelled"}
+                        else "interrupted"
+                    ),
+                    reason=str(state.terminal_status or "aborted"),
+                    partial_answer="".join(state.answer_parts) if state.answer_parts else None,
+                )
+            except Exception:  # noqa: BLE001
+                logger.debug("Execution claim release on abort failed.", exc_info=True)
             return
         try:
             state.final_task_check = self.task_store.check_tasks(
@@ -632,6 +648,23 @@ class _TurnSettleMixin:
             turn=state.turn_number,
             payload={"status": "completed", "turn": state.turn_number},
         )
+        try:
+            from app.deepspace.services.execution_claims import ExecutionClaimService
+
+            claim_status = (
+                "stopped_by_user"
+                if state.terminal_status in {"stopped", "cancelled"}
+                else "interrupted" if state.terminal_status == "failed" else "completed"
+            )
+            ExecutionClaimService().release_claim(
+                tenant_id=state.auth.tenant_id,
+                conversation_id=state.conversation_id,
+                status=claim_status,
+                reason=None if claim_status == "completed" else str(state.terminal_status),
+                partial_answer=state.raw_answer or None,
+            )
+        except Exception:  # noqa: BLE001
+            logger.debug("Execution claim release failed.", exc_info=True)
         # Check for goal continuations
         await self._maybe_continue_goals(state)
         # Update session title if needed

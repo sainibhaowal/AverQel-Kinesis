@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   pendingReleases: [] as Array<() => void>,
   streamBodies: [] as Array<Record<string, unknown>>,
   failNextStream: false,
+  installLocalOnnxModel: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -26,6 +27,7 @@ vi.mock("@/lib/providers-api", () => ({
   listAssignments: vi.fn(async () => []),
   createAssignment: vi.fn(),
   updateAssignment: vi.fn(),
+  installLocalOnnxModel: (...args: unknown[]) => mocks.installLocalOnnxModel(...args),
 }));
 
 vi.mock("@/app/dashboard/query/_hooks/useQueryStream", () => ({
@@ -118,7 +120,17 @@ vi.mock("@/app/dashboard/query/_components/QueryComposer", () => ({
   ),
 }));
 
-vi.mock("@/app/dashboard/query/_components/MessageThread", () => ({ default: () => null }));
+vi.mock("@/app/dashboard/query/_components/MessageThread", () => ({
+  default: (props: {
+    localOnnxStatus?: { ocr?: { ready: boolean } } | null;
+    onInstallOcr?: () => void;
+  }) =>
+    props.localOnnxStatus?.ocr?.ready === false ? (
+      <button type="button" onClick={props.onInstallOcr}>
+        Install PP-OCRv5
+      </button>
+    ) : null,
+}));
 vi.mock("@/app/components/dashboard/ChatSidebar", () => ({ default: () => null }));
 vi.mock("@/app/dashboard/query/_components/PDFPreviewModal", () => ({ default: () => null }));
 vi.mock("@/app/components/ui/ConfirmationModal", () => ({ default: () => null }));
@@ -140,6 +152,7 @@ describe("Grounded Query composer flow", () => {
     mocks.streamBodies.length = 0;
     mocks.pendingReleases.length = 0;
     mocks.failNextStream = false;
+    mocks.installLocalOnnxModel.mockReset();
     localStorage.setItem("averqel_user", JSON.stringify({ id: "user-1", tenant_id: "tenant-1" }));
     mocks.fetchWithAuth.mockImplementation(async (url: string) => {
       if (url === "/queries/capabilities/chat") return response({ supports_thinking: false });
@@ -208,11 +221,79 @@ describe("Grounded Query composer flow", () => {
     });
   });
 
+  it("keeps Query submission available when embedding is unconfigured and reranking is optional", async () => {
+    mocks.fetchWithAuth.mockImplementation(async (url: string) => {
+      if (url === "/providers/local-onnx/status") {
+        return response({ query_ready: false, embedding_ready: false, reranker_ready: false });
+      }
+      if (url === "/queries/capabilities/chat") return response({ supports_thinking: false });
+      if (url === "/collections") return response([]);
+      return response({});
+    });
+    render(<QueryPageClient />);
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Query draft" }), {
+      target: { value: "Search with the available retrieval fallback" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send query" }));
+
+    await waitFor(() => expect(mocks.streamBodies).toHaveLength(1));
+    expect(mocks.streamBodies[0]).toMatchObject({
+      query: "Search with the available retrieval fallback",
+    });
+    expect(screen.getByText(/Reranking is optional/)).toBeInTheDocument();
+  });
+
+  it("installs PP-OCRv5 from the Query runtime card and refreshes readiness", async () => {
+    const installedStatus = {
+      query_ready: true,
+      embedding_ready: true,
+      reranker_ready: false,
+      ocr: { ready: true, engine: "rapidocr", detail: "CPU ONNX (PP-OCRv5)" },
+      embedding: {
+        ready: true,
+        downloading: false,
+        error: null,
+        model_id: "embed",
+        path: "/model",
+      },
+      reranker: {
+        ready: false,
+        downloading: false,
+        error: null,
+        model_id: "rerank",
+        path: "/model",
+      },
+    };
+    mocks.fetchWithAuth.mockImplementation(async (url: string) => {
+      if (url === "/providers/local-onnx/status") {
+        return response({
+          ...installedStatus,
+          ocr: { ...installedStatus.ocr, ready: false },
+        });
+      }
+      if (url === "/queries/capabilities/chat") return response({ supports_thinking: false });
+      if (url === "/collections") return response([]);
+      return response({});
+    });
+    mocks.installLocalOnnxModel.mockResolvedValue(installedStatus);
+    render(<QueryPageClient />);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Install PP-OCRv5" }));
+
+    await waitFor(() => expect(mocks.installLocalOnnxModel).toHaveBeenCalledWith("ocr"));
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Install PP-OCRv5" })).not.toBeInTheDocument(),
+    );
+  });
+
   it("keeps each queued query's selected retrieval depth in its stream request", async () => {
     render(<QueryPageClient />);
 
     fireEvent.click(screen.getByRole("button", { name: "Query settings" }));
-    fireEvent.click(await screen.findByRole("button", { name: /^Deep Up to 12 rounds/ }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: /^Deep Thorough evidence coverage/ }),
+    );
     fireEvent.change(screen.getByRole("textbox", { name: "Query draft" }), {
       target: { value: "Find the full refund rule" },
     });

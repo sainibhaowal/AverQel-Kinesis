@@ -2,6 +2,7 @@
 
 import { AverQelLoader } from "@/app/components/ui/AverQelLoading";
 
+import Link from "next/link";
 import { motion } from "framer-motion";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -12,8 +13,13 @@ import {
   ShieldCheck,
   Folder,
   RefreshCw,
+  CheckCircle2,
+  Download,
+  ArrowRight,
+  Loader2,
 } from "lucide-react";
 
+import type { LocalOnnxStatusResponse } from "@/lib/providers-api";
 import type { QueryThreadMessage } from "../_lib/stream-protocol";
 
 import AssistantMessage from "./AssistantMessage";
@@ -51,6 +57,9 @@ interface MessageThreadProps {
     indexHealth: number;
     latencyMs: number | null;
   } | null;
+  localOnnxStatus?: LocalOnnxStatusResponse | null;
+  onInstallOcr?: () => void;
+  installingOcr?: boolean;
 }
 
 export default function MessageThread({
@@ -70,9 +79,16 @@ export default function MessageThread({
   onQuoteSelect,
   onOpenReasoningTrace,
   realTimeStats,
+  localOnnxStatus,
+  onInstallOcr,
+  installingOcr = false,
 }: MessageThreadProps) {
   const { user } = useAuth();
   const [welcomeIndex, setWelcomeIndex] = useState(0);
+  const embeddingConfigured =
+    localOnnxStatus?.embedding_configured ?? localOnnxStatus?.embedding_ready ?? false;
+  const rerankerConfigured =
+    localOnnxStatus?.reranker_configured ?? localOnnxStatus?.reranker_ready ?? false;
 
   const displayName = useMemo(() => {
     const localPart = user?.email?.split("@")[0] ?? "there";
@@ -266,6 +282,107 @@ export default function MessageThread({
               {activeJobs > 0 ? "Document pipeline active" : "All background loaders idle"}
             </p>
           </div>
+
+          {/* Card 6: Local Retrieval Runtime Readiness */}
+          {localOnnxStatus ? (
+            <div className="col-span-1 rounded-2xl border border-slate-200 bg-slate-50/60 p-4 sm:col-span-6 dark:border-slate-800/80 dark:bg-black/15">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-slate-455 text-[9px] font-bold tracking-widest uppercase dark:text-slate-500">
+                  Retrieval Runtime (CPU ONNX)
+                </span>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                    embeddingConfigured
+                      ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300"
+                      : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                  }`}
+                >
+                  {embeddingConfigured ? "Semantic configured" : "Keyword fallback"}
+                </span>
+              </div>
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white/70 px-3 py-2 dark:border-slate-800 dark:bg-black/20">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold text-slate-800 dark:text-slate-100">OCR</p>
+                    <p className="truncate text-[10px] text-slate-500 dark:text-slate-400">
+                      {localOnnxStatus.ocr.ready
+                        ? "Ready (CPU ONNX, PP-OCRv5)"
+                        : localOnnxStatus.ocr.downloading
+                          ? "Installing PP-OCRv5..."
+                          : localOnnxStatus.ocr.detail}
+                    </p>
+                  </div>
+                  {localOnnxStatus.ocr.ready ? (
+                    <CheckCircle2 size={15} className="shrink-0 text-emerald-500" />
+                  ) : onInstallOcr ? (
+                    <button
+                      type="button"
+                      onClick={onInstallOcr}
+                      disabled={installingOcr || localOnnxStatus.ocr.downloading}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-amber-500/15 px-2 py-1 text-[10px] font-bold text-amber-700 transition hover:bg-amber-500/25 disabled:cursor-wait disabled:opacity-60 dark:text-amber-300"
+                    >
+                      {installingOcr || localOnnxStatus.ocr.downloading ? (
+                        <Loader2 size={11} className="animate-spin" />
+                      ) : (
+                        <Download size={11} />
+                      )}
+                      {installingOcr || localOnnxStatus.ocr.downloading ? "Installing" : "Install"}
+                    </button>
+                  ) : (
+                    <CheckCircle2 size={15} className="shrink-0 text-amber-500" />
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white/70 px-3 py-2 dark:border-slate-800 dark:bg-black/20">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold text-slate-800 dark:text-slate-100">
+                      Embedding
+                    </p>
+                    <p className="truncate text-[10px] text-slate-500 dark:text-slate-400">
+                      {embeddingConfigured
+                        ? "Configured"
+                        : "Unavailable; keyword search can continue"}
+                    </p>
+                  </div>
+                  {embeddingConfigured ? (
+                    <CheckCircle2 size={15} className="shrink-0 text-emerald-500" />
+                  ) : (
+                    <Link
+                      href="/dashboard/settings/providers?tab=embedding"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-amber-500/15 px-2 py-1 text-[10px] font-bold text-amber-700 transition hover:bg-amber-500/25 dark:text-amber-300"
+                    >
+                      <Download size={11} />
+                      Download
+                      <ArrowRight size={11} />
+                    </Link>
+                  )}
+                </div>
+
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-slate-200/80 bg-white/70 px-3 py-2 dark:border-slate-800 dark:bg-black/20">
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold text-slate-800 dark:text-slate-100">
+                      Reranker
+                    </p>
+                    <p className="truncate text-[10px] text-slate-500 dark:text-slate-400">
+                      {rerankerConfigured ? "Configured" : "Optional; first-stage order retained"}
+                    </p>
+                  </div>
+                  {rerankerConfigured ? (
+                    <CheckCircle2 size={15} className="shrink-0 text-emerald-500" />
+                  ) : (
+                    <Link
+                      href="/dashboard/settings/providers?tab=reranker"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-amber-500/15 px-2 py-1 text-[10px] font-bold text-amber-700 transition hover:bg-amber-500/25 dark:text-amber-300"
+                    >
+                      <Download size={11} />
+                      Optional setup
+                      <ArrowRight size={11} />
+                    </Link>
+                  )}
+                </div>
+              </div>
+            </div>
+          ) : null}
         </div>
 
         {/* Analytical Operations Grid */}

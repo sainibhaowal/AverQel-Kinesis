@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { ChevronDown, ChevronRight, KeyRound, Terminal } from "lucide-react";
+import { CalendarEventCard, type CalendarEventData } from "@/app/components/ui/CalendarEventCard";
+import { EmailComposeCard, type EmailComposeData } from "@/app/components/ui/EmailComposeCard";
 
 export interface DeepSpaceApprovalCardProps {
   approvalId: string;
@@ -55,6 +57,74 @@ function buildCapabilityBullets({
   return bullets.slice(0, 3);
 }
 
+function asStringList(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.map((item) => String(item ?? "").trim()).filter(Boolean);
+  }
+  if (typeof value === "string") {
+    return value
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+  }
+  return [];
+}
+
+function extractEmailCard(
+  toolName: string,
+  serverName: string,
+  toolInput: Record<string, unknown> | null,
+): EmailComposeData | null {
+  if (!toolInput) return null;
+  const lower = toolName.toLowerCase();
+  const isEmailTool =
+    lower.includes("email") ||
+    lower.includes("mail") ||
+    lower.includes("gmail") ||
+    lower.includes("outlook");
+  if (!isEmailTool) return null;
+  const to = asStringList(toolInput.to ?? toolInput.recipient ?? toolInput.recipients);
+  const subject = String(toolInput.subject ?? toolInput.title ?? "").trim();
+  const body = String(
+    toolInput.body ?? toolInput.text ?? toolInput.content ?? toolInput.html ?? "",
+  );
+  if (to.length === 0 && !subject && !body) return null;
+  return {
+    to,
+    cc: asStringList(toolInput.cc),
+    subject,
+    body,
+    providerLabel: serverName || "Mail MCP",
+  };
+}
+
+function extractCalendarCard(
+  toolName: string,
+  serverName: string,
+  toolInput: Record<string, unknown> | null,
+): CalendarEventData | null {
+  if (!toolInput) return null;
+  const lower = toolName.toLowerCase();
+  const isCalTool =
+    lower.includes("calendar") || lower.includes("event") || lower.includes("meeting");
+  if (!isCalTool) return null;
+  const title = String(toolInput.summary ?? toolInput.title ?? toolInput.name ?? "").trim();
+  const startTime = String(
+    toolInput.start ?? toolInput.start_time ?? toolInput.startTime ?? "",
+  ).trim();
+  const endTime = String(toolInput.end ?? toolInput.end_time ?? toolInput.endTime ?? "").trim();
+  if (!title && !startTime) return null;
+  return {
+    title: title || "Calendar Event",
+    startTime: startTime || undefined,
+    endTime: endTime || undefined,
+    location: typeof toolInput.location === "string" ? toolInput.location : undefined,
+    attendees: asStringList(toolInput.attendees ?? toolInput.participants),
+    description: typeof toolInput.description === "string" ? toolInput.description : undefined,
+    providerLabel: serverName || "Calendar MCP",
+  };
+}
+
 export default function DeepSpaceApprovalCard({
   approvalId,
   toolName,
@@ -94,6 +164,32 @@ export default function DeepSpaceApprovalCard({
     serverName && serverName.toLowerCase() !== resolvedTool.toLowerCase()
       ? `${serverName} · ${resolvedTool}`
       : resolvedTool;
+
+  const emailCard = extractEmailCard(resolvedTool, serverName, toolInput);
+  const calendarCard = emailCard ? null : extractCalendarCard(resolvedTool, serverName, toolInput);
+
+  if (emailCard) {
+    return (
+      <EmailComposeCard
+        data={emailCard}
+        busy={busy}
+        onApprove={() => void onResolve(approvalId, "approved")}
+        onDeny={() => void onResolve(approvalId, "denied")}
+        className={className}
+      />
+    );
+  }
+  if (calendarCard) {
+    return (
+      <CalendarEventCard
+        data={calendarCard}
+        busy={busy}
+        onApprove={() => void onResolve(approvalId, "approved")}
+        onDeny={() => void onResolve(approvalId, "denied")}
+        className={className}
+      />
+    );
+  }
 
   const titleText = isFullAccessEscalation
     ? "Full access required"

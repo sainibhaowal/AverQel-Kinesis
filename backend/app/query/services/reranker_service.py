@@ -3,16 +3,30 @@ from __future__ import annotations
 import logging
 import time
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from typing import Any, Generic, Protocol, TypeVar, cast
 
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.documents.repositories.chunks import RetrievedChunkRow
 from app.providers.services import ProviderRegistry, RerankRequest
 from app.providers.services.selection_service import ProviderSelectionService
 
 logger = logging.getLogger(__name__)
+
+
+class RerankableChunk(Protocol):
+    @property
+    def chunk_id(self) -> uuid.UUID: ...
+
+    @property
+    def content(self) -> str: ...
+
+    @property
+    def similarity_score(self) -> float: ...
+
+
+ChunkT = TypeVar("ChunkT", bound=RerankableChunk)
 
 
 @dataclass(slots=True, frozen=True)
@@ -31,8 +45,8 @@ class RerankRunMetadata:
 
 
 @dataclass(slots=True, frozen=True)
-class RerankRunResult:
-    chunks: list[RetrievedChunkRow]
+class RerankRunResult(Generic[ChunkT]):
+    chunks: list[ChunkT]
     metadata: RerankRunMetadata
 
 
@@ -50,9 +64,9 @@ class RerankerService:
         workspace_id: uuid.UUID | None,
         actor_user_id: uuid.UUID | None,
         query: str,
-        chunks: list[RetrievedChunkRow],
+        chunks: list[ChunkT],
         top_n: int,
-    ) -> RerankRunResult:
+    ) -> RerankRunResult[ChunkT]:
         if not self.settings.reranking_enabled or not chunks or top_n <= 0:
             return RerankRunResult(
                 chunks=chunks[:top_n] if top_n > 0 else [],
@@ -142,17 +156,27 @@ class RerankerService:
             for item in response.results
             if 0 <= item.index < len(chunks)
         }
-        scored_rows = [(index, chunks[index], score) for index, score in index_to_score.items()]
+        scored_rows: list[tuple[int, ChunkT, float]] = [
+            (index, chunks[index], score) for index, score in index_to_score.items()
+        ]
         scored_rows.sort(key=lambda item: item[2], reverse=True)
         reranked = [row for _, row, _ in scored_rows]
         if len(reranked) < top_n:
             reranked_ids = {row.chunk_id for row in reranked}
             reranked.extend(row for row in chunks if row.chunk_id not in reranked_ids)
-        final_chunks = reranked[:top_n]
-        final_chunk_ids = {row.chunk_id for row in final_chunks}
-        for _, row, score in scored_rows:
-            if row.chunk_id in final_chunk_ids:
-                row.similarity_score = score
+        selected_ids = {chunk.chunk_id for chunk in reranked[:top_n]}
+        selected_scores = {
+            row.chunk_id: score for _, row, score in scored_rows if row.chunk_id in selected_ids
+        }
+        final_chunks: list[ChunkT] = []
+        for row in reranked[:top_n]:
+            score = selected_scores.get(row.chunk_id)
+            if score is None:
+                final_chunks.append(row)
+            else:
+                # Local retrieval chunks are frozen dataclasses. Return a scored copy
+                # rather than mutating either the local or canonical retrieval result.
+                final_chunks.append(cast(ChunkT, replace(cast(Any, row), similarity_score=score)))
         return RerankRunResult(
             chunks=final_chunks,
             metadata=RerankRunMetadata(

@@ -1725,6 +1725,26 @@ class IngestionService:
         if extension in self._DOWNLOAD_TEXT_FALLBACK_EXTENSIONS:
             return normalized in self._ZIP_MIME_TYPES | self._GENERIC_BINARY_MIME_TYPES
 
+        if extension in {".mp3", ".wav", ".ogg", ".m4a", ".flac", ".webm", ".aac", ".opus", ".wma"}:
+            return (
+                normalized.startswith("audio/")
+                or normalized in {"video/webm", "application/ogg", "video/mp4"}
+                or normalized in self._GENERIC_BINARY_MIME_TYPES
+            )
+
+        if extension == ".epub":
+            return (
+                normalized == "application/epub+zip"
+                or normalized in self._ZIP_MIME_TYPES | self._GENERIC_BINARY_MIME_TYPES
+            )
+
+        if extension == ".mbox":
+            return (
+                normalized == "application/mbox"
+                or normalized.startswith("text/")
+                or normalized in self._GENERIC_BINARY_MIME_TYPES
+            )
+
         return False
 
     def _enqueue_ingestion(

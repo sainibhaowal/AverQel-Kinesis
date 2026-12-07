@@ -14,7 +14,7 @@ import logging
 import re
 from collections import defaultdict
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -27,7 +27,8 @@ from app.integrations.catalog.mcp_official_providers import (
 logger = logging.getLogger(__name__)
 
 EXPANDED_MCP_CATALOG_SOURCE = "averqel-curated-tools-v1"
-CATALOG_EXPANDED_REVIEWED_AT = datetime(2026, 10, 1, tzinfo=UTC)
+CATALOG_EXPANDED_REVIEW_INTERVAL = timedelta(days=90)
+CATALOG_EXPANDED_REVIEWED_AT = datetime(2026, 12, 7, tzinfo=UTC)
 # Composio hosts one MCP endpoint per user session, so a catalog entry records
 # the gateway rather than a per-user URL. Connections resolve their real
 # endpoint through the Composio broker.
@@ -83,6 +84,11 @@ class ExpandedMCPProvider:
     composio_toolkit: str | None = None
     composio_no_auth: bool = False
     tool_count: int | None = None
+    reviewed_at: datetime | None = None
+
+    def _review_timestamps(self) -> tuple[datetime, datetime]:
+        reviewed_at = self.reviewed_at or CATALOG_EXPANDED_REVIEWED_AT
+        return reviewed_at, reviewed_at + CATALOG_EXPANDED_REVIEW_INTERVAL
 
     @property
     def auth_type(self) -> str:
@@ -110,6 +116,7 @@ class ExpandedMCPProvider:
             "external_message": {"default_mode": "needs_approval"},
         }
         tools = [tool.as_dict() for tool in self.tool_preview]
+        reviewed_at, review_due_at = self._review_timestamps()
         catalog_metadata = {
             "schema_version": 1,
             "provider_slug": self.provider_slug,
@@ -121,8 +128,8 @@ class ExpandedMCPProvider:
             "privacy_policy_url": self.privacy_policy_url,
             "badges": badges,
             "availability": self.availability,
-            "reviewed_at": CATALOG_EXPANDED_REVIEWED_AT.isoformat(),
-            "review_due_at": CATALOG_EXPANDED_REVIEWED_AT.isoformat(),
+            "reviewed_at": reviewed_at.isoformat(),
+            "review_due_at": review_due_at.isoformat(),
             "trusted_logo_key": self.trusted_logo_key,
             "supported_products": list(self.supported_products),
             "tool_categories": sorted({tool.category for tool in self.tool_preview}),
@@ -215,7 +222,7 @@ class ExpandedMCPProvider:
             "verification_reason": "Verified AverQel Kinesis MCP Tool.",
             "trust_status": "approved",
             "verification_source": self.documentation_url,
-            "verified_at": CATALOG_EXPANDED_REVIEWED_AT,
+            "verified_at": reviewed_at,
             "popularity_rank": self.popularity_rank,
             "catalog_status": "oauth_discovery_ready",
             "enrichment_error": None,
@@ -798,6 +805,7 @@ def _load_live_composio_providers() -> tuple[tuple[ExpandedMCPProvider, ...], bo
         return (), False
 
     reserved_slugs = {p.provider_slug for p in _MANUAL_EXPANDED_PROVIDERS}
+    fetched_at = datetime.now(UTC)
     providers: list[ExpandedMCPProvider] = []
     for index, item in enumerate(items):
         slug = str(getattr(item, "slug", "") or "").strip().lower()
@@ -836,6 +844,7 @@ def _load_live_composio_providers() -> tuple[tuple[ExpandedMCPProvider, ...], bo
                 composio_toolkit=slug,
                 composio_no_auth=bool(getattr(item, "no_auth", False)),
                 tool_count=tools_count or None,
+                reviewed_at=fetched_at,
             )
         )
 

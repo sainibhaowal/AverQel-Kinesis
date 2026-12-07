@@ -572,10 +572,26 @@ export default function PluginInventoryTab() {
       visiblePresetPlugins,
     ],
   );
+  const [selectedToolCategory, setSelectedToolCategory] = useState<string>("all");
   const visibleGlobalPlugins = useMemo(
     () => filterPluginEntries(catalogue?.globalPlugins ?? [], query),
     [catalogue?.globalPlugins, query],
   );
+  const filteredNativeTools = useMemo(() => {
+    const tools = catalogue?.nativeToolsCatalogue ?? [];
+    const normalizedQuery = query.trim().toLowerCase();
+    return tools.filter((tool) => {
+      if (selectedToolCategory !== "all" && tool.category_id !== selectedToolCategory) {
+        return false;
+      }
+      if (!normalizedQuery) return true;
+      return (
+        tool.name.toLowerCase().includes(normalizedQuery) ||
+        tool.description.toLowerCase().includes(normalizedQuery) ||
+        tool.category_label.toLowerCase().includes(normalizedQuery)
+      );
+    });
+  }, [catalogue?.nativeToolsCatalogue, query, selectedToolCategory]);
   const counts = catalogue?.counts ?? {
     extensions: catalogue?.globalPlugins.length ?? 0,
     enabled_extensions:
@@ -584,6 +600,7 @@ export default function PluginInventoryTab() {
       catalogue?.globalPlugins.flatMap((entry) => entry.tools.map((tool) => tool.name)),
     ).size,
     native_tools: 0,
+    all_native_tools: catalogue?.nativeToolsCatalogue?.length ?? 0,
     compatibility_tools: 0,
     extension_tools: 0,
   };
@@ -657,8 +674,8 @@ export default function PluginInventoryTab() {
         />
         <CapabilityStat
           label="Registered tools"
-          value={counts.tools}
-          detail={`${counts.native_tools} native · ${counts.compatibility_tools} compatibility`}
+          value={counts.all_native_tools || counts.tools}
+          detail={`${counts.all_native_tools || counts.native_tools} native · ${counts.tools} extension · ${counts.compatibility_tools} compatibility`}
         />
         <CapabilityStat
           label="Preset"
@@ -805,6 +822,81 @@ export default function PluginInventoryTab() {
             )}
           </PluginGroup>
         </div>
+
+        {(catalogue.nativeToolsCatalogue?.length ?? 0) > 0 ? (
+          <div>
+            <PluginGroup
+              title="Native tools catalogue"
+              subtitle={`All ${catalogue.nativeToolsCatalogue.length} built-in DeepSpace tools across ${catalogue.nativeToolCategories.length} categories`}
+              count={filteredNativeTools.length}
+              defaultOpen
+            >
+              <div
+                className="mb-3 flex flex-wrap gap-1.5"
+                role="group"
+                aria-label="Tool categories"
+              >
+                <button
+                  type="button"
+                  onClick={() => setSelectedToolCategory("all")}
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                    selectedToolCategory === "all"
+                      ? "border-primary/40 bg-primary/15 text-primary"
+                      : "border-glass-border bg-surface-0 text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  All ({catalogue.nativeToolsCatalogue.length})
+                </button>
+                {catalogue.nativeToolCategories.map((category) => (
+                  <button
+                    key={category.id}
+                    type="button"
+                    onClick={() => setSelectedToolCategory(category.id)}
+                    className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                      selectedToolCategory === category.id
+                        ? "border-primary/40 bg-primary/15 text-primary"
+                        : "border-glass-border bg-surface-0 text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {category.label} ({category.count})
+                  </button>
+                ))}
+              </div>
+              {filteredNativeTools.length > 0 ? (
+                <div
+                  className="deepspace-plugin-list grid max-h-[32rem] gap-2 overflow-y-auto overscroll-contain pr-1 md:grid-cols-2"
+                  aria-label="Native tools catalogue"
+                >
+                  {filteredNativeTools.map((tool) => (
+                    <div
+                      key={tool.name}
+                      className="border-glass-border bg-surface-0/70 rounded-xl border p-3"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <code className="text-foreground text-xs font-semibold">{tool.name}</code>
+                        <div className="flex items-center gap-1.5">
+                          <span className="border-glass-border bg-surface-1 text-muted-foreground rounded-full border px-2 py-0.5 text-[10px]">
+                            {tool.category_label}
+                          </span>
+                          <span className="border-primary/25 bg-primary/10 text-primary rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase">
+                            {tool.mode}
+                          </span>
+                        </div>
+                      </div>
+                      <p className="text-muted-foreground mt-1.5 text-xs leading-relaxed">
+                        {tool.description}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-muted-foreground px-1 py-4 text-xs">
+                  No native tools match this category and search.
+                </p>
+              )}
+            </PluginGroup>
+          </div>
+        ) : null}
       </div>
     </div>
   );

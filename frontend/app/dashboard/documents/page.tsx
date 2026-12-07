@@ -20,6 +20,8 @@ import {
   Square,
   Download,
   ChevronDown,
+  List,
+  Network,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -28,6 +30,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { fetchWithAuth, getApiBaseUrl } from "@/lib/api";
 import { useRealtimeEvents } from "@/lib/realtime";
 import UploadModal from "@/app/components/dashboard/documents/UploadModal";
+import BuiltInSourcesModal from "@/app/components/dashboard/documents/BuiltInSourcesModal";
 import DocumentInspector from "@/app/components/dashboard/documents/DocumentInspector";
 import DashboardSectionHeader from "@/app/components/ui/DashboardSectionHeader";
 import ConfirmationModal from "@/app/components/ui/ConfirmationModal";
@@ -47,6 +50,10 @@ import {
 } from "../deepspace/_components/DeepSpaceLibraryFormats";
 import { clearQueryDraftFiles } from "../query/_lib/query-uploads";
 import QueryUploadActivity from "./_components/QueryUploadActivity";
+import KnowledgeGraphViewer, {
+  type KnowledgeGraphEdge,
+  type KnowledgeGraphNode,
+} from "@/app/components/ui/KnowledgeGraphViewer";
 
 interface Document {
   document_id: string;
@@ -292,9 +299,11 @@ export default function DocumentsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [quarantineOnly, setQuarantineOnly] = useState(false);
   const [tagFilter, setTagFilter] = useState("");
+  const [hubViewMode, setHubViewMode] = useState<"list" | "graph">("list");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isUploadOpen, setIsUploadOpen] = useState(false);
+  const [isSourcesOpen, setIsSourcesOpen] = useState(false);
   const [showFormats, setShowFormats] = useState(false);
   const [supportedFormats, setSupportedFormats] = useState<SupportedFormatsResponse | null>(null);
   const [observability, setObservability] = useState<DocumentObservability | null>(null);
@@ -863,6 +872,13 @@ export default function DocumentsPage() {
           actions={
             <>
               <button
+                onClick={() => setIsSourcesOpen(true)}
+                className="theme-pill hover-yellow border-accent/10 h-12 px-6 transition-all"
+              >
+                <Database size={18} className="stroke-[2.5]" />
+                <span className="font-bold">Sources</span>
+              </button>
+              <button
                 onClick={() => setShowFormats(true)}
                 className="theme-pill hover-yellow border-accent/10 h-12 px-6 transition-all"
               >
@@ -987,6 +1003,36 @@ export default function DocumentsPage() {
             Clear tag
           </button>
         ) : null}
+        <div
+          role="group"
+          aria-label="Documents view mode"
+          className="border-glass-border bg-background/60 inline-flex h-10 items-center rounded-xl border p-0.5"
+        >
+          <button
+            type="button"
+            onClick={() => setHubViewMode("list")}
+            className={`inline-flex h-full items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-colors ${
+              hubViewMode === "list"
+                ? "bg-primary text-primary-foreground"
+                : "text-foreground/60 hover:text-foreground"
+            }`}
+          >
+            <List size={13} />
+            List
+          </button>
+          <button
+            type="button"
+            onClick={() => setHubViewMode("graph")}
+            className={`inline-flex h-full items-center gap-1.5 rounded-lg px-3 text-xs font-bold transition-colors ${
+              hubViewMode === "graph"
+                ? "bg-primary text-primary-foreground"
+                : "text-foreground/60 hover:text-foreground"
+            }`}
+          >
+            <Network size={13} />
+            Graph
+          </button>
+        </div>
       </div>
 
       <DocumentOrganizationPanel />
@@ -1086,6 +1132,129 @@ export default function DocumentsPage() {
           icon={<FolderOpen size={28} />}
           title="Documents unavailable"
           description={error}
+        />
+      ) : documents.length > 0 && hubViewMode === "graph" ? (
+        <KnowledgeGraphViewer
+          title="Documents Hub Knowledge Graph"
+          subtitle="Explore ingested files, tags, formats, and document relationships"
+          nodes={(() => {
+            const graphNodes: KnowledgeGraphNode[] = [];
+            const seenTypes = new Set<string>();
+            const seenTags = new Set<string>();
+            for (const doc of documents) {
+              const docColor = doc.quarantined
+                ? "#f59e0b"
+                : doc.status === "failed" || doc.status === "dead_lettered"
+                  ? "#ef4444"
+                  : doc.status === "completed" || doc.status === "indexed"
+                    ? "#10b981"
+                    : "#06b6d4";
+              graphNodes.push({
+                id: `doc:${doc.document_id}`,
+                label: doc.filename,
+                category: doc.quarantined ? "Quarantined" : "Document",
+                color: docColor,
+                size: 12,
+                summary: `${doc.content_type || "file"} · ${doc.status}`,
+                tags: (doc.tags ?? []).map((t) => t.name),
+                metadata: {
+                  Status: doc.status,
+                  Type: doc.content_type,
+                  "Size (KB)": Math.max(1, Math.round((doc.size_bytes || 0) / 1024)),
+                  Yield:
+                    doc.information_yield !== null && doc.information_yield !== undefined
+                      ? `${Math.round(doc.information_yield * 100)}%`
+                      : "—",
+                },
+              });
+
+              const ext = (
+                doc.filename.split(".").pop() ||
+                doc.content_type ||
+                "file"
+              ).toUpperCase();
+              const typeId = `type:${ext}`;
+              if (!seenTypes.has(typeId)) {
+                seenTypes.add(typeId);
+                graphNodes.push({
+                  id: typeId,
+                  label: ext,
+                  category: "Format",
+                  color: "#6366f1",
+                  size: 10,
+                  summary: `${ext} documents`,
+                });
+              }
+
+              for (const tag of doc.tags ?? []) {
+                const tagId = `tag:${tag.id || tag.name}`;
+                if (!seenTags.has(tagId)) {
+                  seenTags.add(tagId);
+                  graphNodes.push({
+                    id: tagId,
+                    label: `#${tag.name}`,
+                    category: "Tag",
+                    color: tag.color || "#a855f7",
+                    size: 9,
+                    summary: `Documents tagged #${tag.name}`,
+                  });
+                }
+              }
+            }
+            return graphNodes;
+          })()}
+          edges={(() => {
+            const graphEdges: KnowledgeGraphEdge[] = [];
+            for (const doc of documents) {
+              const docId = `doc:${doc.document_id}`;
+              const ext = (
+                doc.filename.split(".").pop() ||
+                doc.content_type ||
+                "file"
+              ).toUpperCase();
+              graphEdges.push({
+                id: `${docId}->type:${ext}`,
+                source: docId,
+                target: `type:${ext}`,
+                label: "format",
+                category: "Format",
+                color: "#6366f1",
+              });
+              for (const tag of doc.tags ?? []) {
+                graphEdges.push({
+                  id: `${docId}->tag:${tag.id || tag.name}`,
+                  source: docId,
+                  target: `tag:${tag.id || tag.name}`,
+                  label: "tagged",
+                  category: "Tag Link",
+                  color: "#a855f7",
+                });
+              }
+            }
+            return graphEdges;
+          })()}
+          emptyMessage="No documents to graph."
+          actions={[
+            {
+              label: "Inspect Document",
+              variant: "primary",
+              onClick: (node) => {
+                const id = node.id.replace(/^doc:/, "");
+                const doc = documents.find((d) => d.document_id === id);
+                if (doc) setInspectorTarget({ id: doc.document_id, name: doc.filename });
+              },
+            },
+            {
+              label: "Ask in Query",
+              variant: "secondary",
+              onClick: (node) => {
+                const id = node.id.replace(/^doc:/, "");
+                const doc = documents.find((d) => d.document_id === id);
+                if (doc)
+                  router.push(`/dashboard/query?docId=${encodeURIComponent(doc.document_id)}`);
+              },
+            },
+          ]}
         />
       ) : documents.length > 0 ? (
         <motion.div
@@ -1414,6 +1583,11 @@ export default function DocumentsPage() {
         isOpen={isUploadOpen}
         onClose={() => setIsUploadOpen(false)}
         onSuccess={() => fetchDocuments(false)}
+      />
+      <BuiltInSourcesModal
+        isOpen={isSourcesOpen}
+        onClose={() => setIsSourcesOpen(false)}
+        onSynced={() => fetchDocuments(false)}
       />
 
       <DocumentInspector

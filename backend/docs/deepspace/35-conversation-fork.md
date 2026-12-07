@@ -74,7 +74,9 @@ The fork service stores lineage in the new conversation's typed session log as a
 ### Client integration
 
 The DeepSpace web client adds a **Fork here** action to completed assistant
-responses. It sends the response message ID to the same `POST` route, requests
+responses and a **Time-machine revert** (`Revert`) action to both user and
+assistant messages (see [Chapter 76](76-rich-ui-charts-and-knowledge-graph.md)).
+**Fork here** sends the response message ID to the `POST` fork route, requests
 the configured file-copy behavior, adds the returned conversation to history,
 and activates it. The API remains available for a precise `turn` or
 `message_id` request. A deployment-level `deepspace_fork_copy_files=false`

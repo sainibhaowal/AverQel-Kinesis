@@ -47,6 +47,8 @@ import DeepSpaceJobsPanel from "./DeepSpaceJobsPanel";
 import DeepSpaceMCPEventsPanel from "./DeepSpaceMCPEventsPanel";
 import DeepSpaceTrajectoryView from "./DeepSpaceTrajectoryView";
 import DeepSpaceStartCards from "./DeepSpaceStartCards";
+import InlineDiffCommentTable from "./InlineDiffCommentTable";
+import type { LineReviewComment } from "../_lib/review-comments";
 import { fetchWithAuth } from "@/lib/api";
 import { useRealtimeEvents } from "@/lib/realtime";
 import { readConversationWorkspace } from "../_lib/workspace-api";
@@ -168,6 +170,10 @@ export interface DeepSpaceSidePanelProps {
   ) => void | boolean | Promise<void | boolean>;
   /** Save a visual opened in the side-panel preview to the private Library. */
   onSaveVisualArtifact?: (block: StructuredBlock) => void | Promise<void>;
+  /** Inline line-range review comments attached to the composer. */
+  reviewComments?: LineReviewComment[];
+  /** Add a new inline line-range review comment to the composer. */
+  onAddReviewComment?: (comment: Omit<LineReviewComment, "id">) => void;
 }
 
 const TAB_LABELS: Record<DeepSpaceSidePanelTab, string> = {
@@ -480,6 +486,8 @@ export default function DeepSpaceSidePanel({
   requestedPreview,
   onVisualBlockChange,
   onSaveVisualArtifact,
+  reviewComments,
+  onAddReviewComment,
 }: DeepSpaceSidePanelProps) {
   const [mounted, setMounted] = useState(open);
   const [entered, setEntered] = useState(false);
@@ -522,6 +530,8 @@ export default function DeepSpaceSidePanel({
       requestedPreview={requestedPreview}
       onVisualBlockChange={onVisualBlockChange}
       onSaveVisualArtifact={onSaveVisualArtifact}
+      reviewComments={reviewComments}
+      onAddReviewComment={onAddReviewComment}
       closing={!open || !entered}
     />
   );
@@ -550,6 +560,8 @@ interface SidePanelProps {
     block: StructuredBlock,
   ) => void | boolean | Promise<void | boolean>;
   onSaveVisualArtifact?: (block: StructuredBlock) => void | Promise<void>;
+  reviewComments?: LineReviewComment[];
+  onAddReviewComment?: (comment: Omit<LineReviewComment, "id">) => void;
   closing?: boolean;
 }
 
@@ -567,6 +579,8 @@ function SidePanel({
   requestedPreview = null,
   onVisualBlockChange,
   onSaveVisualArtifact,
+  reviewComments,
+  onAddReviewComment,
   closing = false,
 }: SidePanelProps) {
   const controlledType = tab;
@@ -1264,6 +1278,8 @@ function SidePanel({
                       ),
                     );
                   }}
+                  reviewComments={reviewComments}
+                  onAddReviewComment={onAddReviewComment}
                 />
               ) : null}
               {paneTab.type === "terminal" ? (
@@ -1305,6 +1321,8 @@ function SidePanel({
                   preview={paneTab.preview}
                   onVisualBlockChange={onVisualBlockChange}
                   onSaveVisualArtifact={onSaveVisualArtifact}
+                  reviewComments={reviewComments}
+                  onAddReviewComment={onAddReviewComment}
                   onPreviewContentChange={(content) => {
                     setOpenTabs((current) =>
                       current.map((entry) =>
@@ -1562,6 +1580,8 @@ function FileReviewTab({
   openWithError,
   onOpenWith,
   onRefresh,
+  reviewComments,
+  onAddReviewComment,
 }: {
   conversationId: string | null;
   file: WorkspaceFile;
@@ -1571,6 +1591,8 @@ function FileReviewTab({
   openWithError: string | null;
   onOpenWith: (button: HTMLButtonElement, workspaceRoot: string) => void;
   onRefresh: () => Promise<void>;
+  reviewComments?: LineReviewComment[];
+  onAddReviewComment?: (comment: Omit<LineReviewComment, "id">) => void;
 }) {
   const [lineWrap, setLineWrap] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -1925,54 +1947,20 @@ function FileReviewTab({
           data-testid="deepspace-side-panel-diff"
         >
           {diffStats.diffLines && diffStats.diffLines.length > 0 ? (
-            <table className="w-full border-collapse">
-              <tbody>
-                {diffStats.diffLines.map((line, idx) => {
-                  const isAdded = line.type === "added";
-                  const isRemoved = line.type === "removed";
-                  return (
-                    <tr
-                      key={`${diffStats.path}-panel-${idx}`}
-                      className={
-                        isAdded
-                          ? "bg-emerald-500/[0.12] dark:bg-emerald-500/[0.10]"
-                          : isRemoved
-                            ? "bg-rose-500/[0.12] dark:bg-rose-500/[0.10]"
-                            : ""
-                      }
-                    >
-                      <td className="text-muted-foreground/70 border-border-subtle/40 w-9 border-r px-2 text-right select-none">
-                        {idx + 1}
-                      </td>
-                      <td
-                        className={`w-5 px-1.5 text-center font-semibold select-none ${
-                          isAdded
-                            ? "text-emerald-700 dark:text-emerald-400"
-                            : isRemoved
-                              ? "text-rose-700 dark:text-rose-400"
-                              : "text-muted-foreground/50"
-                        }`}
-                      >
-                        {line.type === "unchanged" ? " " : isAdded ? "+" : "-"}
-                      </td>
-                      <td
-                        className={`px-3 ${
-                          lineWrap ? "break-words whitespace-pre-wrap" : "whitespace-pre"
-                        }`}
-                      >
-                        {line.text
-                          ? renderHighlightedLineTokens(
-                              line.text,
-                              file.language ??
-                                (file.path.split(".").pop()?.toLowerCase() || "typescript"),
-                            )
-                          : " "}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+            <InlineDiffCommentTable
+              filePath={diffStats.path}
+              diffLines={diffStats.diffLines}
+              keyPrefix={`${diffStats.path}-panel`}
+              lineWrap={lineWrap}
+              reviewComments={reviewComments}
+              onAddReviewComment={onAddReviewComment}
+              renderLine={(text) =>
+                renderHighlightedLineTokens(
+                  text,
+                  file.language ?? (file.path.split(".").pop()?.toLowerCase() || "typescript"),
+                )
+              }
+            />
           ) : (
             <p className="text-muted-foreground p-4 text-xs">No line-level diff recorded.</p>
           )}
@@ -2011,6 +1999,8 @@ function PreviewPanelTab({
   onVisualBlockChange,
   onSaveVisualArtifact,
   onPreviewContentChange,
+  reviewComments,
+  onAddReviewComment,
 }: {
   preview: DeepSpacePreviewRequest;
   onVisualBlockChange?: (
@@ -2019,6 +2009,8 @@ function PreviewPanelTab({
   ) => void | boolean | Promise<void | boolean>;
   onSaveVisualArtifact?: (block: StructuredBlock) => void | Promise<void>;
   onPreviewContentChange?: (content: string) => void;
+  reviewComments?: LineReviewComment[];
+  onAddReviewComment?: (comment: Omit<LineReviewComment, "id">) => void;
 }) {
   const [previewContent, setPreviewContent] = useState(preview.content);
   const latestVisualBlockRef = useRef<StructuredBlock | null>(null);
@@ -2162,44 +2154,14 @@ function PreviewPanelTab({
           className="custom-scrollbar min-h-0 flex-1 overflow-auto font-mono text-[11.5px] leading-5"
           data-testid="deepspace-side-panel-diff"
         >
-          <table className="w-full border-collapse">
-            <tbody>
-              {preview.diffStats.diffLines.map((line, idx) => {
-                const isAdded = line.type === "added";
-                const isRemoved = line.type === "removed";
-                return (
-                  <tr
-                    key={`${preview.id}-diff-${idx}`}
-                    className={
-                      isAdded
-                        ? "bg-emerald-500/[0.12] dark:bg-emerald-500/[0.10]"
-                        : isRemoved
-                          ? "bg-rose-500/[0.12] dark:bg-rose-500/[0.10]"
-                          : ""
-                    }
-                  >
-                    <td className="text-muted-foreground/70 border-border-subtle/40 w-9 border-r px-2 text-right select-none">
-                      {idx + 1}
-                    </td>
-                    <td
-                      className={`w-5 px-1.5 text-center font-semibold select-none ${
-                        isAdded
-                          ? "text-emerald-700 dark:text-emerald-400"
-                          : isRemoved
-                            ? "text-rose-700 dark:text-rose-400"
-                            : "text-muted-foreground/50"
-                      }`}
-                    >
-                      {line.type === "unchanged" ? " " : isAdded ? "+" : "-"}
-                    </td>
-                    <td className="px-3 whitespace-pre">
-                      {line.text ? renderHighlightedLineTokens(line.text, lang) : " "}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+          <InlineDiffCommentTable
+            filePath={preview.path || preview.diffStats.path || preview.title}
+            diffLines={preview.diffStats.diffLines}
+            keyPrefix={`${preview.id}-diff`}
+            reviewComments={reviewComments}
+            onAddReviewComment={onAddReviewComment}
+            renderLine={(text) => renderHighlightedLineTokens(text, lang)}
+          />
         </div>
       ) : (
         <div className="custom-scrollbar min-h-0 flex-1 overflow-auto p-3">

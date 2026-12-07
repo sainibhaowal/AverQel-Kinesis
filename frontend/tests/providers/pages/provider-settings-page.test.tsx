@@ -46,6 +46,15 @@ vi.mock("@/lib/providers-api", () => ({
     },
   ]),
   fetchLocalCodexStatus: vi.fn(async () => ({ available: false, accounts: [], models: [] })),
+  fetchLocalOnnxStatus: vi.fn(async () => ({
+    ocr: { ready: true, engine: "rapidocr", detail: "CPU ONNX (PP-OCRv5)" },
+    embedding: { ready: true, downloading: false, error: null, model_id: "embed", path: "" },
+    reranker: { ready: true, downloading: false, error: null, model_id: "rerank", path: "" },
+    embedding_ready: true,
+    reranker_ready: true,
+    query_ready: true,
+  })),
+  installLocalOnnxModel: vi.fn(),
   getOpenAIOAuthStatus: vi.fn(async () => ({
     available: false,
     connected: false,
@@ -72,6 +81,7 @@ vi.mock("@/lib/providers-api", () => ({
 
 vi.mock("react-hot-toast", () => ({
   default: {
+    loading: vi.fn(() => "toast-id"),
     success: vi.fn(),
     error: vi.fn(),
   },

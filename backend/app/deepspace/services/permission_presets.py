@@ -143,6 +143,9 @@ BUILTIN_PERMISSION_PRESETS: tuple[PermissionPreset, ...] = (
             "browser_close_tab",
             "browser_download",
             "browser_drag_drop",
+            "desktop_screenshot",
+            "desktop_read_clipboard",
+            "desktop_list_windows",
         ),
     ),
 )
@@ -200,6 +203,9 @@ class AutoReviewEngine:
             "browser_switch_tab",
             "computer_screenshot",
             "computer_wait",
+            "desktop_screenshot",
+            "desktop_read_clipboard",
+            "desktop_list_windows",
         }
     )
 

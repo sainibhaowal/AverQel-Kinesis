@@ -2,33 +2,117 @@ changelog:
   exclude:
     labels:
       - skip-changelog
-      - dependencies
-    authors:
-      - github-actions[bot]
   categories:
     - title: Breaking Changes
       labels:
-        - breaking-change
-    - title: Features
+        - release:breaking
+    - title: Removed
       labels:
-        - feat
-        - feature
-        - enhancement
+        - release:removed
+      exclude:
+        labels:
+          - release:breaking
+          - release:highlight
+    - title: Deprecations
+      labels:
+        - release:deprecated
+      exclude:
+        labels:
+          - release:breaking
+          - release:highlight
+    - title: Highlights
+      labels:
+        - release:highlight
+      exclude:
+        labels:
+          - release:breaking
+    - title: New Features
+      labels:
+        - release:feature
+      exclude:
+        labels:
+          - release:breaking
+          - release:highlight
+          - release:removed
+          - release:deprecated
+    - title: Improvements
+      labels:
+        - release:improvement
+      exclude:
+        labels:
+          - release:breaking
+          - release:highlight
+          - release:removed
+          - release:deprecated
     - title: Bug Fixes
       labels:
-        - fix
-        - bug
-        - bugfix
+        - release:bug-fix
+      exclude:
+        labels:
+          - release:breaking
+          - release:highlight
+          - release:removed
+          - release:deprecated
     - title: Security
       labels:
-        - security
+        - release:security
+      exclude:
+        labels:
+          - release:breaking
+          - release:highlight
+          - release:removed
+          - release:deprecated
     - title: Performance
       labels:
-        - performance
+        - release:performance
+      exclude:
+        labels:
+          - release:breaking
+          - release:highlight
+          - release:removed
+          - release:deprecated
     - title: Documentation
       labels:
-        - documentation
-        - docs
+        - release:documentation
+      exclude:
+        labels:
+          - release:breaking
+          - release:highlight
+          - release:removed
+          - release:deprecated
+    - title: Dependencies
+      labels:
+        - release:dependencies
+      exclude:
+        labels:
+          - release:breaking
+          - release:highlight
+          - release:removed
+          - release:deprecated
+    - title: Build and Release
+      labels:
+        - release:build
+      exclude:
+        labels:
+          - release:breaking
+          - release:highlight
+          - release:removed
+          - release:deprecated
+    - title: Maintenance
+      labels:
+        - release:maintenance
+      exclude:
+        labels:
+          - release:breaking
+          - release:highlight
+          - release:removed
+          - release:deprecated
     - title: Other Changes
       labels:
         - "*"
+      exclude:
+        labels:
+          - release:breaking
+          - release:highlight
+          - release:removed
+          - release:deprecated

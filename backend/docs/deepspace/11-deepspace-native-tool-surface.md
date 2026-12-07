@@ -57,6 +57,8 @@ authoritative inventory; this page explains the major capability groups.
 | `terminal_write`              | write        | Sends input to a terminal session.                                                                                                                                     |
 | `terminal_close`              | write        | Closes a terminal session.                                                                                                                                             |
 | `terminal_list`               | read         | Lists the conversation's live terminal sessions.                                                                                                                       |
+| `user_terminal_list`          | read         | Lists user-controlled UI terminal tabs beside the conversation.                                                                                                        |
+| `user_terminal_read`          | read         | Reads recent non-destructive output from a user-controlled UI terminal tab.                                                                                            |
 | `workspace_diff`              | read         | Shows what the workspace's files look like now, against the baseline the turn started from.                                                                            |
 | `ssh_run`                     | write        | Runs a command on a reviewed remote host over SSH.                                                                                                                     |
 | `ssh_host_list`               | read         | Lists the reviewed remote hosts the conversation may reach.                                                                                                            |
@@ -523,6 +525,8 @@ keystrokes into a process it started.
 | `terminal_write` | write | Sends input to the session.                                                                                                     |
 | `terminal_close` | write | Closes the session and the process behind it.                                                                                   |
 | `terminal_list`  | read  | Lists the conversation's live sessions.                                                                                         |
+| `user_terminal_list` | read | Lists user-controlled UI terminal tabs beside the conversation.                                                                 |
+| `user_terminal_read` | read | Reads recent non-destructive output from a user-controlled UI terminal tab.                                                     |
 
 On a POSIX host the session gets a real pseudo-terminal, so a program that
 reads from a terminal behaves the way it does on a desktop. On Windows
@@ -1166,3 +1170,4 @@ A request passes through four stages before it reaches the model.
 | `deepspace_ptc_max_tool_calls`                     | `24`                                                     | The largest number of host tool calls one program may make.                                                                                                                        |
 | `deepspace_plan_mode_enabled`                      | `true`                                                   | Whether the plan mode is offered.                                                                                                                                                  |
 | `deepspace_acp_enabled`                            | `false`                                                  | Whether the Agent Client Protocol bridge is offered.                                                                                                                               |
+| `deepspace_desktop_tools_enabled`                  | `true`                                                   | Whether the Electron Desktop OS tools (`desktop_screenshot`, `desktop_read_clipboard`, `desktop_write_clipboard`, `desktop_open_app`, `desktop_open_url`, `desktop_list_windows`) are offered. |

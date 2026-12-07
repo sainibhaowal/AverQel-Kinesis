@@ -20,12 +20,17 @@ from app.deepspace.integrations.codex_proxy import (
     codex_request_key,
     codex_response_key,
 )
+from app.deepspace.services.desktop_tool_bridge import (
+    DESKTOP_TOOL_RESPONSE_TTL_SECONDS,
+    desktop_tool_response_key,
+)
 from app.system.services.cache_service import get_redis_client
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/deepspace/codex-runtime", tags=["deepspace-codex-runtime"])
 MAX_FRAME_BYTES = 256_000
+MAX_DESKTOP_TOOL_FRAME_BYTES = 8_000_000
 MAX_STREAM_BYTES = 16_000_000
 CODEX_TICKET_PREFIX = "averqel:codex-runtime:ticket:"
 CODEX_TICKET_TTL_SECONDS = 60
@@ -225,7 +230,12 @@ async def codex_runtime_websocket(websocket: WebSocket) -> None:
                     request_id = packet.get("id") if isinstance(packet, dict) else None
                     if not isinstance(request_id, str) or len(request_id) > 64:
                         continue
-                    if packet.get("event") in {"codex_infer", "local_infer", "local_operation"}:
+                    if packet.get("event") in {
+                        "codex_infer",
+                        "local_infer",
+                        "local_operation",
+                        "desktop_tool_request",
+                    }:
                         active_requests.add(request_id)
                         response_sizes[request_id] = 0
                     elif packet.get("event") in {"codex_cancel", "local_cancel"}:
@@ -266,6 +276,48 @@ async def codex_runtime_websocket(websocket: WebSocket) -> None:
                         await websocket.close(code=4002, reason="Desktop runtime ownership changed")
                         break
                 await websocket.send_json({"event": "pong"})
+                continue
+            if event == "desktop_tool_result":
+                request_id = frame.get("id")
+                if not isinstance(request_id, str) or request_id not in active_requests:
+                    continue
+                raw_data = frame.get("data")
+                result_payload = (
+                    raw_data
+                    if isinstance(raw_data, dict)
+                    else {"ok": False, "data": None, "error": "Malformed desktop tool result."}
+                )
+                serialized = json.dumps(
+                    {
+                        "ok": bool(result_payload.get("ok")),
+                        "data": (
+                            result_payload.get("data")
+                            if isinstance(result_payload.get("data"), dict)
+                            else None
+                        ),
+                        "error": (
+                            str(result_payload.get("error"))[:1000]
+                            if result_payload.get("error") is not None
+                            else None
+                        ),
+                    },
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                )
+                if len(serialized.encode("utf-8")) > MAX_DESKTOP_TOOL_FRAME_BYTES:
+                    serialized = json.dumps(
+                        {
+                            "ok": False,
+                            "data": None,
+                            "error": "Desktop tool response exceeded size limit.",
+                        },
+                        separators=(",", ":"),
+                    )
+                resp_key = desktop_tool_response_key(request_id)
+                await redis_client.rpush(resp_key, serialized)
+                await redis_client.expire(resp_key, DESKTOP_TOOL_RESPONSE_TTL_SECONDS)
+                active_requests.discard(request_id)
+                response_sizes.pop(request_id, None)
                 continue
             if event not in {"codex_stream_frame", "local_stream_frame"}:
                 continue

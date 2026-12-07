@@ -18,6 +18,10 @@ import { normalizeMarkdown } from "../_lib/markdown";
 import AdaptiveMarkdownTable from "../../_components/AdaptiveMarkdownTable";
 
 import ChartBlock from "./ChartBlock";
+import {
+  parseSharedWidgetPayload,
+  SharedRichWidgetCard,
+} from "@/app/components/ui/RichWidgetCards";
 import CodeBlock from "./CodeBlock";
 import CardBlock from "./CardBlock";
 import GraphBlock from "./GraphBlock";
@@ -108,7 +112,9 @@ export default function MarkdownRenderer({
           return <ChartBlock block={chartBlock} />;
         }
 
-        if (!streaming && visualLanguage === "card") {
+        if (!streaming && (visualLanguage === "card" || visualLanguage === "widget")) {
+          const widget = parseSharedWidgetPayload(visualValue);
+          if (widget) return <SharedRichWidgetCard widget={widget} />;
           const card = createCardBlock(visualValue, `${messageId}-card`);
           if (card) return <CardBlock block={card} />;
         }

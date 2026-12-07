@@ -71,6 +71,62 @@ def test_provider_catalog_routes_and_capabilities_are_wired() -> None:
     }
 
 
+def test_local_query_readiness_uses_effective_embedding_and_optional_reranker(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import uuid
+    from types import SimpleNamespace
+
+    from app.auth.dependencies import AuthContext
+    from app.core.config import get_settings
+    from app.providers.api import providers as providers_api
+
+    tenant_id = uuid.uuid4()
+    auth = AuthContext(
+        user_id=uuid.uuid4(),
+        tenant_id=tenant_id,
+        roles=frozenset({"member"}),
+        token_id="unit-test",
+    )
+
+    class Selection:
+        def __init__(self, _db: object, _settings: object) -> None:
+            pass
+
+        def resolve_embeddings(self, **kwargs: object) -> object:
+            assert kwargs["record_audit"] is False
+            return SimpleNamespace(
+                candidates=[SimpleNamespace(provider_type="openai", model_name="embed-v1")]
+            )
+
+        def resolve_reranking(self, **kwargs: object) -> object:
+            assert kwargs["record_audit"] is False
+            return SimpleNamespace(candidates=[])
+
+    monkeypatch.setattr(providers_api, "ProviderSelectionService", Selection)
+    monkeypatch.setattr(
+        "app.local_vector.onnx_runtime.get_local_onnx_runtime_status",
+        lambda: {
+            "embedding": {"ready": False},
+            "reranker": {"ready": False},
+            "ocr": {"ready": True},
+        },
+    )
+
+    result = providers_api.get_local_onnx_status(
+        request_tenant_id=tenant_id,
+        auth=auth,
+        db=object(),  # type: ignore[arg-type]
+        settings=get_settings(),
+    )
+
+    assert result["embedding_ready"] is True
+    assert result["reranker_ready"] is False
+    assert result["embedding_configured"] is True
+    assert result["reranker_configured"] is False
+    assert result["query_ready"] is True
+
+
 def test_registry_uses_vendor_defaults_and_the_task_api_for_manus() -> None:
     for provider_type in ("moonshot", "zai", "nvidia-nim"):
         provider = ProviderRegistry._bind_chat_provider(

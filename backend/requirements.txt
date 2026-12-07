@@ -1,4 +1,4 @@
---extra-index-url https://download.pytorch.org/whl/cpu
+# CPU-only ONNX Runtime stack (PyTorch, Transformers, Sentence-Transformers, and PaddlePaddle removed).
 
 fastapi==0.135.4
 starlette==1.3.1
@@ -38,8 +38,7 @@ duckdb==1.5.6
 polars==1.27.1
 pillow==13.0.0
 pytesseract==0.3.13
-paddlepaddle==3.3.1; sys_platform == "linux" and platform_machine == "x86_64"
-paddleocr==2.10.0; sys_platform == "linux" and platform_machine == "x86_64"
+rapidocr==3.10.0
 pypdfium2==4.30.0
 pgvector==0.4.1
 tenacity==9.1.2
@@ -61,19 +60,7 @@ idna==3.19
 soupsieve==4.1
 mcp==1.30.0
 semver==3.1.3
-sentence-transformers==5.6.0
-# Intel macOS keeps the built-in Hugging Face embedding/reranker stack while
-# using the newest Python 3.12-compatible PyTorch wheel published for x86_64.
-# Keep the current security-patched Transformers release on Intel macOS too;
-# the package is platform-independent and supports the existing tokenizers pin.
-transformers==5.10.4; sys_platform != "darwin" or platform_machine != "x86_64"
-transformers==5.10.4; sys_platform == "darwin" and platform_machine == "x86_64"
-huggingface-hub==1.9.0
-# Keep the CPU wheel source explicit while using the public version for PyPI
-# vulnerability matching (the +cpu local suffix is not published on PyPI).
-torch==2.13.0; sys_platform != "darwin" or platform_machine != "x86_64"
-torch==2.2.2; sys_platform == "darwin" and platform_machine == "x86_64"
-tokenizers==0.22.2; sys_platform == "darwin" and platform_machine == "x86_64"
+tokenizers==0.22.2
 # ONNX Runtime 1.27 stopped publishing Intel macOS wheels. Keep the newest
 # Python 3.12-compatible Intel Mac wheel for local audio inference.
 onnxruntime==1.27.0; sys_platform != "darwin" or platform_machine != "x86_64"
@@ -98,3 +85,4 @@ pywinpty==3.1.0; sys_platform == "win32"
 # wheels, so don't use an ARM64 Python interpreter for that package build.
 fakeredis==2.40.0
 sqlite-vec==0.1.6
+qdrant-edge-py==0.9.0

@@ -492,12 +492,23 @@ export default function ProvidersPage() {
             Mistral, Meta, Anthropic, Google, Ollama, LM Studio, and OpenCode Zen.
           </li>
           <li>
-            Embedding runtimes include local deterministic paths, sentence-transformers, OpenRouter,
-            OrcaRouter, Mistral, Ollama, LM Studio, and embedding-capable OpenAI-compatible
-            providers.
+            Local embedding and reranking use manually installed Qwen3 ONNX models on CPU; API
+            providers can be assigned instead. Local SQLite stores vectors using the width each
+            model returns, so changing models requires reindexing documents before searching them
+            with the new model.
+          </li>
+          <li>
+            API embedding providers include OpenRouter, OrcaRouter, Mistral, Ollama, LM Studio, and
+            embedding-capable OpenAI-compatible providers.
           </li>
           <li>Reranking and web search use their own provider routing and secret boundaries.</li>
         </ul>
+        <p>
+          Query can continue without a reranker and uses its first-stage retrieval order in that
+          case. Its retrieval setup status reflects the effective local model files or selected
+          provider assignment; it is not a live health check of a remote provider. Invocation
+          failures appear in the per-search retrieval trace.
+        </p>
         <p>
           These model-provider flows remain separate from the remote MCP marketplace and are not
           replaced by it.

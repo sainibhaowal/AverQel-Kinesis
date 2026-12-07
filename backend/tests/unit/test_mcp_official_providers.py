@@ -36,3 +36,16 @@ def test_official_catalog_metadata_carries_no_credentials() -> None:
             for key in values["raw_metadata"]["catalog"]
             for forbidden in PROHIBITED_KEYS
         )
+
+
+@pytest.mark.unit_no_db
+def test_official_catalog_review_window_is_current_and_ordered() -> None:
+    from datetime import UTC, datetime
+
+    from app.integrations.catalog.mcp_official_providers import (
+        CATALOG_REVIEW_DUE_AT,
+        CATALOG_REVIEWED_AT,
+    )
+
+    assert CATALOG_REVIEW_DUE_AT > CATALOG_REVIEWED_AT
+    assert CATALOG_REVIEW_DUE_AT > datetime.now(UTC)

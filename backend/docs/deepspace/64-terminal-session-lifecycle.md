@@ -39,6 +39,8 @@ terminal_open
     ├── terminal_signal ──► sends SIGINT/SIGTERM/SIGKILL
     ├── terminal_job   ──► runs command, streams output, returns exit code
     ├── terminal_list  ──► lists all sessions for conversation
+    ├── user_terminal_list ──► lists user-controlled UI terminal tabs (agent_id=None)
+    ├── user_terminal_read ──► reads non-destructive scrollback from a UI terminal tab
     └── terminal_close ──► terminates PTY, releases resources
 ```
 

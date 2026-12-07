@@ -104,8 +104,8 @@ describe("QueryComposer thinking toggle", () => {
       />,
     );
 
-    expect(screen.getByText(/^Retrieval Depth$/i)).toBeInTheDocument();
-    expect(screen.getByText(/AVERQEL adjusts retrieval depth automatically/i)).toBeInTheDocument();
+    expect(screen.getByText(/^Effort Level$/i)).toBeInTheDocument();
+    expect(screen.getByText(/selected effort guides Query's investigation/i)).toBeInTheDocument();
     expect(screen.queryByLabelText(/Context Depth/i)).not.toBeInTheDocument();
   });
 });

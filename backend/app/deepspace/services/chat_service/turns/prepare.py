@@ -9,6 +9,7 @@ import re
 import time
 import uuid
 from collections.abc import AsyncIterator
+from pathlib import Path
 from typing import Any, cast
 
 from sqlalchemy import select
@@ -839,7 +840,7 @@ class _TurnPrepareMixin:
                     return
 
             state.previous = self._messages(auth=state.auth, conversation_id=state.conversation_id)
-            self.chat.add_message(
+            state.user_message = self.chat.add_message(
                 tenant_id=state.auth.tenant_id,
                 conversation_id=state.conversation_id,
                 role="user",
@@ -854,6 +855,23 @@ class _TurnPrepareMixin:
                 }
                 or None,
             )
+            if (
+                getattr(state, "workspace_root", None) is not None
+                and getattr(state.user_message, "id", None) is not None
+            ):
+                try:
+                    from app.deepspace.services.turn_snapshots import TurnSnapshotService
+
+                    TurnSnapshotService().capture_message_snapshot(
+                        tenant_id=state.auth.tenant_id,
+                        conversation_id=state.conversation_id,
+                        message_id=state.user_message.id,
+                        workspace_root=Path(state.workspace_root),
+                        role="user",
+                        turn=int(getattr(state, "turn_number", 0) or 0),
+                    )
+                except Exception:  # noqa: BLE001
+                    logger.debug("User-turn snapshot could not be recorded.", exc_info=True)
             state.assistant_message = self.chat.add_message(
                 tenant_id=state.auth.tenant_id,
                 conversation_id=state.conversation_id,
@@ -872,6 +890,20 @@ class _TurnPrepareMixin:
             if state.assistant_message is None:
                 raise RuntimeError("DeepSpace could not create the assistant message.")
             state.assistant_message = cast(Any, state.assistant_message)
+            try:
+                from app.deepspace.services.execution_claims import ExecutionClaimService
+
+                ExecutionClaimService().claim_turn(
+                    tenant_id=state.auth.tenant_id,
+                    conversation_id=state.conversation_id,
+                    user_id=state.auth.user_id,
+                    prompt=state.prompt,
+                    user_message_id=getattr(getattr(state, "user_message", None), "id", None),
+                    assistant_message_id=state.assistant_message.id,
+                    turn_number=int(getattr(state, "turn_number", 1) or 1),
+                )
+            except Exception:  # noqa: BLE001
+                logger.debug("Execution claim write-ahead failed.", exc_info=True)
             self.db.commit()
             self._invalidate_context_cache(auth=state.auth, conversation_id=state.conversation_id)
 

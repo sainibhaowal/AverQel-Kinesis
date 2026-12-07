@@ -24,6 +24,21 @@ const { createLocalFrontendServer } = require("./local-frontend.cjs");
 const { startBackend } = require("./backend-runtime.cjs");
 const { registerFileAccessIpcHandlers } = require("./file-access.cjs");
 const { registerBrowserViewIpcHandlers } = require("./browser-view.cjs");
+const { registerDesktopToolsIpcHandlers } = require("./desktop-tools.cjs");
+const {
+  createAutoUpdaterController,
+  registerAutoUpdaterIpcHandlers,
+} = require("./auto-updater.cjs");
+const {
+  createDeepLinkController,
+  extractDeepLinkUrls,
+  registerDeepLinkIpcHandlers,
+  registerProtocolClient,
+} = require("./deep-links.cjs");
+const {
+  createNotificationsController,
+  registerNotificationsIpcHandlers,
+} = require("./notifications.cjs");
 
 if (process.platform === "linux" && process.env.WAYLAND_DISPLAY) {
   app.commandLine.appendSwitch("disable-features", "Vulkan");
@@ -321,6 +336,39 @@ registerLocalRuntimeIpcHandlers({
   getRuntime: () => localRuntime,
   isAverQelSender,
 });
+registerDesktopToolsIpcHandlers({
+  ipcMain,
+  isAverQelSender,
+});
+const autoUpdaterController = createAutoUpdaterController({
+  app,
+  dialog,
+});
+registerAutoUpdaterIpcHandlers({
+  ipcMain,
+  isAverQelSender,
+  controller: autoUpdaterController,
+});
+const deepLinkController = createDeepLinkController({
+  getWindow: () => mainWindow,
+  showWindow,
+});
+registerDeepLinkIpcHandlers({
+  ipcMain,
+  isAverQelSender,
+  controller: deepLinkController,
+});
+const notificationsController = createNotificationsController({
+  app,
+  getWindow: () => mainWindow,
+  showWindow,
+  focusWindow,
+});
+registerNotificationsIpcHandlers({
+  ipcMain,
+  isAverQelSender,
+  controller: notificationsController,
+});
 registerFileDragIpcHandlers({
   ipcMain,
   getManager: () => nativeFileDrag,
@@ -344,12 +392,28 @@ process.env.AVERQEL_HOME = averqelHome;
 process.env.AVERQEL_AGENTS_HOME = getAgentsHome();
 app.setPath("userData", path.join(averqelHome, "electron"));
 app.setAppUserModelId("com.averqel.kinesis");
+registerProtocolClient(app, process);
+const launchDeepLinks = extractDeepLinkUrls(process.argv);
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 
 if (!hasSingleInstanceLock) {
   app.quit();
 } else {
-  app.on("second-instance", () => showWindow());
+  app.on("second-instance", (_event, argv) => {
+    showWindow();
+    const urls = extractDeepLinkUrls(argv);
+    if (urls.length > 0) {
+      deepLinkController.receive(urls);
+    }
+  });
+
+  app.on("open-url", (event, url) => {
+    event.preventDefault();
+    deepLinkController.receive([url]);
+    if (applicationReady) {
+      showWindow();
+    }
+  });
 
   app
     .whenReady()
@@ -378,6 +442,10 @@ if (!hasSingleInstanceLock) {
       return startBackendIfPackaged.then(() => startAverQelFrontend()).then(() => {
         applicationReady = true;
         createWindow();
+        autoUpdaterController.setupAutoUpdater();
+        if (launchDeepLinks.length > 0) {
+          deepLinkController.receive(launchDeepLinks);
+        }
         app.on("activate", showWindow);
       });
     })

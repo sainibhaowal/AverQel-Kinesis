@@ -10,7 +10,7 @@ export default function GroundedQueryDocsPage() {
         items={[
           {
             title: "Question and retrieval",
-            body: "The selected model leads a bounded, read-only investigation through Query's document tools: inventory and outline, semantic or keyword search, page and chunk reading, table analysis, claim checks, and research subagents. Public model-progress summaries, tool activity, and child agents appear live in the investigation timeline.",
+            body: "The selected model leads a bounded, read-only investigation through Query's document tools. It creates a task checklist, searches for evidence, and audits each task before a normal stop. Progress, tool activity, and child agents appear in the investigation timeline.",
           },
           {
             title: "Sources and citations",
@@ -38,26 +38,32 @@ export default function GroundedQueryDocsPage() {
       </DocsSection>
       <DocsSection title="Control retrieval and follow-up evidence searches">
         <p>
-          Choose Adaptive, Quick, Standard, Deep, or Ultra retrieval depth in Query settings. Deeper
-          profiles increase candidate breadth within server limits. When the selected answer model
-          supports native tool calling, Query passes its bounded retrieval tool registry to the
-          model and enforces the selected investigation budget: Quick allows 2 rounds/8 tool calls,
-          Standard 4/12, Deep 12/32, and Ultra 20/50 with an estimated 64K planning context. The
-          model may delegate independent evidence questions to bounded parallel Query researchers.
-          Those tools search only the current authorized document scope, and chunk reading is
-          limited to evidence already retrieved for that request. Outline and inventory questions
-          use dedicated document tools rather than a precomputed keyword response. If tools are
-          unsupported or the planner skips tools for a document question, Query reports the fallback
-          and uses scoped retrieval to ground the answer. The investigation timeline shows live
-          model-selection status, readable tool calls, bounded request/result payloads, and nested
-          research subagents; retrieved passages appear as source cards, with internal chunk IDs in
-          collapsed technical details. It does not render raw provider reasoning or repeated planner
-          placeholder rows.
+          Choose Adaptive, Quick, Standard, Deep, or Ultra effort in Query settings. These profiles
+          guide initial retrieval breadth and how thoroughly the model should investigate; they do
+          not set fixed planner-round, tool-call, parallel-search, or child-agent quotas. Every
+          profile can deepen retrieval through Ultra. Adaptive starts at standard breadth and
+          adjusts as evidence develops. When the selected answer model supports native tool calling,
+          the model decides how many useful searches, parallel independent searches, and child
+          researchers to use, then audits the evidence plan before answering. Those tools search
+          only the current authorized document scope, and chunk reading is limited to evidence
+          already retrieved for that request. Outline and inventory questions use dedicated document
+          tools rather than a precomputed keyword response. If tools are unsupported or the planner
+          skips tools for a document question, Query reports the fallback and uses scoped retrieval
+          to ground the answer. The investigation timeline shows live model-selection status,
+          readable tool calls, bounded request/result payloads, and nested research subagents;
+          retrieved passages appear as source cards, with internal chunk IDs in collapsed technical
+          details. It does not render raw provider reasoning or repeated planner placeholder rows.
         </p>
         <p>
-          For claim checks, Query can confirm that cited chunk IDs belong to the current retrieved
-          evidence and show their exact source passages and content hashes. The model evaluates
-          whether a passage supports a claim; this reference check does not guarantee entailment.
+          Before a normal stop, the planner audits every planned task and enumerates material claims
+          with current-turn chunk IDs (or authorized tool-result IDs for inventory/table results)
+          and short exact quotes. Query checks task coverage, source scope, and quote presence, and
+          requires a fresh audit if more evidence is retrieved. The selected model still judges
+          whether passages entail claims; this is not an independent entailment guarantee. A global
+          15-minute investigation deadline and a three-round no-progress guard stop stuck work. The
+          local executor queues children beyond 8 simultaneous workers. If a safety stop occurs
+          before the audit completes, Query tells the answer writer to state that coverage is
+          incomplete.
         </p>
         <p>
           The investigation timeline is visible while a response is streaming and records actual
@@ -79,6 +85,31 @@ export default function GroundedQueryDocsPage() {
           before reporting a busy-database failure.
         </p>
         <p>
+          Search rows show the question being searched and whether Query used hybrid retrieval, BM25
+          term matching, or embedding-vector similarity. A hybrid search runs BM25 and vector search
+          and combines their ranked results when both legs return candidates, then applies the
+          configured reranker when available; these internal stages do not appear as separate model
+          tool calls. When a search finishes, its result details report which stages actually ran,
+          their candidate counts, the embedding and reranker model names when available, and whether
+          reranking was skipped or failed. Exact and high lexical-overlap searches in the same
+          mode/depth reuse prior results and are marked as reused. Other repeated rows are
+          additional searches chosen by the model; semantic paraphrase detection still depends on
+          the plan and model. Expand a row to inspect its request, returned evidence, and source
+          passages.
+        </p>
+        <p>
+          Query gives the model a routing guide that matches the tools available for that step:
+          document questions start with hybrid search; exact identifiers or conceptual misses can
+          trigger focused BM25 or vector follow-ups; table questions inspect the schema before
+          running a calculation; and full chunk or page reads are used when the question needs that
+          context. The standalone reranker is for combining or focused re-ranking of retrieved
+          candidates, since hybrid search already applies the configured reranker when available.
+          The model is asked to avoid repeated or semantically overlapping searches and to report
+          missing evidence. Tool selection still uses a language model, so this guidance cannot
+          guarantee that every answer is correct; Query enforces document scope and reports the
+          retrieval stages that ran.
+        </p>
+        <p>
           Query currently operates on its existing document chunk and embedding indexes, BM25 and
           hybrid retrieval, configured reranking, page text, and CSV/TSV table tools. GraphRAG,
           RAPTOR, PageIndex, late-interaction indexes, image embeddings, and other specialized
@@ -88,13 +119,28 @@ export default function GroundedQueryDocsPage() {
         <p>
           On local installations, Query searches the chunks and saved embeddings from Documents Hub
           directly. A ready document does not need a separate Query index before it can be searched.
-          Hybrid RRF fusion applies per-document diversity capping so one long document does not
-          crowd out other matching sources, surfaces matching unindexed filenames when content
-          search returns zero chunks, and records a degraded-search flag in stream metadata if a
-          reranker or retrieval leg falls back (shown as a subtle notice under the answer). In the
-          Query UI, you can also highlight answer text to quote it into the composer, paste large
-          text blocks as compact chips, expand wide Markdown tables fullscreen, and expand or
-          collapse long sent prompts.
+          Query compares vectors only when their saved provider, model, and dimension match the
+          query embedding. If that provider or model changes, stale vectors are excluded from
+          semantic ranking; the indexed ANN path does not scan all embeddings to count them, while
+          the exact scan can report a count. When embedding fails or no compatible vectors remain,
+          Query falls back to keyword evidence and reports a degraded state. Reprocess documents in
+          Documents Hub after changing embedding providers or models. Configured reranking
+          assignments are applied to Query results; if no reranker is selected, Query keeps the
+          first-stage retrieval order and reports the optional reranker state. Local keyword search
+          uses a rebuildable FTS5 index. Eligible local semantic search uses a persistent,
+          rebuildable Qdrant Edge HNSW shard for each embedding provider, model, and dimension, with
+          tenant and authorized-document filters. Query reloads and exact-rescores candidates from
+          canonical Documents Hub rows. If Edge is unavailable or request filters are unsupported,
+          Query uses sqlite-vec exact KNN or exact cosine scoring over authorized candidates. HNSW
+          is approximate; corpus recall and latency have not yet been benchmarked on representative
+          Documents Hub data. Reference-list chunks are excluded from answer evidence, confidence,
+          and citations. Hybrid RRF fusion applies only when both candidate legs are available and
+          applies per-document diversity capping so one long document does not crowd out other
+          matching sources, surfaces matching unindexed filenames when content search returns zero
+          chunks, and records a degraded-search flag in stream metadata if a reranker or retrieval
+          leg falls back (shown as a subtle notice under the answer). In the Query UI, you can also
+          highlight answer text to quote it into the composer, paste large text blocks as compact
+          chips, expand wide Markdown tables fullscreen, and expand or collapse long sent prompts.
         </p>
       </DocsSection>
       <DocsSection title="Ask exact questions about CSV and TSV files">
@@ -164,6 +210,15 @@ export default function GroundedQueryDocsPage() {
           Removing an attachment from the composer only detaches it from that query. The uploaded
           source remains in Documents Hub, where its existing retention and deletion controls apply.
         </p>
+        <p className="text-muted-foreground mt-3 text-sm">
+          Use the optional <strong>Web On/Off</strong> toggle in the Query composer to allow{" "}
+          <code>web_search</code> for a turn (disabled by default); returned links render in tabbed{" "}
+          <strong>All / Web / Images / News</strong> views. Query also supports{" "}
+          <code>radar-chart</code>, <code>gauge-chart</code>, and <code>stat-row</code> visuals and
+          shared rich <code>card</code> / <code>widget</code> blocks. Press <code>Cmd+K</code> /{" "}
+          <code>Ctrl+K</code> anywhere for quick navigation across chats, documents, sources,
+          providers, and settings.
+        </p>
       </DocsSection>
       <DocsSection title="Limits and availability">
         <p>
@@ -173,6 +228,11 @@ export default function GroundedQueryDocsPage() {
           Provider and search failures may make some paths unavailable. CSV and TSV files above the
           published size, row, or column limits, or with malformed rows, are rejected and must be
           corrected before Query can use them.
+        </p>
+        <p>
+          Local OCR uses RapidOCR with PP-OCRv5 through CPU ONNX Runtime. If its models are missing,
+          use <strong>Install</strong> in the Retrieval Runtime card; Query downloads and checks the
+          detector and recognizer into the local app models folder before reporting OCR ready.
         </p>
       </DocsSection>
       <DocsSection title="Query is not DeepSpace">

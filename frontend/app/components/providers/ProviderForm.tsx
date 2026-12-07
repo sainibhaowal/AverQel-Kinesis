@@ -1,23 +1,26 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { Activity, Link2, Link2Off } from "lucide-react";
+import { Activity, CheckCircle2, Download, Link2, Link2Off, Loader2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import toast from "react-hot-toast";
 
 import {
   type CreateProviderInput,
+  type LocalOnnxStatusResponse,
   type ProviderCatalogEntry,
   type ProviderConfig,
   type UpdateProviderInput,
   type ProviderModel,
   fetchLocalCodexStatus,
+  fetchLocalOnnxStatus,
+  installLocalOnnxModel,
   previewProviderModels,
 } from "@/lib/providers-api";
 
 import ProviderAuthFields from "./ProviderAuthFields";
-import HuggingFaceEmbeddingHub from "./HuggingFaceEmbeddingHub";
-import HuggingFaceRerankerHub from "./HuggingFaceRerankerHub";
 import ProviderModelPicker from "./ProviderModelPicker";
+import { EMBEDDING_NAME_SUFFIX, formatProviderDisplayName } from "./provider-visibility";
 import OpenAICompatibleSettingsPanel, {
   buildOpenAICompatibleMetadata,
   DEFAULT_OPENAI_COMPATIBLE_SETTINGS,
@@ -192,8 +195,26 @@ export default function ProviderForm({
   const [previewModels, setPreviewModels] = useState<ProviderModel[]>(provider ? models : []);
   const [discoveringModels, setDiscoveringModels] = useState(false);
   const [discoverError, setDiscoverError] = useState<string | null>(null);
-  const [showEmbeddingHub, setShowEmbeddingHub] = useState(true);
-  const [showRerankerHub, setShowRerankerHub] = useState(true);
+  const [localOnnxStatus, setLocalOnnxStatus] = useState<LocalOnnxStatusResponse | null>(null);
+  const [installingOnnxKind, setInstallingOnnxKind] = useState<"embedding" | "reranker" | null>(
+    null,
+  );
+  const [onnxInstallError, setOnnxInstallError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (activeProviderType !== "sentence-transformers") return;
+    let active = true;
+    void fetchLocalOnnxStatus()
+      .then((status) => {
+        if (active) setLocalOnnxStatus(status);
+      })
+      .catch(() => {
+        if (active) setLocalOnnxStatus(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeProviderType]);
 
   useEffect(() => {
     let active = true;
@@ -542,22 +563,34 @@ export default function ProviderForm({
         }
       : undefined;
     const switchingAwayFromCodex = provider?.auth_mode === "codex_desktop" && !isCodexLogin;
+    const baseDisplayName = provider?.display_name || catalogEntry?.display_name || "";
+    const internalDisplayName =
+      !provider &&
+      kind === "embedding" &&
+      baseDisplayName &&
+      !baseDisplayName.endsWith(EMBEDDING_NAME_SUFFIX)
+        ? `${baseDisplayName}${EMBEDDING_NAME_SUFFIX}`
+        : baseDisplayName;
     const basePayload: CreateProviderInput = {
       display_name: isCodexLogin
         ? provider?.display_name === "OpenAI API"
           ? "OpenAI Codex"
           : provider?.display_name || "OpenAI Codex"
-        : provider?.display_name || catalogEntry?.display_name || "",
+        : internalDisplayName,
       provider_type: activeProviderType,
       api_base_url: isCodexLogin ? null : normalizeApiBaseUrl(apiBaseUrl) || null,
       auth_mode: authMode,
       enabled: provider?.enabled ?? true,
       supports_chat: isCodexLogin
         ? true
-        : (catalogEntry?.supports_chat ?? provider?.supports_chat ?? false),
+        : !provider && kind === "embedding"
+          ? false
+          : (catalogEntry?.supports_chat ?? provider?.supports_chat ?? false),
       supports_embeddings: isCodexLogin
         ? false
-        : (catalogEntry?.supports_embeddings ?? provider?.supports_embeddings ?? false),
+        : !provider && kind === "embedding"
+          ? true
+          : (catalogEntry?.supports_embeddings ?? provider?.supports_embeddings ?? false),
       supports_reranking: isCodexLogin
         ? false
         : (catalogEntry?.supports_reranking ?? provider?.supports_reranking ?? false),
@@ -681,7 +714,9 @@ export default function ProviderForm({
           <h2 className="text-foreground mt-1 text-3xl font-black tracking-tight">
             {isCodexLogin && provider?.display_name === "OpenAI API"
               ? "OpenAI Codex"
-              : provider?.display_name || catalogEntry?.display_name || "New Connection"}
+              : formatProviderDisplayName(provider?.display_name) ||
+                catalogEntry?.display_name ||
+                "New Connection"}
           </h2>
           <p className="text-muted-foreground mt-1.5 max-w-xl text-sm">
             {isCodexLogin
@@ -894,79 +929,121 @@ export default function ProviderForm({
             </div>
           ) : null}
 
-          {activeProviderType === "sentence-transformers" && isEmbeddingFamily ? (
-            <div className="space-y-3">
-              <button
-                type="button"
-                onClick={() => setShowEmbeddingHub((visible) => !visible)}
-                className="text-muted-foreground hover:text-foreground px-1 font-mono text-[10px] font-bold tracking-[0.2em] uppercase transition-colors"
-              >
-                {showEmbeddingHub ? "Hide" : "Show"} Hugging Face embedding downloads
-              </button>
-              {showEmbeddingHub ? (
-                <HuggingFaceEmbeddingHub
-                  activeModelName={defaultEmbeddingModel}
-                  onSelectModel={(modelName) => {
-                    setDefaultEmbeddingModel(modelName);
-                    setPreviewModels((current) => [
-                      ...current.filter((model) => model.model_name !== modelName),
-                      {
-                        id: null,
-                        provider_config_id: provider?.id || null,
-                        model_name: modelName,
-                        model_kind: "embedding",
-                        display_name: modelName,
-                        context_window: null,
-                        capabilities_json: {
-                          supports_embeddings: true,
-                          preinstalled: true,
-                        },
-                        is_available: true,
-                        last_seen_at: null,
-                      },
-                    ]);
-                  }}
-                />
-              ) : null}
-            </div>
-          ) : null}
-
-          {activeProviderType === "sentence-transformers" && isRerankerFamily ? (
-            <div className="space-y-3">
-              <button
-                type="button"
-                onClick={() => setShowRerankerHub((visible) => !visible)}
-                className="text-muted-foreground hover:text-foreground px-1 font-mono text-[10px] font-bold tracking-[0.2em] uppercase transition-colors"
-              >
-                {showRerankerHub ? "Hide" : "Show"} Hugging Face reranker downloads
-              </button>
-              {showRerankerHub ? (
-                <HuggingFaceRerankerHub
-                  activeModelName={defaultRerankerModel}
-                  onSelectModel={(modelName) => {
-                    setDefaultRerankerModel(modelName);
-                    setPreviewModels((current) => [
-                      ...current.filter((model) => model.model_name !== modelName),
-                      {
-                        id: null,
-                        provider_config_id: provider?.id || null,
-                        model_name: modelName,
-                        model_kind: "reranker",
-                        display_name: modelName,
-                        context_window: null,
-                        capabilities_json: {
-                          supports_reranking: true,
-                          preinstalled: true,
-                        },
-                        is_available: true,
-                        last_seen_at: null,
-                      },
-                    ]);
-                  }}
-                />
-              ) : null}
-            </div>
-          ) : null}
+          {activeProviderType === "sentence-transformers" && (isEmbeddingFamily || isRerankerFamily)
+            ? (() => {
+                const targetKind = isRerankerFamily ? "reranker" : "embedding";
+                const modelId = isRerankerFamily
+                  ? "Qwen/Qwen3-Reranker-0.6B"
+                  : "Qwen/Qwen3-Embedding-0.6B";
+                const targetDir = isRerankerFamily
+                  ? "~/.averqel-harness/models/rerankers/"
+                  : "~/.averqel-harness/models/embeddings/";
+                const modelStatus = isRerankerFamily
+                  ? localOnnxStatus?.reranker
+                  : localOnnxStatus?.embedding;
+                const isReady = Boolean(modelStatus?.ready);
+                const isDownloading =
+                  installingOnnxKind === targetKind || Boolean(modelStatus?.downloading);
+                return (
+                  <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-3.5 py-3 text-xs text-slate-700 dark:text-slate-300">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-0 space-y-1">
+                        <div className="flex items-center gap-2 font-semibold text-slate-900 dark:text-slate-100">
+                          {isReady ? (
+                            <CheckCircle2 size={14} className="shrink-0 text-emerald-500" />
+                          ) : (
+                            <Download size={14} className="shrink-0 text-amber-500" />
+                          )}
+                          <span>
+                            Built-in Local CPU ONNX:{" "}
+                            <code className="font-mono text-[11px]">{modelId}</code>
+                          </span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                              isReady
+                                ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300"
+                                : "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                            }`}
+                          >
+                            {isReady ? "Ready" : isDownloading ? "Downloading" : "Not Downloaded"}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                          Stores into <code className="font-mono">{targetDir}</code>
+                        </p>
+                        {onnxInstallError ? (
+                          <p className="text-[11px] font-medium text-red-600 dark:text-red-400">
+                            {onnxInstallError}
+                          </p>
+                        ) : null}
+                      </div>
+                      {!isReady ? (
+                        <button
+                          type="button"
+                          disabled={isDownloading}
+                          onClick={async () => {
+                            setInstallingOnnxKind(targetKind);
+                            setOnnxInstallError(null);
+                            const toastId = toast.loading(`Downloading ${modelId}…`);
+                            try {
+                              const installed = await installLocalOnnxModel(targetKind);
+                              const updated = await fetchLocalOnnxStatus().catch(() => installed);
+                              setLocalOnnxStatus(updated);
+                              if (targetKind === "reranker") {
+                                setDefaultRerankerModel(modelId);
+                              } else {
+                                setDefaultEmbeddingModel(modelId);
+                              }
+                              setPreviewModels((current) => [
+                                ...current.filter((model) => model.model_name !== modelId),
+                                {
+                                  id: null,
+                                  provider_config_id: provider?.id || null,
+                                  model_name: modelId,
+                                  model_kind: targetKind,
+                                  display_name: modelId,
+                                  context_window: 32768,
+                                  capabilities_json: {
+                                    ...(targetKind === "reranker"
+                                      ? { supports_reranking: true }
+                                      : { supports_embeddings: true }),
+                                    preinstalled: true,
+                                  },
+                                  is_available: true,
+                                  last_seen_at: null,
+                                },
+                              ]);
+                              toast.success(`${modelId} downloaded and ready.`, { id: toastId });
+                            } catch (err) {
+                              toast.error(
+                                err instanceof Error ? err.message : "Model download failed.",
+                                { id: toastId },
+                              );
+                              setOnnxInstallError(
+                                err instanceof Error ? err.message : "Download failed.",
+                              );
+                            } finally {
+                              setInstallingOnnxKind(null);
+                              void fetchLocalOnnxStatus()
+                                .then(setLocalOnnxStatus)
+                                .catch(() => undefined);
+                            }
+                          }}
+                          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:cursor-wait disabled:opacity-60"
+                        >
+                          {isDownloading ? (
+                            <Loader2 size={13} className="animate-spin" />
+                          ) : (
+                            <Download size={13} />
+                          )}
+                          {isDownloading ? "Downloading..." : "Download & Install"}
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })()
+            : null}
         </div>
 
         {/* Model Discovery Status */}

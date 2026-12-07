@@ -88,18 +88,18 @@ def test_provider_registry_supports_sentence_transformers_model_discovery(monkey
         # Model discovery lists usable local models, so create isolated model
         # fixtures instead of depending on whichever models the developer has
         # downloaded into their real application home.
-        for model_name in ("BAAI/bge-small-en-v1.5", "intfloat/multilingual-e5-small"):
+        for model_name in ("Qwen/Qwen3-Embedding-0.6B",):
             model_directory = discovery._local_model_path(model_name, kind="embedding")
             model_directory.mkdir(parents=True)
             (model_directory / "config.json").touch()
-            (model_directory / "model.safetensors").touch()
+            (model_directory / "tokenizer.json").touch()
+            (model_directory / "model.onnx").touch()
 
         embedding_models = discovery.list_embedding_models()
         names = [model.name for model in embedding_models]
         # The first entry is the default, and the list carries the installed
         # local embedding models the provider can load.
-        assert names[0] == "BAAI/bge-small-en-v1.5"
-        assert "intfloat/multilingual-e5-small" in names
+        assert names[0] == "Qwen/Qwen3-Embedding-0.6B"
         assert all(model.kind == "embedding" for model in embedding_models)
     finally:
         get_settings.cache_clear()

@@ -18,7 +18,12 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
-import { AnimatedDisclosure, queryToolLabel, ToolPayloadDetails } from "./QueryActivityDetails";
+import {
+  activityToolLabel,
+  AnimatedDisclosure,
+  requestSummary,
+  ToolPayloadDetails,
+} from "./QueryActivityDetails";
 import type { MessageMetrics, QueryAgentEvent } from "../_lib/stream-protocol";
 
 interface QueryAgentTimelineProps {
@@ -106,13 +111,19 @@ function EventIcon({ event }: { event: QueryAgentEvent }) {
 function stateLabel(event: QueryAgentEvent): string {
   if (event.status === "running") return "running";
   if (event.status === "error") return "failed";
+  if (event.status === "completed") {
+    if (event.toolName?.includes("search")) return "searched";
+    if (event.toolName?.includes("rerank")) return "reranked";
+    if (event.toolName?.includes("read")) return "read";
+  }
   if (event.durationMs !== undefined) return formatElapsed(event.durationMs);
   return "completed";
 }
 
 function publicEventTitle(event: QueryAgentEvent): string {
   if (event.kind === "tool_call" || event.kind === "tool_result") {
-    return queryToolLabel(event.toolName, event.toolInput);
+    const recordedTitle = event.title.replace(/^Result\s*[·:]\s*/i, "").trim();
+    return activityToolLabel(event.toolName, event.toolInput, recordedTitle);
   }
   if (
     event.kind !== "thinking" ||
@@ -159,6 +170,9 @@ function TimelineRow({
   const displayTitle = publicEventTitle(event);
   const displayDetail = publicEventDetail(event);
   const isTool = event.kind === "tool_call" || event.kind === "tool_result";
+  const toolRequestSummary = isTool
+    ? requestSummary(event.toolInput, event.toolName, event.status === "completed")
+    : undefined;
   const hasDetail = Boolean(
     displayDetail || event.toolInput || event.toolOutput || children || isTool,
   );
@@ -195,17 +209,24 @@ function TimelineRow({
           <span className="mt-0.5 size-3 shrink-0" />
         )}
         <span className="min-w-0 flex-1">
-          <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span
-              className={`min-w-0 ${
-                isThinking ? "font-semibold tracking-[0.06em] uppercase" : "font-medium"
-              } ${event.status === "running" ? "animate-pulse" : ""}`}
-            >
-              {displayTitle}
+          <span className="block min-w-0">
+            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span
+                className={`min-w-0 ${
+                  isThinking ? "font-semibold tracking-[0.06em] uppercase" : "font-medium"
+                } ${event.status === "running" ? "animate-pulse" : ""}`}
+              >
+                {displayTitle}
+              </span>
+              <span className="text-foreground/35 ml-auto shrink-0 text-[10px]">
+                {stateLabel(event)}
+              </span>
             </span>
-            <span className="text-foreground/35 ml-auto shrink-0 text-[10px]">
-              {stateLabel(event)}
-            </span>
+            {toolRequestSummary ? (
+              <span className="text-foreground/50 mt-0.5 block truncate text-[10px] font-normal normal-case">
+                {toolRequestSummary}
+              </span>
+            ) : null}
           </span>
         </span>
       </button>
@@ -224,6 +245,7 @@ function TimelineRow({
           {isTool ? (
             <ToolPayloadDetails
               toolName={event.toolName}
+              toolLabel={displayTitle}
               request={event.toolInput}
               result={event.toolOutput}
               resultDetail={displayDetail}

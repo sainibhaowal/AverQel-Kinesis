@@ -1,9 +1,4 @@
-"""
-Local in-process embedding and reranking services.
-
-Replaces the external inference server with direct sentence-transformers usage.
-Supports both PyTorch and ONNX Runtime for maximum compatibility.
-"""
+"""Local in-process CPU ONNX embedding and reranking services."""
 
 from __future__ import annotations
 
@@ -12,7 +7,7 @@ import logging
 import struct
 import time
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
@@ -22,6 +17,12 @@ from sqlalchemy.orm import Session
 from app.core.averqel_home import averqel_models_path, averqel_rerankers_path
 from app.core.config import Settings
 from app.core.errors import ApiError
+from app.local_vector.onnx_runtime import (
+    OnnxEmbeddingModel,
+    OnnxRerankerModel,
+    install_local_onnx_model,
+    is_onnx_model_dir_ready,
+)
 from app.providers.services.builtin_local_models import local_model_inference_unsupported_reason
 from app.system.services.metrics_service import (
     EMBEDDING_PROVIDER_FAILURES_TOTAL,
@@ -76,21 +77,13 @@ def _resolve_reranker_model_path(model_name: str) -> Path | None:
 
 
 def _is_loadable_model_dir(path: Path) -> bool:
-    if not path.is_dir() or not (path / "config.json").is_file():
-        return False
-    return any(
-        (path / filename).is_file()
-        for filename in ("model.safetensors", "pytorch_model.bin", "model.onnx")
-    )
+    return is_onnx_model_dir_ready(path)
 
 
 def load_local_embedding_model(model_name: str, settings: Settings) -> Any:
-    """Load a sentence-transformers embedding model locally.
-
-    Only the application-managed local model directory is allowed. Runtime
-    Hugging Face resolution is deliberately disabled for the offline desktop.
-    """
+    """Load the built-in CPU ONNX embedding model locally."""
     global _EMBEDDING_MODELS
+    del settings
 
     unsupported_reason = local_model_inference_unsupported_reason()
     if unsupported_reason is not None:
@@ -108,63 +101,36 @@ def load_local_embedding_model(model_name: str, settings: Settings) -> Any:
         if model_name in _EMBEDDING_MODELS:
             return _EMBEDDING_MODELS[model_name]
 
-        # Try local model first
         local_path = _resolve_embedding_model_path(model_name)
-        model_kwargs = {
-            "device": "cpu",
-            "trust_remote_code": False,
-        }
+        if not local_path:
+            raise ApiError(
+                code="EMBEDDING_MODEL_NOT_INSTALLED",
+                message=(
+                    f"The local embedding model {model_name} is not installed in "
+                    "~/.averqel-harness/models/embeddings."
+                ),
+                status_code=503,
+            )
 
         try:
-            # Import here to avoid hard dependency at module level
-            from sentence_transformers import SentenceTransformer
-
-            if local_path:
-                logger.info(f"Loading local embedding model from {local_path}")
-                model = SentenceTransformer(str(local_path), **model_kwargs)
-            else:
-                raise ApiError(
-                    code="EMBEDDING_MODEL_NOT_INSTALLED",
-                    message=(
-                        f"The local embedding model {model_name} is not installed in "
-                        "~/.averqel-harness/models/embeddings."
-                    ),
-                    status_code=503,
-                )
-
+            logger.info("Loading local CPU ONNX embedding model from %s", local_path)
+            model = OnnxEmbeddingModel(local_path)
             _EMBEDDING_MODELS[model_name] = model
             return model
-
         except Exception as exc:
-            logger.warning(f"Failed to load sentence-transformers model {model_name}: {exc}")
-            # Try ONNX Runtime
-            try:
-                from optimum.onnxruntime import ORTModelForFeatureExtraction
-                from transformers import AutoTokenizer
-
-                if local_path:
-                    onnx_path = local_path / "onnx"
-                    if onnx_path.exists():
-                        logger.info(f"Loading ONNX embedding model from {onnx_path}")
-                        tokenizer = AutoTokenizer.from_pretrained(str(local_path))
-                        model = ORTModelForFeatureExtraction.from_pretrained(str(onnx_path))
-                        _EMBEDDING_MODELS[model_name] = (model, tokenizer)
-                        return _EMBEDDING_MODELS[model_name]
-            except Exception:
-                pass
-
             if isinstance(exc, ApiError):
                 raise
             raise ApiError(
                 code="EMBEDDING_MODEL_LOAD_FAILED",
-                message=f"Could not load local embedding model {model_name}",
+                message=f"Could not load local ONNX embedding model {model_name}",
                 status_code=503,
             ) from exc
 
 
 def load_local_reranker_model(model_name: str, settings: Settings) -> Any:
-    """Load a cross-encoder reranker model locally."""
+    """Load the built-in CPU ONNX reranker model locally."""
     global _RERANKER_MODELS
+    del settings
 
     unsupported_reason = local_model_inference_unsupported_reason()
     if unsupported_reason is not None:
@@ -183,43 +149,34 @@ def load_local_reranker_model(model_name: str, settings: Settings) -> Any:
             return _RERANKER_MODELS[model_name]
 
         local_path = _resolve_reranker_model_path(model_name)
-        model_kwargs = {
-            "device": "cpu",
-            "trust_remote_code": False,
-        }
+        if not local_path:
+            raise ApiError(
+                code="RERANKER_MODEL_NOT_INSTALLED",
+                message=(
+                    f"The local reranker model {model_name} is not installed in "
+                    "~/.averqel-harness/models/rerankers."
+                ),
+                status_code=503,
+            )
 
         try:
-            from sentence_transformers import CrossEncoder
-
-            if local_path:
-                logger.info(f"Loading local reranker model from {local_path}")
-                model = CrossEncoder(str(local_path), **model_kwargs)
-            else:
-                raise ApiError(
-                    code="RERANKER_MODEL_NOT_INSTALLED",
-                    message=(
-                        f"The local reranker model {model_name} is not installed in "
-                        "~/.averqel-harness/models/rerankers."
-                    ),
-                    status_code=503,
-                )
-
+            logger.info("Loading local CPU ONNX reranker model from %s", local_path)
+            model = OnnxRerankerModel(local_path)
             _RERANKER_MODELS[model_name] = model
             return model
-
         except Exception as exc:
-            logger.warning(f"Failed to load cross-encoder model {model_name}: {exc}")
             if isinstance(exc, ApiError):
                 raise
             raise ApiError(
                 code="RERANKER_MODEL_LOAD_FAILED",
-                message=f"Could not load local reranker model {model_name}",
+                message=f"Could not load local ONNX reranker model {model_name}",
                 status_code=503,
             ) from exc
 
 
 def download_embedding_model(model_name: str, settings: Settings) -> Path:
-    """Explicitly download an embedding model into the user's local model store."""
+    """Ensure the built-in CPU ONNX embedding model is installed locally."""
+    del settings
     unsupported_reason = local_model_inference_unsupported_reason()
     if unsupported_reason is not None:
         raise ApiError(
@@ -227,45 +184,13 @@ def download_embedding_model(model_name: str, settings: Settings) -> Path:
             message=unsupported_reason,
             status_code=503,
         )
-    import json
-
-    target_dir = averqel_models_path() / model_name.replace("/", "--").replace(":", "--")
-    target_dir.mkdir(parents=True, exist_ok=True)
-    try:
-        from huggingface_hub import snapshot_download
-
-        snapshot_download(
-            repo_id=model_name,
-            local_dir=str(target_dir),
-            ignore_patterns=["*.msgpack", "*.h5", "*.ot", "*.tflite", "flax_model*"],
-            max_workers=4,
-        )
-        from app.providers.services.builtin_local_models import get_builtin_embedding_dimension
-
-        with (target_dir / "averqel_model.json").open("w", encoding="utf-8") as stream:
-            json.dump(
-                {
-                    "model_id": model_name,
-                    "dimension": get_builtin_embedding_dimension(model_name) or 384,
-                    "installed": True,
-                    "source": "huggingface",
-                    "huggingface_url": f"https://huggingface.co/{model_name}",
-                    "path": str(target_dir),
-                },
-                stream,
-                indent=2,
-            )
-        return target_dir
-    except Exception as exc:
-        raise ApiError(
-            code="MODEL_DOWNLOAD_FAILED",
-            message=f"Failed to download embedding model '{model_name}' from Hugging Face: {exc}",
-            status_code=502,
-        ) from exc
+    install_local_onnx_model("embedding")
+    return averqel_models_path() / model_name.replace("/", "--")
 
 
 def download_reranker_model(model_name: str, settings: Settings) -> Path:
-    """Explicitly download a reranker model into the user's local model store."""
+    """Ensure the built-in CPU ONNX reranker model is installed locally."""
+    del settings
     unsupported_reason = local_model_inference_unsupported_reason()
     if unsupported_reason is not None:
         raise ApiError(
@@ -273,39 +198,8 @@ def download_reranker_model(model_name: str, settings: Settings) -> Path:
             message=unsupported_reason,
             status_code=503,
         )
-    import json
-
-    target_dir = averqel_rerankers_path() / model_name.replace("/", "--").replace(":", "--")
-    target_dir.mkdir(parents=True, exist_ok=True)
-    try:
-        from huggingface_hub import snapshot_download
-
-        snapshot_download(
-            repo_id=model_name,
-            local_dir=str(target_dir),
-            ignore_patterns=["*.msgpack", "*.h5", "*.ot", "flax_model.msgpack", "tf_model.h5"],
-            max_workers=4,
-        )
-        with (target_dir / "averqel_model.json").open("w", encoding="utf-8") as stream:
-            json.dump(
-                {
-                    "model_id": model_name,
-                    "architecture": "cross-encoder",
-                    "installed": True,
-                    "source": "huggingface",
-                    "huggingface_url": f"https://huggingface.co/{model_name}",
-                    "path": str(target_dir),
-                },
-                stream,
-                indent=2,
-            )
-        return target_dir
-    except Exception as exc:
-        raise ApiError(
-            code="MODEL_DOWNLOAD_FAILED",
-            message=f"Failed to download reranker model '{model_name}' from Hugging Face: {exc}",
-            status_code=502,
-        ) from exc
+    install_local_onnx_model("reranker")
+    return averqel_rerankers_path() / model_name.replace("/", "--")
 
 
 # ---------------------------------------------------------------------------
@@ -480,6 +374,49 @@ class LocalEmbeddingService:
     ) -> list[list[float]]:
         start = time.monotonic()
 
+        # SQLite ingestion and Query share this service. Respect the same
+        # tenant/workspace provider assignments and configured API providers
+        # as the server-backed embedding path, so documents and queries never
+        # silently use different embedding models.
+        use_provider_service = self.settings.embedding_provider not in {
+            "sentence-transformers",
+            "local-deterministic",
+        }
+        if self.db is not None and tenant_id is not None:
+            from app.providers.services.selection_service import ProviderSelectionService
+
+            selection = ProviderSelectionService(self.db, self.settings).resolve_embeddings(
+                tenant_id=tenant_id,
+                workspace_id=workspace_id,
+                actor_user_id=actor_user_id,
+                record_audit=False,
+            )
+            use_provider_service = use_provider_service or bool(selection.candidates)
+
+        if use_provider_service:
+            from app.ingestion.services.embedding_service import EmbeddingService
+
+            service = EmbeddingService(self.settings, db=self.db)
+            result = service.embed_many_with_metadata(
+                texts,
+                tenant_id=tenant_id,
+                workspace_id=workspace_id,
+                actor_user_id=actor_user_id,
+                input_type=input_type,
+            )
+            vectors = self._validate_vectors(result.vectors)
+            metadata = result.metadata
+            self._last_run_metadata = EmbeddingRunMetadata(
+                provider=metadata.provider,
+                model=metadata.model,
+                provider_config_id=metadata.provider_config_id,
+                source=metadata.source,
+                fallback_used=metadata.fallback_used,
+                failure_code=metadata.failure_code,
+                failure_message_redacted=metadata.failure_message_redacted,
+            )
+            return vectors
+
         if self.settings.embedding_provider == "local-deterministic":
             return self._embed_deterministic_fallback(
                 texts,
@@ -487,30 +424,18 @@ class LocalEmbeddingService:
                 reason="local_deterministic",
             )
 
-        # Load model; fall back cleanly when sentence-transformers/ONNX weights are not installed.
-        try:
-            model = load_local_embedding_model(self.settings.embedding_model, self.settings)
-        except ApiError as exc:
-            if exc.code in {
-                "LOCAL_MODEL_INFERENCE_UNAVAILABLE",
-                "EMBEDDING_MODEL_NOT_INSTALLED",
-                "EMBEDDING_MODEL_LOAD_FAILED",
-            }:
-                logger.warning(
-                    "Local embedding model unavailable (%s); falling back to deterministic local embeddings.",
-                    exc.code,
-                )
-                return self._embed_deterministic_fallback(
-                    texts,
-                    start=start,
-                    reason="local_fallback",
-                )
-            raise
+        # Never silently fall back to test-only hash-v1 embeddings in real app runs.
+        model = load_local_embedding_model(self.settings.embedding_model, self.settings)
 
         # Prepare inputs
         if input_type == "query":
-            # Some models benefit from query prefix
-            if (
+            if "qwen3-embedding" in self.settings.embedding_model.lower():
+                instruction = (
+                    "Instruct: Given a web search query, retrieve relevant passages "
+                    "that answer the query\nQuery: "
+                )
+                texts = [f"{instruction}{text}" for text in texts]
+            elif (
                 "e5" in self.settings.embedding_model.lower()
                 or "bge" in self.settings.embedding_model.lower()
             ):
@@ -525,16 +450,7 @@ class LocalEmbeddingService:
             convert_to_numpy=True,
         )
 
-        # Validate dimensions
-        expected_dim = self.settings.embedding_dimension
-        vectors = []
-        for vec in embeddings:
-            vec_list = vec.tolist() if hasattr(vec, "tolist") else list(vec)
-            if len(vec_list) != expected_dim:
-                raise NonRetryableEmbeddingError(
-                    f"Embedding dimension mismatch: expected {expected_dim}, got {len(vec_list)}"
-                )
-            vectors.append(vec_list)
+        vectors = self._validate_vectors(embeddings)
 
         elapsed = time.monotonic() - start
         EMBEDDING_PROVIDER_LATENCY_SECONDS.labels(
@@ -548,6 +464,18 @@ class LocalEmbeddingService:
             model=self.settings.embedding_model,
             source="local",
         )
+        return vectors
+
+    def _validate_vectors(self, embeddings: Any) -> list[list[float]]:
+        vectors: list[list[float]] = []
+        for vec in embeddings:
+            vec_list = vec.tolist() if hasattr(vec, "tolist") else list(vec)
+            if len(vec_list) != self.settings.embedding_dimension:
+                raise NonRetryableEmbeddingError(
+                    "Embedding dimension mismatch: expected "
+                    f"{self.settings.embedding_dimension}, got {len(vec_list)}"
+                )
+            vectors.append([float(value) for value in vec_list])
         return vectors
 
     def _guard_circuit_state(self) -> None:
@@ -573,148 +501,6 @@ class LocalEmbeddingService:
     def _record_success(self) -> None:
         self._state["failures"] = 0
         self._state["opened_until"] = None
-
-
-# ---------------------------------------------------------------------------
-# Reranker Service
-# ---------------------------------------------------------------------------
-
-
-@dataclass(slots=True, frozen=True)
-class RerankRunMetadata:
-    enabled: bool
-    applied: bool
-    provider: str | None = None
-    model: str | None = None
-    source: str | None = None
-    provider_config_id: uuid.UUID | None = None
-    candidate_count: int = 0
-    selected_count: int = 0
-    latency_ms: float | None = None
-    failure_reason: str | None = None
-    selection_notes: list[str] = field(default_factory=list)
-
-
-@dataclass(slots=True, frozen=True)
-class RerankRunResult:
-    chunks: list[Any]
-    metadata: RerankRunMetadata
-
-
-class LocalRerankerService:
-    """In-process reranking service using cross-encoder models."""
-
-    def __init__(self, db: Session, settings: Settings) -> None:
-        self.db = db
-        self.settings = settings
-
-    def rerank_chunks(
-        self,
-        *,
-        tenant_id: uuid.UUID,
-        workspace_id: uuid.UUID | None,
-        actor_user_id: uuid.UUID | None,
-        query: str,
-        chunks: list[Any],
-        top_n: int,
-    ) -> RerankRunResult:
-        if not self.settings.reranking_enabled or not chunks or top_n <= 0:
-            return RerankRunResult(
-                chunks=chunks[:top_n] if top_n > 0 else [],
-                metadata=RerankRunMetadata(
-                    enabled=bool(self.settings.reranking_enabled),
-                    applied=False,
-                    candidate_count=len(chunks),
-                    selected_count=min(len(chunks), max(top_n, 0)),
-                    failure_reason=(
-                        None if self.settings.reranking_enabled else "reranking_disabled"
-                    ),
-                ),
-            )
-
-        if self.settings.reranking_provider == "disabled":
-            return RerankRunResult(
-                chunks=chunks[:top_n],
-                metadata=RerankRunMetadata(
-                    enabled=False,
-                    applied=False,
-                    candidate_count=len(chunks),
-                    selected_count=min(len(chunks), top_n),
-                    failure_reason="reranking_provider_disabled",
-                ),
-            )
-
-        # Load local reranker model
-        try:
-            model = load_local_reranker_model(self.settings.reranking_model, self.settings)
-        except Exception as exc:
-            logger.warning(f"Reranker model load failed: {exc}")
-            return RerankRunResult(
-                chunks=chunks[:top_n],
-                metadata=RerankRunMetadata(
-                    enabled=True,
-                    applied=False,
-                    candidate_count=len(chunks),
-                    selected_count=min(len(chunks), top_n),
-                    failure_reason="reranker_model_load_failed",
-                ),
-            )
-
-        started = time.perf_counter()
-        try:
-            # Prepare pairs for cross-encoder
-            pairs = [(query, chunk.content) for chunk in chunks]
-
-            # Score
-            scores = model.predict(pairs, show_progress_bar=False)
-
-            # Sort by score
-            scored = list(zip(chunks, scores, strict=False))
-            scored.sort(key=lambda x: float(x[1]), reverse=True)
-
-            reranked = [chunk for chunk, _ in scored]
-            if len(reranked) < top_n:
-                reranked_ids = {chunk.chunk_id for chunk in reranked}
-                reranked.extend(chunk for chunk in chunks if chunk.chunk_id not in reranked_ids)
-
-            final_chunks = reranked[:top_n]
-            final_chunk_ids = {chunk.chunk_id for chunk in final_chunks}
-
-            # Update similarity scores
-            for chunk, score in scored:
-                if chunk.chunk_id in final_chunk_ids:
-                    chunk.similarity_score = float(score)
-
-            latency_ms = round((time.perf_counter() - started) * 1000, 2)
-
-            return RerankRunResult(
-                chunks=final_chunks,
-                metadata=RerankRunMetadata(
-                    enabled=True,
-                    applied=True,
-                    provider="local",
-                    model=self.settings.reranking_model,
-                    source="local",
-                    candidate_count=len(chunks),
-                    selected_count=len(final_chunks),
-                    latency_ms=latency_ms,
-                ),
-            )
-        except Exception as exc:
-            logger.warning(f"Reranking failed: {exc}")
-            return RerankRunResult(
-                chunks=chunks[:top_n],
-                metadata=RerankRunMetadata(
-                    enabled=True,
-                    applied=False,
-                    provider="local",
-                    model=self.settings.reranking_model,
-                    source="local",
-                    candidate_count=len(chunks),
-                    selected_count=min(len(chunks), top_n),
-                    failure_reason=type(exc).__name__,
-                ),
-            )
 
 
 # ---------------------------------------------------------------------------

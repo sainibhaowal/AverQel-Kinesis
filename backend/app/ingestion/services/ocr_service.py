@@ -9,10 +9,13 @@ from dataclasses import dataclass, field
 from io import BytesIO
 from typing import Any
 
+from app.core.averqel_home import averqel_ocr_models_path
 from app.core.config import Settings
 from app.core.errors import ApiError
 from app.ingestion.services.parser_service import sanitize_document_text
 from app.system.services.metrics_service import observe_extraction_stage
+
+_OCR_MODEL_SETUP_LOCK = threading.Lock()
 
 
 @dataclass(slots=True)
@@ -34,8 +37,8 @@ class OcrPageResult:
 class OcrService:
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
-        self._paddle_ocr: Any | None = None
-        self._paddle_lock = threading.Lock()
+        self._rapidocr: Any | None = None
+        self._rapidocr_lock = threading.Lock()
 
     def extract_image_text(self, payload: bytes, filename: str) -> OcrResult:
         with observe_extraction_stage("ocr"):
@@ -46,8 +49,8 @@ class OcrService:
                     status_code=503,
                 )
 
-            if self.settings.ocr_engine == "paddleocr":
-                return self._extract_with_paddleocr(payload=payload, filename=filename)
+            if self.settings.ocr_engine in {"paddleocr", "rapidocr"}:
+                return self._extract_with_rapidocr(payload=payload, filename=filename)
 
             raise ApiError(
                 code="OCR_UNAVAILABLE",
@@ -84,17 +87,17 @@ class OcrService:
             )
         return results
 
-    def _extract_with_paddleocr(self, *, payload: bytes, filename: str) -> OcrResult:
+    def _extract_with_rapidocr(self, *, payload: bytes, filename: str) -> OcrResult:
         image = self._load_image(payload=payload)
         self._guard_dimensions(image.width, image.height)
 
         try:
             import numpy as np
-            from paddleocr import PaddleOCR  # type: ignore[import-not-found]
+            from rapidocr import RapidOCR
         except Exception as exc:  # noqa: BLE001
             raise ApiError(
                 code="OCR_UNAVAILABLE",
-                message="PaddleOCR and its runtime are required for OCR extraction.",
+                message="RapidOCR (ONNX Runtime CPU) is required for OCR extraction.",
                 status_code=503,
             ) from exc
 
@@ -103,20 +106,19 @@ class OcrService:
 
         for attempt in range(1, attempts + 1):
             try:
-                ocr = self._get_paddleocr(PaddleOCR)
-                # Model initialization/download is a one-time worker startup
-                # cost and must not make the first valid upload fail the
-                # per-image OCR timeout.
+                ocr = self._get_rapidocr(RapidOCR)
                 started = time.perf_counter()
                 image_array = np.asarray(image.convert("RGB"))
-                if callable(getattr(ocr, "predict", None)):
-                    # PaddleOCR 3.x pipeline API.
-                    result = list(ocr.predict(image_array))
+                from app.local_vector.onnx_runtime import is_ppocrv5_model_ready
+
+                if is_ppocrv5_model_ready(averqel_ocr_models_path()):
+                    raw_output = ocr(image_array, use_det=True, use_cls=False, use_rec=True)
                 else:
-                    # PaddleOCR 2.x API. Keep this fallback while the
-                    # dependency set remains compatible with PaddlePaddle.
-                    legacy_result = ocr.ocr(image_array, cls=False)
-                    result = legacy_result if isinstance(legacy_result, list) else []
+                    # Several ingestion jobs can reach OCR before first-use
+                    # model downloads finish. Serialize only that first load.
+                    with _OCR_MODEL_SETUP_LOCK:
+                        raw_output = ocr(image_array, use_det=True, use_cls=False, use_rec=True)
+                result = self._rapidocr_lines(raw_output)
                 elapsed = time.perf_counter() - started
                 if elapsed > self.settings.ocr_timeout_seconds:
                     raise ApiError(
@@ -129,7 +131,7 @@ class OcrService:
                         },
                     )
 
-                texts, confidence_values = self._extract_paddle_result(result)
+                texts, confidence_values = self._extract_rapidocr_result(result)
                 text = sanitize_document_text(" ".join(texts)).strip()
                 confidence = statistics.fmean(confidence_values) if confidence_values else 0.0
                 warnings: list[str] = []
@@ -141,7 +143,7 @@ class OcrService:
                     text=text,
                     confidence=round(min(max(confidence, 0.0), 1.0), 4),
                     warnings=warnings,
-                    engine="paddleocr",
+                    engine="rapidocr",
                 )
             except ApiError:
                 raise
@@ -153,48 +155,65 @@ class OcrService:
 
         raise ApiError(
             code="OCR_FAILED",
-            message="PaddleOCR extraction failed.",
+            message="RapidOCR extraction failed.",
             status_code=422,
             details={"filename": filename},
         ) from last_error
 
-    def _get_paddleocr(self, paddle_ocr_class: Any) -> Any:
-        if self._paddle_ocr is not None:
-            return self._paddle_ocr
+    def _get_rapidocr(self, rapid_ocr_class: Any) -> Any:
+        if self._rapidocr is not None:
+            return self._rapidocr
 
-        with self._paddle_lock:
-            if self._paddle_ocr is not None:
-                return self._paddle_ocr
+        with self._rapidocr_lock:
+            if self._rapidocr is not None:
+                return self._rapidocr
 
-            language = self._paddle_language(self.settings.ocr_languages)
-            options: dict[str, Any] = {
-                "device": self.settings.ocr_device,
-                # PaddlePaddle's oneDNN path is disabled by default because it
-                # is not compatible with some CPU/runtime combinations.
-                "enable_mkldnn": self.settings.ocr_enable_mkldnn,
-                "use_doc_orientation_classify": False,
-                "use_doc_unwarping": False,
-                "use_textline_orientation": False,
-            }
-            if language:
-                options["lang"] = language
-            try:
-                # PaddleOCR 3.x pipeline selects PP-OCRv6 by default.
-                self._paddle_ocr = paddle_ocr_class(**options)
-            except (TypeError, ValueError):
-                # PaddleOCR 2.x uses the legacy OCR API and does not accept
-                # the 3.x pipeline options above.
-                legacy_options: dict[str, Any] = {
-                    "use_angle_cls": False,
-                    "show_log": False,
+            from rapidocr import EngineType, LangDet, ModelType, OCRVersion
+
+            language = self._rapidocr_language(self.settings.ocr_languages) or "en"
+            model_root = averqel_ocr_models_path()
+            # RapidOCR 3.x defaults to PP-OCRv6; pin every stage to PP-OCRv5
+            # and ONNX Runtime. No CUDA, Paddle, or Torch backend is selected.
+            self._rapidocr = rapid_ocr_class(
+                params={
+                    "Global.model_root_dir": str(model_root),
+                    "Det.engine_type": EngineType.ONNXRUNTIME,
+                    "Det.lang_type": LangDet.MULTI,
+                    "Det.model_type": ModelType.MOBILE,
+                    "Det.ocr_version": OCRVersion.PPOCRV5,
+                    "Rec.engine_type": EngineType.ONNXRUNTIME,
+                    "Rec.lang_type": language,
+                    "Rec.model_type": ModelType.MOBILE,
+                    "Rec.ocr_version": OCRVersion.PPOCRV5,
+                    "Cls.engine_type": EngineType.ONNXRUNTIME,
+                    "Cls.ocr_version": OCRVersion.PPOCRV5,
                 }
-                if language:
-                    legacy_options["lang"] = language
-                self._paddle_ocr = paddle_ocr_class(**legacy_options)
-            return self._paddle_ocr
+            )
+            return self._rapidocr
 
     @staticmethod
-    def _paddle_language(languages: list[str]) -> str | None:
+    def _rapidocr_lines(result: Any) -> list[Any]:
+        """Normalize RapidOCR 3.x results and the legacy ONNX tuple format."""
+        if result is None:
+            return []
+        if isinstance(result, tuple):
+            return result[0] if result and isinstance(result[0], list) else []
+        texts = getattr(result, "txts", None)
+        if isinstance(texts, list | tuple):
+            scores = getattr(result, "scores", [])
+            boxes = getattr(result, "boxes", [])
+            return [
+                [
+                    boxes[index] if index < len(boxes) else [],
+                    text,
+                    scores[index] if index < len(scores) else 0.0,
+                ]
+                for index, text in enumerate(texts)
+            ]
+        return result if isinstance(result, list) else []
+
+    @staticmethod
+    def _rapidocr_language(languages: list[str]) -> str | None:
         if not languages:
             return None
         aliases = {
@@ -226,10 +245,17 @@ class OcrService:
         return aliases.get(languages[0].lower(), languages[0].lower())
 
     @classmethod
-    def _extract_paddle_result(cls, results: list[Any]) -> tuple[list[str], list[float]]:
+    def _extract_rapidocr_result(cls, results: list[Any]) -> tuple[list[str], list[float]]:
         texts: list[str] = []
         confidence_values: list[float] = []
         for result in results:
+            if isinstance(result, list | tuple) and len(result) >= 3 and isinstance(result[1], str):
+                # RapidOCR format: [box, text, confidence]
+                text = sanitize_document_text(result[1]).strip()
+                if text:
+                    texts.append(text)
+                    confidence_values.extend(cls._parse_confidences([result[2]]))
+                continue
             if cls._extract_legacy_result(result, texts, confidence_values):
                 continue
             payload = cls._result_mapping(result)

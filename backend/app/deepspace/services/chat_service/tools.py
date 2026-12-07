@@ -258,10 +258,16 @@ class _ToolsMixin(_ProductivityToolsMixin):
             title = (
                 "Browser screenshot"
                 if state.tool_name == "browser_screenshot"
-                else "Desktop screenshot"
+                else (
+                    "Desktop OS screenshot"
+                    if state.tool_name == "desktop_screenshot"
+                    else "Desktop screenshot"
+                )
             )
             provider_type = (
-                "browser_automation" if state.tool_name == "browser_screenshot" else "computer_use"
+                "browser_automation"
+                if state.tool_name == "browser_screenshot"
+                else "desktop_os" if state.tool_name == "desktop_screenshot" else "computer_use"
             )
             try:
                 artifact = self.media_artifacts.persist_content_base64(

@@ -43,27 +43,27 @@ def _only_pin(selected: dict[str, list[str]], package: str) -> str:
     return pins[0]
 
 
-def test_intel_macos_uses_the_security_patched_transformers_release() -> None:
-    selected = _selected_pins(sys_platform="darwin", platform_machine="x86_64")
-
-    assert _only_pin(selected, "torch") == "==2.2.2"
-    assert _only_pin(selected, "transformers") == "==5.10.4"
-    assert _only_pin(selected, "tokenizers") == "==0.22.2"
-    assert _only_pin(selected, "huggingface-hub") == "==1.9.0"
-    assert _only_pin(selected, "sentence-transformers") == "==5.6.0"
-    assert _only_pin(selected, "cryptography") == "==50.0.2"
+_REMOVED_HEAVY_ML = (
+    "torch",
+    "transformers",
+    "huggingface-hub",
+    "sentence-transformers",
+    "paddlepaddle",
+    "paddleocr",
+)
 
 
 @pytest.mark.parametrize(
     ("sys_platform", "platform_machine"),
     [
+        ("darwin", "x86_64"),
         ("darwin", "arm64"),
         ("linux", "x86_64"),
         ("linux", "aarch64"),
         ("win32", "AMD64"),
     ],
 )
-def test_other_desktop_targets_keep_the_current_ai_runtime(
+def test_desktop_targets_use_lightweight_cpu_onnx_runtime_without_heavy_ml(
     sys_platform: str, platform_machine: str
 ) -> None:
     selected = _selected_pins(
@@ -71,26 +71,31 @@ def test_other_desktop_targets_keep_the_current_ai_runtime(
         platform_machine=platform_machine,
     )
 
-    assert _only_pin(selected, "torch") == "==2.13.0"
-    assert _only_pin(selected, "transformers") == "==5.10.4"
-    assert _only_pin(selected, "sentence-transformers") == "==5.6.0"
+    for removed in _REMOVED_HEAVY_ML:
+        assert canonicalize_name(removed) not in selected
+    assert _only_pin(selected, "tokenizers") == "==0.22.2"
+    assert _only_pin(selected, "rapidocr") == "==3.10.0"
+    assert _only_pin(selected, "qdrant-edge-py") == "==0.9.0"
+    backend_spec = (ROOT / "averqel-backend.spec").read_text(encoding="utf-8")
+    assert '"qdrant_edge"' in backend_spec
+    desktop_pyproject = (ROOT.parent / "applications/desktop/pyproject.toml").read_text(
+        encoding="utf-8"
+    )
+    assert '"qdrant_edge"' in desktop_pyproject
+    assert '"rapidocr"' in backend_spec
+    assert '"rapidocr_onnxruntime"' not in backend_spec
     assert _only_pin(selected, "cryptography") == "==50.0.2"
+    expected_ort = (
+        "==1.23.2" if (sys_platform, platform_machine) == ("darwin", "x86_64") else "==1.27.0"
+    )
+    assert _only_pin(selected, "onnxruntime") == expected_ort
 
 
-def test_windows_arm64_build_uses_the_x64_python_runtime_for_full_ai_support() -> None:
+def test_windows_arm64_build_uses_the_x64_python_runtime_for_onnx_support() -> None:
     # The ARM64 Electron shell bundles this x64 backend under Windows 11 emulation.
     selected = _selected_pins(sys_platform="win32", platform_machine="AMD64")
 
-    assert _only_pin(selected, "torch") == "==2.13.0"
-    assert _only_pin(selected, "transformers") == "==5.10.4"
-    assert _only_pin(selected, "sentence-transformers") == "==5.6.0"
     assert _only_pin(selected, "onnxruntime") == "==1.27.0"
     workflow = (ROOT.parent / ".github/workflows/desktop-packaging.yml").read_text(encoding="utf-8")
     assert "Set up x64 Python for the Windows ARM64 backend runtime" in workflow
     assert "architecture: x64" in workflow
-
-
-def test_intel_macos_uses_the_last_available_onnxruntime_wheel() -> None:
-    selected = _selected_pins(sys_platform="darwin", platform_machine="x86_64")
-
-    assert _only_pin(selected, "onnxruntime") == "==1.23.2"

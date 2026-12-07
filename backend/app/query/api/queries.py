@@ -5,7 +5,7 @@ import logging
 import uuid
 from typing import Any, cast
 
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import ValidationError
 from sqlalchemy.orm import Session
@@ -550,6 +550,7 @@ async def run_query(
             search_mode=payload.search_mode,
             retrieval_depth=payload.retrieval_depth,
             thinking_enabled=payload.thinking_enabled,
+            web_search_enabled=payload.web_search_enabled,
         )
     except Exception:
         request.state.notification_recorded = True
@@ -633,6 +634,7 @@ async def stream_query(
                 search_mode=payload.search_mode,
                 retrieval_depth=payload.retrieval_depth,
                 thinking_enabled=payload.thinking_enabled,
+                web_search_enabled=payload.web_search_enabled,
             ):
                 if await request.is_disconnected():
                     break
@@ -775,3 +777,46 @@ async def submit_citation_feedback(
         chunk_id=chunk_id,
         score=payload.score,
     )
+
+
+_VOICE_UPLOAD_FILE = File(...)
+_VOICE_LANGUAGE_FORM = Form(default=None)
+
+
+@router.post(
+    "/voice/transcribe",
+    dependencies=[Depends(require_permissions("queries:read"))],
+)
+async def transcribe_query_voice(
+    file: UploadFile = _VOICE_UPLOAD_FILE,
+    language: str | None = _VOICE_LANGUAGE_FORM,
+    db: Session = Depends(get_db),
+    auth: AuthContext = Depends(get_auth_context),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    """Transcribe dictated audio for the Query composer using shared STT."""
+    from app.ingestion.services.audio_transcription import (
+        AudioTranscriptionError,
+        transcribe_audio_bytes,
+    )
+
+    payload = await file.read()
+    try:
+        return await run_in_threadpool(
+            transcribe_audio_bytes,
+            payload=payload,
+            filename=file.filename or "dictation.webm",
+            content_type=file.content_type or "audio/webm",
+            language=language.strip() if language else None,
+            db=db,
+            tenant_id=auth.tenant_id,
+            user_id=auth.user_id,
+            settings=settings,
+        )
+    except AudioTranscriptionError as exc:
+        mapped_code = "SERVICE_OVERLOAD" if exc.status_code in {502, 503} else "VALIDATION_ERROR"
+        raise ApiError(
+            code=mapped_code,
+            message=exc.message,
+            status_code=exc.status_code,
+        ) from exc

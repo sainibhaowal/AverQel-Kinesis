@@ -1,11 +1,12 @@
 # AverQel browser E2E harness
 
-The browser suite is an isolated contract harness. Playwright starts a fresh
-loopback Next server for each command, the server never reuses a developer
-process, and browser API calls stay same-origin so Playwright fixtures can
-fulfill them without cross-origin restrictions. Unmatched API calls are
-rewritten server-side to a closed loopback sink. It does not use a production,
-staging, or developer database.
+The browser suite is an isolated contract harness. Playwright creates a fresh
+temporary source snapshot, builds it in production mode, and starts a loopback
+Next server for each command. It never reuses a developer process. Browser API
+calls stay same-origin so Playwright fixtures can fulfill them without
+cross-origin restrictions. Unmatched API calls are rewritten server-side to a
+closed loopback sink. It does not use a production, staging, or developer
+database.
 
 ## Commands
 

@@ -1,10 +1,11 @@
 from __future__ import annotations
 
+from pathlib import Path
 from threading import Lock
 from typing import Any
 
 from app.core.config import Settings
-from app.core.lazy_import import lazy_import
+from app.local_vector.onnx_runtime import OnnxEmbeddingModel, OnnxRerankerModel
 from app.providers.services.builtin_local_models import (
     get_builtin_embedding_path,
     get_builtin_reranker_path,
@@ -19,10 +20,6 @@ class LocalInferenceRuntime:
 
     def __init__(self, settings: Settings) -> None:
         self.settings = settings
-
-    @staticmethod
-    def _sentence_transformers_module() -> Any:
-        return lazy_import("sentence_transformers")
 
     def _resolve_embedding_model_path(self, model_name: str) -> str:
         path = get_builtin_embedding_path(self.settings.local_models_root, model_name)
@@ -45,12 +42,7 @@ class LocalInferenceRuntime:
             existing = self._embedding_models.get(model_name)
             if existing is not None:
                 return existing
-            module = self._sentence_transformers_module()
-            sentence_transformer = module.SentenceTransformer
-            loaded = sentence_transformer(
-                self._resolve_embedding_model_path(model_name),
-                local_files_only=True,
-            )
+            loaded = OnnxEmbeddingModel(Path(self._resolve_embedding_model_path(model_name)))
             self._embedding_models[model_name] = loaded
             return loaded
 
@@ -63,12 +55,7 @@ class LocalInferenceRuntime:
             existing = self._reranker_models.get(model_name)
             if existing is not None:
                 return existing
-            module = self._sentence_transformers_module()
-            cross_encoder = module.CrossEncoder
-            loaded = cross_encoder(
-                self._resolve_reranker_model_path(model_name),
-                local_files_only=True,
-            )
+            loaded = OnnxRerankerModel(Path(self._resolve_reranker_model_path(model_name)))
             self._reranker_models[model_name] = loaded
             return loaded
 

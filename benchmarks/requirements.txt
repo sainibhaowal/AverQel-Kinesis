@@ -1,0 +1,7 @@
+# Optional public-corpus streaming dependency; never added to the app runtime.
+datasets==4.4.1
+# Match app dependency pins to keep benchmark setup from replacing backend CLI
+# or Hugging Face Hub versions in the local backend environment.
+huggingface-hub==1.9.0
+# Keep the backend CLI dependency at the version pinned by backend/requirements.txt.
+click==8.3.3

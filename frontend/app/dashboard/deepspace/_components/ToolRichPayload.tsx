@@ -3,6 +3,11 @@
 import { AlertTriangle, CheckCircle2, Clock3, FolderTree, ListTodo, Terminal } from "lucide-react";
 
 import DeepSpaceInlineMarkdown from "./DeepSpaceInlineMarkdown";
+import { SearchResultsTabs, type SearchResultEntry } from "@/app/components/ui/SearchResultsTabs";
+import {
+  parseSharedWidgetPayload,
+  SharedRichWidgetCard,
+} from "@/app/components/ui/RichWidgetCards";
 
 type TodoItem = {
   content?: string;
@@ -268,6 +273,28 @@ export function renderStructuredToolOutput(toolName: string, toolOutput: string)
     );
   }
 
+  if (toolName === "web_search") {
+    const payload = parsePayload(trimmed);
+    const rawRows = Array.isArray(payload?.results)
+      ? (payload.results as Array<Record<string, unknown>>)
+      : Array.isArray(payload?.citations)
+        ? (payload.citations as Array<Record<string, unknown>>)
+        : [];
+    const results: SearchResultEntry[] = rawRows
+      .filter((item) => item && typeof item === "object" && typeof item.url === "string")
+      .map((item) => ({
+        title: String(item.title || item.url || "Web source"),
+        url: String(item.url),
+        snippet: typeof item.snippet === "string" ? item.snippet : undefined,
+        source: typeof item.source === "string" ? item.source : undefined,
+        imageUrl: typeof item.image_url === "string" ? item.image_url : undefined,
+        publishedAt: typeof item.published_at === "string" ? item.published_at : undefined,
+      }));
+    if (results.length > 0) {
+      return <SearchResultsTabs results={results} />;
+    }
+  }
+
   if (toolName === "list_agents") {
     const payload = parsePayload(trimmed);
     if (payload) {
@@ -294,6 +321,11 @@ export function renderStructuredToolOutput(toolName: string, toolOutput: string)
         {output || "(no output)"}
       </pre>,
     );
+  }
+
+  const sharedWidget = parseSharedWidgetPayload(trimmed);
+  if (sharedWidget) {
+    return <SharedRichWidgetCard widget={sharedWidget} />;
   }
 
   return (

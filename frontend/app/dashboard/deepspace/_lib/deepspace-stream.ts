@@ -122,7 +122,15 @@ export interface StreamChartBlock {
   id: string;
   type: "chart";
   title?: string | null;
-  chart_type: "line" | "bar" | "pie" | "area" | "scatter";
+  chart_type:
+    | "line"
+    | "bar"
+    | "pie"
+    | "area"
+    | "scatter"
+    | "radar-chart"
+    | "gauge-chart"
+    | "stat-row";
   series: Array<{
     label: string;
     value: number;

@@ -26,6 +26,7 @@ import {
   Flag,
   PanelLeftClose,
   PanelLeftOpen,
+  Search,
 } from "lucide-react";
 
 import { useAuth } from "../context/AuthContext";
@@ -42,6 +43,9 @@ import SystemStatus from "@/app/components/dashboard/SystemStatus";
 import BetaNoticeBanner from "@/app/components/dashboard/BetaNoticeBanner";
 import { hasAdminRole, hasNamedRole } from "@/lib/roles";
 import CodexRuntimeBridge from "@/app/components/providers/CodexRuntimeBridge";
+import GlobalCommandMenu, {
+  openGlobalCommandMenu,
+} from "@/app/components/layout/GlobalCommandMenu";
 
 type NavLeaf = {
   name: string;
@@ -367,6 +371,19 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const renderUtilityControls = (inTitlebar: boolean) => (
     <>
+      <button
+        type="button"
+        onClick={() => openGlobalCommandMenu()}
+        data-tooltip="Quick switcher (Cmd+K / Ctrl+K)"
+        className={`group ui-tooltip ${
+          inTitlebar
+            ? "ui-tooltip-end inline-flex h-8 w-8 rounded-[9px]"
+            : `h-9 w-9 rounded-xl ${isDeepSpaceRoute ? "hidden sm:inline-flex" : "inline-flex"}`
+        } bg-muted border-glass-border text-muted-foreground hover:text-foreground hover:border-primary/40 items-center justify-center border transition-all duration-300 hover:-translate-y-0.5 active:scale-95`}
+        aria-label="Open global command menu (Cmd+K / Ctrl+K)"
+      >
+        <Search size={inTitlebar ? 15 : 16} />
+      </button>
       <div className={inTitlebar ? "block" : "hidden sm:block"}>
         <SystemStatus compact={inTitlebar} tooltipAlign={inTitlebar ? "end" : "center"} />
       </div>
@@ -523,6 +540,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </main>
         </div>
         <WelcomeFlow />
+        <GlobalCommandMenu />
         {titlebarActionsEl ? createPortal(renderUtilityControls(true), titlebarActionsEl) : null}
       </div>
     </AuthGuard>

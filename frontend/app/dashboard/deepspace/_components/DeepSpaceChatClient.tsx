@@ -123,6 +123,14 @@ import DeepSpaceGoalBar, {
   isRealConversationId,
 } from "./DeepSpaceGoalBar";
 import { forkConversation } from "../_lib/conversation-api";
+import DeepSpaceRevertModal from "./DeepSpaceRevertModal";
+import DeepSpaceHandoffModal from "./DeepSpaceHandoffModal";
+import { formatReviewCommentsPrompt, type LineReviewComment } from "../_lib/review-comments";
+import {
+  dismissRecoveryState,
+  getRecoveryState,
+  type ExecutionClaimCheckpoint,
+} from "../_lib/recovery-api";
 
 // Deep links name a conversation with this query parameter. The DeepSpace
 // page reads the same name when it opens a conversation from a link.
@@ -1707,6 +1715,24 @@ export default function DeepSpaceChatClient({
             pendingHistorySyncRef.current = true;
             queueMicrotask(() => void loadConversationRef.current(conversationId));
           }
+          const desktopNotifications = window.electron?.notifications;
+          if (desktopNotifications) {
+            void (async () => {
+              const focused =
+                !document.hidden &&
+                (await desktopNotifications.isWindowFocused().catch(() => true));
+              if (focused) return;
+              await desktopNotifications.show({
+                title: "DeepSpace run finished",
+                body: "Your DeepSpace task has completed.",
+                tag: `deepspace-run-${conversationId || "latest"}`,
+                route: conversationId
+                  ? `/dashboard/deepspace?chatId=${encodeURIComponent(conversationId)}`
+                  : "/dashboard/deepspace",
+                conversationId: conversationId ?? null,
+              });
+            })();
+          }
           queueReconnectRef.current = null;
           streamConversationIdRef.current = null;
         },
@@ -3071,6 +3097,77 @@ export default function DeepSpaceChatClient({
     }
   }, []);
 
+  const [revertTargetMessageId, setRevertTargetMessageId] = useState<string | null>(null);
+  const [handoffModalOpen, setHandoffModalOpen] = useState(false);
+  const [reviewComments, setReviewComments] = useState<LineReviewComment[]>([]);
+
+  const handleAddReviewComment = useCallback((comment: Omit<LineReviewComment, "id">) => {
+    setReviewComments((prev) => [
+      ...prev,
+      {
+        ...comment,
+        id:
+          typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+            ? crypto.randomUUID()
+            : `${Date.now()}-${prev.length}`,
+      },
+    ]);
+  }, []);
+  const [recoveryClaim, setRecoveryClaim] = useState<ExecutionClaimCheckpoint | null>(null);
+
+  useEffect(() => {
+    const convId = state.currentConversationId;
+    if (!convId || (activeConversationId && convId !== activeConversationId) || state.isStreaming) {
+      return;
+    }
+    let active = true;
+    void getRecoveryState(convId)
+      .then((res) => {
+        if (!active) return;
+        setRecoveryClaim(res.resumable ? res.claim : null);
+      })
+      .catch(() => {
+        if (!active) return;
+        setRecoveryClaim(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeConversationId, state.currentConversationId, state.isStreaming]);
+
+  const handleResumeCheckpoint = useCallback(() => {
+    const convId = getReadyConversationId() ?? activeConversationId ?? state.currentConversationId;
+    if (!convId || state.isStreaming) return;
+    setRecoveryClaim(null);
+    pendingHistorySyncRef.current = true;
+    void startScopedStream({
+      endpoint: "/deepspace/chats/stream",
+      body: {
+        message: "",
+        conversation_id: convId,
+        resume_from_checkpoint: true,
+        thinking_enabled: thinkingEnabled,
+        reasoning_effort: requestReasoningEffort,
+      },
+    });
+  }, [
+    activeConversationId,
+    getReadyConversationId,
+    requestReasoningEffort,
+    startScopedStream,
+    state.currentConversationId,
+    state.isStreaming,
+    thinkingEnabled,
+  ]);
+
+  const handleDismissCheckpoint = useCallback(() => {
+    const convId = activeConversationId ?? state.currentConversationId;
+    setRecoveryClaim(null);
+    if (convId) {
+      void dismissRecoveryState(convId);
+    }
+  }, [activeConversationId, state.currentConversationId]);
+
   const handleFork = useCallback(
     async (messageId: string) => {
       const conversationId = getReadyConversationId();
@@ -3706,6 +3803,35 @@ export default function DeepSpaceChatClient({
   const pendingUserQuestion = findPendingUserQuestion(state.messages);
   const pendingApprovalPrompt = findPendingApprovalPrompt(state.messages);
   const pendingQuestionPrompt = findPendingUserQuestionPrompt(state.messages);
+  const lastNotifiedApprovalIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    const approvalId = pendingApprovalPrompt?.approvalId;
+    if (!approvalId) {
+      lastNotifiedApprovalIdRef.current = null;
+      return;
+    }
+    if (lastNotifiedApprovalIdRef.current === approvalId) return;
+    lastNotifiedApprovalIdRef.current = approvalId;
+    const desktopNotifications = window.electron?.notifications;
+    if (!desktopNotifications) return;
+    const conversationId = getReadyConversationId();
+    void (async () => {
+      const focused =
+        !document.hidden && (await desktopNotifications.isWindowFocused().catch(() => true));
+      if (focused) return;
+      await desktopNotifications.show({
+        title: "DeepSpace approval needed",
+        body: pendingApprovalPrompt.toolName
+          ? `Action '${pendingApprovalPrompt.toolName}' is waiting for your approval.`
+          : "A DeepSpace step is waiting for your approval.",
+        tag: `deepspace-approval-${approvalId}`,
+        route: conversationId
+          ? `/dashboard/deepspace?chatId=${encodeURIComponent(conversationId)}`
+          : "/dashboard/deepspace",
+        conversationId: conversationId ?? null,
+      });
+    })();
+  }, [getReadyConversationId, pendingApprovalPrompt]);
   const [dockedApprovalBusy, setDockedApprovalBusy] = useState(false);
   const showActiveResponseControls = Boolean(
     state.isStreaming &&
@@ -4390,6 +4516,7 @@ export default function DeepSpaceChatClient({
                 onImportGalleryAsset={handleImportGalleryAsset}
                 onRetainGalleryAsset={handleRetainGalleryAsset}
                 onFork={handleFork}
+                onRevert={(messageId) => setRevertTargetMessageId(messageId)}
               />
             </div>
           </div>
@@ -4418,9 +4545,15 @@ export default function DeepSpaceChatClient({
               onEditQueuedTurn={startQueuedTurnEdit}
               onCancelQueueEdit={cancelQueuedTurnEdit}
               onSaveQueueEdit={saveQueuedTurnEdit}
-              onSubmit={(attachmentFileIds) =>
-                void submitQuery(undefined, undefined, attachmentFileIds)
-              }
+              onSubmit={(attachmentFileIds) => {
+                if (reviewComments.length > 0) {
+                  const combined = formatReviewCommentsPrompt(reviewComments, query);
+                  setReviewComments([]);
+                  void submitQuery(combined, undefined, attachmentFileIds);
+                  return;
+                }
+                void submitQuery(undefined, undefined, attachmentFileIds);
+              }}
               onStop={stopStreaming}
               stopping={isStopping}
               taskProgress={taskProgress}
@@ -4494,6 +4627,24 @@ export default function DeepSpaceChatClient({
               onSteerQueuedTurn={(requestId) => void steerQueuedTurn(requestId)}
               onResumeQueue={() => void resumeQueue()}
               onRetryFailedTurn={(requestId) => void retryFailedTurn(requestId)}
+              resumableCheckpoint={
+                recoveryClaim
+                  ? {
+                      turnNumber: recoveryClaim.turn_number,
+                      roundIndex: recoveryClaim.round_index,
+                      lastTool: recoveryClaim.last_tool,
+                      reason: recoveryClaim.reason,
+                    }
+                  : null
+              }
+              onResumeCheckpoint={handleResumeCheckpoint}
+              onDismissCheckpoint={handleDismissCheckpoint}
+              onOpenHandoff={() => setHandoffModalOpen(true)}
+              reviewComments={reviewComments}
+              onRemoveReviewComment={(id) =>
+                setReviewComments((prev) => prev.filter((item) => item.id !== id))
+              }
+              onClearReviewComments={() => setReviewComments([])}
               changedFiles={changedFiles}
               onOpenFileDiff={openFileDiff}
               availableModels={availableModels}
@@ -4696,6 +4847,8 @@ export default function DeepSpaceChatClient({
         requestedPreview={requestedPreview}
         onVisualBlockChange={handleVisualBlockChange}
         onSaveVisualArtifact={onSaveVisualArtifact}
+        reviewComments={reviewComments}
+        onAddReviewComment={handleAddReviewComment}
       />
 
       {overlayPortalReady && typeof document !== "undefined"
@@ -4913,6 +5066,64 @@ export default function DeepSpaceChatClient({
             document.body,
           )
         : null}
+      {revertTargetMessageId && (activeConversationId ?? state.currentConversationId) ? (
+        <DeepSpaceRevertModal
+          conversationId={(activeConversationId ?? state.currentConversationId)!}
+          messageId={revertTargetMessageId}
+          onClose={() => setRevertTargetMessageId(null)}
+          onReverted={(result, rewound) => {
+            const totalChanged = result.restored_files.length + result.removed_files.length;
+            toast.success(
+              `Time-machine revert applied (${totalChanged} ${totalChanged === 1 ? "file" : "files"} updated${rewound && result.rewound_messages > 0 ? `, ${result.rewound_messages} messages rewound` : ""}).`,
+            );
+            const convId = activeConversationId ?? state.currentConversationId;
+            if (rewound && convId) {
+              void loadConversation(convId);
+            }
+          }}
+          onUndone={(result) => {
+            const totalChanged = result.restored_files.length + result.removed_files.length;
+            toast.success(
+              `Undo revert completed (${totalChanged} ${totalChanged === 1 ? "file" : "files"} restored).`,
+            );
+          }}
+        />
+      ) : null}
+      {handoffModalOpen && (activeConversationId ?? state.currentConversationId) ? (
+        <DeepSpaceHandoffModal
+          conversationId={(activeConversationId ?? state.currentConversationId)!}
+          workspaces={workspaces}
+          activeWorkspaceId={workspace?.id ?? null}
+          defaultSummary={(() => {
+            const recent = state.messages
+              .slice(-4)
+              .map((m) => `${m.role === "user" ? "User" : "DeepSpace"}: ${m.content.slice(0, 160)}`)
+              .join("\n");
+            const filesLine = changedFiles.length
+              ? `\nChanged files: ${changedFiles.map((f) => f.path).join(", ")}`
+              : "";
+            return `${recent}${filesLine}`.trim();
+          })()}
+          onClose={() => setHandoffModalOpen(false)}
+          onCompleted={(result) => {
+            toast.success(
+              `Session handed off to ${result.workspace_name}${result.branch ? ` (${result.branch})` : ""}.`,
+            );
+            void listWorkspaces()
+              .then((catalogue) => setWorkspaces(catalogue.workspaces))
+              .catch(() => undefined);
+            void readConversationWorkspace(result.conversation_id)
+              .then((current) =>
+                setWorkspaceFor({
+                  conversationId: result.conversation_id,
+                  workspace: current.workspace,
+                }),
+              )
+              .catch(() => undefined);
+            void loadConversation(result.conversation_id);
+          }}
+        />
+      ) : null}
     </div>
   );
 }
