@@ -75,7 +75,7 @@ test("keeps NSIS compression syntax valid and disables signing discovery for man
   assert.doesNotMatch(installerScript, /^SetCompress \/auto$/m);
   assert.match(
     packagingWorkflow,
-    /CSC_IDENTITY_AUTO_DISCOVERY: \$\{\{ github\.event_name == 'push' && 'true' \|\| 'false' \}\}/,
+    /CSC_IDENTITY_AUTO_DISCOVERY: \$\{\{ needs\.validate\.outputs\.publish_release == 'true' && 'true' \|\| 'false' \}\}/,
   );
 });
 
