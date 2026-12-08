@@ -162,9 +162,12 @@ to protected `main`.
 For a source-only release after merging to `main`, use the separate **Source
 semantic release** workflow. New source-only and desktop releases share one
 `vMAJOR.MINOR.PATCH` sequence, calculated from the highest reachable tag whose
-major version is greater than zero. The former local `v0.3.0` tag is preserved
-as `archive/v0.3.0`; its commit is now tagged `v1.0.2`. The hosted `v0.3.0`
-release remains unchanged until remote access is available. Run `preview`
+major version is greater than zero. The legacy `v0.3.0` notes are retained in
+the repository as an archived alias for `v1.0.2`. If canonical historical tag
+refs are missing on GitHub, restore them with the main-only **Restore canonical
+historical release tags** workflow; do not push them directly because each
+pushed stable tag starts the desktop installer workflow. This restores tags
+only; it does not backfill historical GitHub Releases or assets. Run `preview`
 first, then `publish` to create the source release with GitHub-generated ZIP
 and tarball, categorized merged-PR notes, and a versioned Markdown changelog.
 PR changelog records are committed on the code PR branch before merge. Publish

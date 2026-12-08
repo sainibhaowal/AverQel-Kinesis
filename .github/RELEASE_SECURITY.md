@@ -14,6 +14,22 @@ commit to be reachable from `main`, checks signing credentials, and verifies
 the build and release assets. Repository rules should still restrict creation
 of release tags to authorized maintainers.
 
+## Restoring canonical historical release tags
+
+If the canonical `v1.0.0`, `v1.0.1`, and `v1.0.2` refs are missing from GitHub,
+run **Actions → Restore canonical historical release tags** from protected
+`main`. The workflow is limited to those three reviewed tag-to-commit mappings,
+checks that every target is reachable from `main`, and refuses to replace a
+tag that points elsewhere. It creates annotated refs with `GITHUB_TOKEN`, so
+the historical tag creation does not start the desktop installer workflow or
+create GitHub Releases/assets. Do not push these historical tags directly:
+that would trigger desktop release builds for the old versions.
+
+After the workflow succeeds, run **Actions → Source semantic release** in
+`preview` mode. With the canonical tags available, the expected next version is
+`v1.0.3` and the previous tag is `v1.0.2`. Review that run before choosing
+`publish`.
+
 Pull requests use `.github/workflows/ci.yml` instead. The required `CI Passed`
 check covers source quality, dependency audits, backend and frontend tests,
 loopback browser E2E, Electron shell tests, and a Linux packaged-backend smoke
@@ -28,9 +44,8 @@ release** with the `main` branch selected. Source-only and desktop releases
 share one `vMAJOR.MINOR.PATCH` sequence. `preview` selects the highest reachable
 nonzero-major tag to calculate the next patch version, then checks for
 release-worthy Conventional Commits since the chronologically latest release
-tag for the release notes. The former local `v0.3.0` tag is preserved as
-`archive/v0.3.0`; its commit is now tagged `v1.0.2`. The hosted `v0.3.0`
-release remains unchanged until remote access is available. `feat:`, `fix:`,
+tag for the release notes. The legacy `v0.3.0` notes are retained in the
+repository as an archived alias for `v1.0.2`. `feat:`, `fix:`,
 `perf:`, `revert:`, `security:`, `remove:`, `deprecate:`, and breaking changes
 increment the patch; docs-only and maintenance-only changes produce no
 release. `publish` creates a source-only GitHub Release using an annotated next

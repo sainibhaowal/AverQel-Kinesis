@@ -104,9 +104,11 @@ For a source-only release, run **Actions → Source semantic release** on
 `main`: preview the next shared version, then publish it after merge. New
 source-only and desktop releases continue the same `vMAJOR.MINOR.PATCH`
 sequence from the highest existing stable tag with a major version of 1 or
-greater. The old local `v0.3.0` tag is preserved as `archive/v0.3.0`; its
-release commit is now canonically tagged `v1.0.2`. The hosted release still
-uses the `v0.3.0` name until the remote tag can be synchronized.
+greater. The legacy `v0.3.0` notes are retained as an archived alias for
+`v1.0.2`. If canonical historical tag refs are missing, use the main-only
+**Restore canonical historical release tags** workflow; do not push those tags
+directly because that starts old desktop installer builds. This restores refs,
+not historical GitHub Releases or assets.
 Source-only releases provide categorized notes, GitHub-generated source ZIP
 and tarball archives, and a downloadable version-specific Markdown changelog
 without desktop installers. Publishing also opens a changelog pull request

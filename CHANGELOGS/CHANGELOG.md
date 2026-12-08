@@ -14,8 +14,9 @@ pull request that adds `vX.Y.Z.md` here and updates this index. Merge that
 generated PR for the versioned changelog to appear on `main`.
 
 Source-only and desktop releases share one version sequence. The canonical
-local release tags now run `v1.0.0 → v1.0.1 → v1.0.2`. The old `v0.3.0` name
-is retained as the local archive ref `archive/v0.3.0`.
+release sequence is `v1.0.0 → v1.0.1 → v1.0.2`. The old `v0.3.0` notes remain
+as an archived alias for `v1.0.2`; use the main-only tag restoration workflow
+if the corresponding canonical refs are missing from GitHub.
 
 ## Unreleased
 
@@ -80,8 +81,6 @@ source release versions and their notes are listed on the
 
 ## Archived version alias
 
-The former `v0.3.0` local tag is preserved as [`archive/v0.3.0`](v0.3.0.md)
-and points to the same commit as `v1.0.2`. The next version is `v1.0.3`.
-
-The hosted release still has the old `v0.3.0` name; remote Git access was
-unavailable, so its ref and release assets were not changed.
+The former `v0.3.0` release notes are preserved as [`v0.3.0.md`](v0.3.0.md)
+and describe the same source snapshot as `v1.0.2`. The next version after the
+canonical tags are available is `v1.0.3`.
