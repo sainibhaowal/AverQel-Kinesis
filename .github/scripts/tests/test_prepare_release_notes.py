@@ -5,7 +5,6 @@ from pathlib import Path
 import tempfile
 import unittest
 
-
 SCRIPT = Path(__file__).parents[1] / "prepare-release-notes.py"
 SPEC = importlib.util.spec_from_file_location("prepare_release_notes", SCRIPT)
 assert SPEC and SPEC.loader
@@ -133,7 +132,10 @@ https://github.com/acme/app/compare/v1.1.0...v1.2.0
             )
             self.assertLess(content.index("[v1.0.3]"), content.index("[v1.0.2]"))
             self.assertIn("## Archived version alias", content)
-            self.assertIn("The hosted release still has the old `v0.3.0` name", content)
+            self.assertIn(
+                "The former `v0.3.0` release notes are preserved as [`v0.3.0.md`]",
+                content,
+            )
 
     def test_release_body_uses_github_category_headings_once(self):
         _markdown, body, _summary = module.build_notes(
