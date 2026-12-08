@@ -16,6 +16,7 @@ from typing import Any
 
 from app.core.averqel_home import get_averqel_home
 from app.deepspace.cli.client import DeepSpaceApiClient, DeepSpaceApiError
+from app.deepspace.cli.terminal_render import render_markdown_for_terminal
 
 SLASH_COMMANDS: tuple[tuple[str, str], ...] = (
     ("/help", "Show all slash commands and shortcuts"),
@@ -29,6 +30,7 @@ SLASH_COMMANDS: tuple[tuple[str, str], ...] = (
     ("/approve", "Approve pending tool execution"),
     ("/deny", "Deny pending tool execution"),
     ("/stop", "Cancel the currently streaming turn"),
+    ("/btw", "Ask an ephemeral side question without polluting main history"),
     ("/clear", "Clear terminal transcript view"),
     ("/quit", "Exit DeepSpace TUI"),
 )
@@ -414,6 +416,27 @@ class DeepSpaceTuiController:
             self._start_turn_thread("", resume_approval_id=approval_id, approval_decision="denied")
             return None
 
+        if cmd == "/btw":
+            if not arg:
+                self.append_line("\nUsage: /btw <side question>")
+                return None
+            if not self.conversation_id:
+                try:
+                    self._ensure_conversation_for_workspace()
+                except DeepSpaceApiError as exc:
+                    self.append_line(f"\n✖ Could not initialize session: {exc.message}")
+                    return None
+            if not self.conversation_id:
+                return None
+            try:
+                res = self.client.ask_btw(self.conversation_id, question=arg)
+                answer = render_markdown_for_terminal(str(res.get("answer") or ""))
+                self.append_line(f"\n[BTW] {arg}")
+                self.append_line(f"[BTW ANSWER] {answer or '(no answer)'}")
+            except DeepSpaceApiError as exc:
+                self.append_line(f"\n✖ BTW failed: {exc.message}")
+            return None
+
         self.append_line(f"\nUnknown command '{cmd}'. Type /help for commands.")
         return None
 
@@ -466,7 +489,8 @@ class DeepSpaceTuiController:
                     elif event == "replace":
                         rep = data.get("content")
                         if isinstance(rep, str):
-                            self.transcript_lines[assistant_line_idx] = f"[DEEPSPACE] {rep}"
+                            rendered = render_markdown_for_terminal(rep)
+                            self.transcript_lines[assistant_line_idx] = f"[DEEPSPACE] {rendered}"
                             self._notify()
                     elif event == "tool_start":
                         tool = data.get("tool_name") or data.get("name") or "tool"
@@ -484,7 +508,15 @@ class DeepSpaceTuiController:
                         msg = data.get("message") or "Turn failed"
                         self.append_line(f"\n✖ Error: {msg}")
                     elif event == "done":
-                        pass
+                        raw_line = self.transcript_lines[assistant_line_idx]
+                        if raw_line.startswith("[DEEPSPACE] "):
+                            body = raw_line[len("[DEEPSPACE] ") :]
+                            rendered = render_markdown_for_terminal(body)
+                            if rendered != body:
+                                self.transcript_lines[assistant_line_idx] = (
+                                    f"[DEEPSPACE] {rendered}"
+                                )
+                                self._notify()
             except DeepSpaceApiError as exc:
                 self.append_line(f"\n✖ {exc.message}")
             finally:

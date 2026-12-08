@@ -1515,6 +1515,16 @@ export default function DeepSpaceComposer({
       return;
     }
     const trimmed = query.trim();
+    if (ready.length === 0 && /^\/btw(?:\s|$)/i.test(trimmed)) {
+      window.dispatchEvent(
+        new CustomEvent("deepspace:btw-open", {
+          detail: { question: trimmed.slice(4).trim() },
+        }),
+      );
+      onQueryChange("");
+      focusComposer();
+      return;
+    }
     if (
       conversationId &&
       ready.length === 0 &&
@@ -4094,6 +4104,13 @@ export default function DeepSpaceComposer({
         }}
         onExecute={async (command) => {
           setSlashMenuOpen(false);
+          if (command === "btw") {
+            onQueryChange("");
+            window.dispatchEvent(
+              new CustomEvent("deepspace:btw-open", { detail: { question: "" } }),
+            );
+            return;
+          }
           if (command === "plan") {
             onQueryChange("");
             onPlanModeChange?.(!planModeActive);

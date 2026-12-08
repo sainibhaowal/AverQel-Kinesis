@@ -6,6 +6,7 @@
  */
 
 export const ASK_DEEPSPACE_EVENT = "deepspace:ask-selection";
+export const BTW_DEEPSPACE_EVENT = "deepspace:btw-selection";
 export const COMPOSER_MAX_LENGTH = 4_000;
 export const MAX_SELECTION_LENGTH = 12_000;
 export const DEEPSPACE_SELECTION_SURFACE = "[data-deepspace-selection-surface]";

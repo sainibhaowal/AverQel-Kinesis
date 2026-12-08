@@ -46,6 +46,7 @@ from app.deepspace.services.tools.instructions import INSTRUCTIONS_TOOLS
 from app.deepspace.services.tools.job_output import JOB_OUTPUT_TOOLS
 from app.deepspace.services.tools.jobs import JOBS_TOOLS
 from app.deepspace.services.tools.lsp import LSP_TOOLS
+from app.deepspace.services.tools.machine import MACHINE_TOOLS
 from app.deepspace.services.tools.manage import MANAGE_TOOLS
 from app.deepspace.services.tools.mcp_resource import MCP_RESOURCE_TOOLS
 from app.deepspace.services.tools.media_gen import MEDIA_GEN_TOOLS
@@ -151,6 +152,7 @@ NATIVE_TOOL_SPECS: list[NativeToolSpec] = [
     *BROWSER_AUTOMATION_TOOLS,
     *COMPUTER_USE_TOOLS,
     *DESKTOP_OS_TOOLS,
+    *MACHINE_TOOLS,
     # Migrated from chat_service.py - unified registry
     ASK_USER_QUESTION_TOOL,
     *TODO_TOOLS,

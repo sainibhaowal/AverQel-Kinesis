@@ -26,12 +26,16 @@ flowchart LR
 From any project folder (with the Kinesis backend running):
 
 ```bash
-# Launch in the current directory:
+# Launch in the current directory (full-screen TUI):
 PYTHONPATH="/path/to/AvrQel KineSis/backend" python3 -m app.deepspace.cli
 
-# Or target a specific directory:
-PYTHONPATH="/path/to/AvrQel KineSis/backend" python3 -m app.deepspace.cli tui /path/to/project
+# Launch in inline scrollback mini mode (no alternate-screen takeover):
+PYTHONPATH="/path/to/AvrQel KineSis/backend" python3 -m app.deepspace.cli mini /path/to/project
+# or:
+PYTHONPATH="/path/to/AvrQel KineSis/backend" python3 -m app.deepspace.cli tui --mini /path/to/project
 ```
+
+Both full-screen TUI and inline `mini` mode automatically render ````mermaid```` diagram blocks into Unicode box-and-arrow diagrams and LaTeX math (`$...$`, `$$...$$`, `\(...\)`, `\[...\]`) into Unicode mathematical notation via `app/deepspace/cli/terminal_render.py`.
 
 Optional environment variables:
 - `AKS_API_URL`: Backend URL (defaults to `http://127.0.0.1:8000`)
@@ -51,6 +55,7 @@ Optional environment variables:
 | `/resume` / `Ctrl+R` | Resume an interrupted turn from its crash-recovery checkpoint |
 | `/approve` / `/deny` | Approve or deny a pending tool execution request |
 | `/stop` / `Esc` | Cancel the currently streaming turn |
+| `/btw <question>` | Ask an ephemeral side question without polluting main history |
 | `/clear` | Clear the local terminal transcript view |
 | `/quit` / `Ctrl+C` | Exit the DeepSpace TUI |
 
@@ -60,9 +65,9 @@ Optional environment variables:
 
 ```bash
 cd backend
-pytest -n 0 -m unit_no_db tests/unit/test_deepspace_tui.py tests/unit/test_deepspace_cli.py tests/unit/test_deepspace_cli_main.py
-ruff check app/deepspace/cli/client.py app/deepspace/cli/main.py app/deepspace/cli/tui.py tests/unit/test_deepspace_tui.py
-mypy --follow-imports=silent app/deepspace/cli/client.py app/deepspace/cli/main.py app/deepspace/cli/tui.py
+pytest -n 0 -m unit_no_db tests/unit/test_deepspace_tui.py tests/unit/test_deepspace_cli.py tests/unit/test_deepspace_cli_main.py tests/unit/test_deepspace_terminal_render_and_mini.py
+ruff check app/deepspace/cli/client.py app/deepspace/cli/main.py app/deepspace/cli/tui.py app/deepspace/cli/mini.py app/deepspace/cli/terminal_render.py tests/unit/test_deepspace_tui.py tests/unit/test_deepspace_terminal_render_and_mini.py
+mypy --follow-imports=silent app/deepspace/cli/client.py app/deepspace/cli/main.py app/deepspace/cli/tui.py app/deepspace/cli/mini.py app/deepspace/cli/terminal_render.py
 ```
 
 ### 2. End-to-End Live Verification (Terminal + Desktop/Web History Sync)

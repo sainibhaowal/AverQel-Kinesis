@@ -134,6 +134,28 @@ class ReleaseLabelTests(unittest.TestCase):
             finally:
                 os.chdir(original_cwd)
 
+    def test_reconcile_labels_warns_gracefully_on_403_readonly_token(self) -> None:
+        from unittest.mock import patch
+
+        def fake_api(url: str, token: str, method: str = "GET", payload=None):
+            if method == "GET":
+                return [{"name": "release:documentation"}]
+            raise RuntimeError(
+                f"GitHub API {method} {url} failed with 403: Resource not accessible by integration"
+            )
+
+        with patch.object(module, "api_request", side_effect=fake_api):
+            result = module.reconcile_labels(
+                repository="owner/repo",
+                token="tok",
+                api_url="https://api.github.com",
+                number=17,
+                title="docs(changelog): backfill PR entries",
+                body="",
+                current_labels=[],
+            )
+        self.assertEqual(result, ["release:documentation"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -2,7 +2,11 @@
 
 import { AverQelLoader } from "@/app/components/ui/AverQelLoading";
 
-import ExcelJS from "exceljs";
+import type ExcelJS from "exceljs";
+// Use ExcelJS's bundled browser build so client-side previews do not pull its
+// Node archive reader and optional AWS S3 dependency into Next's SSR graph.
+// @ts-expect-error ExcelJS does not publish a declaration for its browser bundle.
+import ExcelJSBrowser from "exceljs/dist/exceljs.min.js";
 import {
   Archive,
   ChevronLeft,
@@ -338,7 +342,7 @@ function SpreadsheetTable({ value, previewUrl }: { value: string; previewUrl?: s
           if (!cancelled) setRows([]);
           return;
         }
-        const workbook = new ExcelJS.Workbook();
+        const workbook = new ExcelJSBrowser.Workbook();
         // ExcelJS accepts ArrayBuffer/Uint8Array in the browser; its bundled
         // declaration currently exposes the Node Buffer overload only.
         await workbook.xlsx.load(buffer as unknown as Parameters<typeof workbook.xlsx.load>[0]);

@@ -13,6 +13,7 @@ import {
   Bot,
   Database,
   History,
+  MessageSquareDashed,
   RefreshCw,
   FolderOpen,
   CalendarClock,
@@ -33,6 +34,8 @@ import { fetchWithAuth } from "@/lib/api";
 import type { Transition } from "framer-motion";
 import type { StructuredBlock } from "../_lib/deepspace-stream";
 
+import BtwSidePanel from "@/app/components/ui/BtwSidePanel";
+import { BTW_DEEPSPACE_EVENT } from "../_lib/ask-selection";
 import DeepSpaceChatClient from "./DeepSpaceChatClient";
 import DeepSpaceSelectionTooltip from "./DeepSpaceSelectionTooltip";
 import type {
@@ -336,6 +339,40 @@ export default function DeepSpacePageClient() {
   const agentPreviewBaseContentRef = useRef<string | null>(null);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const [isSidePanelOpen, setIsSidePanelOpen] = useState(false);
+  const [btwOpen, setBtwOpen] = useState(false);
+  const [btwSelectedText, setBtwSelectedText] = useState<string | null>(null);
+  const [btwInitialQuestion, setBtwInitialQuestion] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onSelectionBtw = (event: Event) => {
+      const detail = (event as CustomEvent<{ text?: string }>).detail;
+      if (detail?.text) {
+        setBtwSelectedText(detail.text);
+      }
+      setBtwOpen(true);
+    };
+    const onSlashBtw = (event: Event) => {
+      const detail = (event as CustomEvent<{ question?: string }>).detail;
+      if (detail?.question) {
+        setBtwInitialQuestion(detail.question);
+      }
+      setBtwOpen(true);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === "b") {
+        event.preventDefault();
+        setBtwOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener(BTW_DEEPSPACE_EVENT, onSelectionBtw);
+    window.addEventListener("deepspace:btw-open", onSlashBtw);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener(BTW_DEEPSPACE_EVENT, onSelectionBtw);
+      window.removeEventListener("deepspace:btw-open", onSlashBtw);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
   const [isSplitView, setIsSplitView] = useState(false);
   const [splitWorkspacePanel, setSplitWorkspacePanel] = useState<SplitWorkspacePanel>("notes");
   const [serviceWarnings, setServiceWarnings] = useState<string[]>([]);
@@ -1044,6 +1081,13 @@ export default function DeepSpacePageClient() {
                   icon={<PanelRight size={16} />}
                   onClick={() => setIsSidePanelOpen(!isSidePanelOpen)}
                 />
+                <IconTooltipButton
+                  label="BTW side question"
+                  active={btwOpen}
+                  icon={<MessageSquareDashed size={16} />}
+                  onClick={() => setBtwOpen((prev) => !prev)}
+                  shortcut={["Ctrl", "Shift", "B"]}
+                />
               </div>,
               portalTarget,
             );
@@ -1237,6 +1281,19 @@ export default function DeepSpacePageClient() {
         </div>
       </div>
       <DeepSpaceSelectionTooltip />
+      <BtwSidePanel
+        isOpen={btwOpen}
+        onClose={() => setBtwOpen(false)}
+        conversationId={activeNote?.id ?? null}
+        endpoint={
+          activeNote?.id ? `/deepspace/chats/${encodeURIComponent(activeNote.id)}/btw` : null
+        }
+        surfaceLabel="DeepSpace"
+        selectedText={btwSelectedText}
+        onClearSelectedText={() => setBtwSelectedText(null)}
+        initialQuestion={btwInitialQuestion}
+        onConsumeInitialQuestion={() => setBtwInitialQuestion(null)}
+      />
     </div>
   );
 }

@@ -23,6 +23,12 @@ interface DeepSpaceSlashMenuProps {
 
 const BUILTIN_COMMANDS: SlashCommand[] = [
   {
+    name: "btw",
+    description: "Ask an ephemeral side question without polluting main chat",
+    usage: "/btw <question>",
+    aliases: [],
+  },
+  {
     name: "compact",
     description: "Trigger context compaction",
     usage: "/compact [--llm|--llm=true|-l]",

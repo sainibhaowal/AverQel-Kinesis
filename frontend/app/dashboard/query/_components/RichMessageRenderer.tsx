@@ -83,6 +83,9 @@ function RichMessageRenderer({
         <QuoteSelectionLayer
           enabled={showWorkflowMeta && !isStreaming && Boolean(onQuoteSelect)}
           onQuote={onQuoteSelect}
+          onBtw={(text) => {
+            window.dispatchEvent(new CustomEvent("query:btw-selection", { detail: { text } }));
+          }}
         >
           <MarkdownRenderer
             content={readableContent}
