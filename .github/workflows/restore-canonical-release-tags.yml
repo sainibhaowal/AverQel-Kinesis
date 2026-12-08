@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: restore-canonical-release-tags
@@ -26,7 +26,7 @@ jobs:
 
       - name: Create only the verified canonical tags
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.CANONICAL_TAG_RESTORE_TOKEN }}
           GITHUB_REF: ${{ github.ref }}
           GITHUB_REPOSITORY: ${{ github.repository }}
         run: python3 .github/scripts/restore-canonical-release-tags.py

@@ -166,9 +166,17 @@ major version is greater than zero. The legacy `v0.3.0` notes are retained in
 the repository as an archived alias for `v1.0.2`. If canonical historical tag
 refs are missing on GitHub, restore them with the main-only **Restore canonical
 historical release tags** workflow; do not push them directly because each
-pushed stable tag starts the desktop installer workflow. This restores tags
-only; it does not backfill historical GitHub Releases or assets. Run `preview`
-first, then `publish` to create the source release with GitHub-generated ZIP
+pushed stable tag can start the desktop installer workflow. Before running it,
+create the repository secret `CANONICAL_TAG_RESTORE_TOKEN` using a fine-grained
+token limited to this repository with **Contents: read and write**, **Workflows:
+write**, and **Actions: read and write**. The workflow checks the three reviewed
+commit targets, temporarily disables only **Desktop build and release** while
+creating missing refs, and restores that workflow afterward. It refuses to
+replace a mismatched tag and is safe to retry after a partial run. If a run is
+cancelled during cleanup or cannot re-enable the desktop workflow, re-enable
+**Desktop build and release** in the Actions UI before retrying. This restores
+tags only; it does not backfill historical GitHub Releases or assets. Run
+`preview` first, then `publish` to create the source release with GitHub-generated ZIP
 and tarball, categorized merged-PR notes, and a versioned Markdown changelog.
 PR changelog records are committed on the code PR branch before merge. Publish
 also opens a protected-branch changelog PR containing `CHANGELOGS/vX.Y.Z.md`
