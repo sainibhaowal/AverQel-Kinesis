@@ -80,6 +80,7 @@ https://github.com/acme/app/compare/v1.1.0...v1.2.0
             index = Path(directory) / "CHANGELOG.md"
             index.write_text(
                 "# Changelog\n\n## Unreleased\n\n### Fixed\n\n- Fix a bug.\n\n## Published versions\n\n"
+                "Future versions are added to this historical index.\n\n"
                 "| Version | Release | Released | Summary |\n| --- | --- | --- | --- |\n"
                 "| [v1.0.2](v1.0.2.md) | Source only | 2026-12-04 | Baseline. |\n\nRelease details.\n",
                 encoding="utf-8",
@@ -102,8 +103,37 @@ https://github.com/acme/app/compare/v1.1.0...v1.2.0
             self.assertLess(content.index("[v1.0.3]"), content.index("[v1.0.2]"))
             self.assertEqual(content.count("[v1.0.3]"), 1)
             self.assertIn("| Source only | 2026-12-05 |", content)
+            self.assertIn(
+                "Future versions are added to this historical index.\n\n| Version |",
+                content,
+            )
             self.assertIn("Release details.", content)
             self.assertIn("## Unreleased\n\n## Published versions", content)
+
+    def test_index_update_handles_the_repository_published_versions_preamble(self):
+        source_index = Path(__file__).parents[3] / "CHANGELOGS" / "CHANGELOG.md"
+        original = source_index.read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as directory:
+            index = Path(directory) / "CHANGELOG.md"
+            index.write_text(original, encoding="utf-8")
+
+            module.update_index(
+                index,
+                "v1.0.3",
+                "2026-12-08",
+                "1 merged PR across 1 change category.",
+                "source",
+            )
+
+            content = index.read_text(encoding="utf-8")
+            self.assertIn(
+                "Future\nsource release versions and their notes are listed on the\n"
+                "[GitHub Releases page]",
+                content,
+            )
+            self.assertLess(content.index("[v1.0.3]"), content.index("[v1.0.2]"))
+            self.assertIn("## Archived version alias", content)
+            self.assertIn("The hosted release still has the old `v0.3.0` name", content)
 
     def test_release_body_uses_github_category_headings_once(self):
         _markdown, body, _summary = module.build_notes(

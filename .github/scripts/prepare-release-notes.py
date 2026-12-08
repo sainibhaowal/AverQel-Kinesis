@@ -166,14 +166,46 @@ def update_index(
         )
     before, remainder = content.split(marker, 1)
     lines = remainder.splitlines()
-    if (
-        len(lines) < 2
-        or not lines[0].startswith("| Version |")
-        or not lines[1].startswith("| ---")
+    section_end = next(
+        (index for index, line in enumerate(lines) if line.startswith("## ")),
+        len(lines),
+    )
+    section_lines = lines[:section_end]
+
+    def table_cells(line: str) -> list[str]:
+        return [cell.strip() for cell in line.strip().strip("|").split("|")]
+
+    header_indices = [
+        index
+        for index, line in enumerate(section_lines)
+        if len(table_cells(line)) >= 2 and table_cells(line)[0] == "Version"
+    ]
+    if len(header_indices) != 1:
+        raise ValueError("Published versions table has an unsupported format")
+
+    header_index = header_indices[0]
+    if header_index + 1 >= len(lines):
+        raise ValueError("Published versions table has an unsupported format")
+    header = lines[header_index]
+    separator = lines[header_index + 1]
+    header_cells = table_cells(header)
+    separator_cells = table_cells(separator)
+    if len(header_cells) != len(separator_cells) or not all(
+        re.fullmatch(r":?-{3,}:?", cell) for cell in separator_cells
     ):
         raise ValueError("Published versions table has an unsupported format")
-    rows = [line for line in lines[2:] if re.match(r"^\| \[v[^]]+\]", line)]
+
+    table_end = header_index + 2
+    while table_end < section_end and lines[table_end].lstrip().startswith("|"):
+        table_end += 1
+    table_body = lines[header_index + 2 : table_end]
+    rows = [line for line in table_body if re.match(r"^\s*\|\s*\[v[^]]+\]", line)]
     rows = [row for row in rows if not row.startswith(f"| [{tag}]")]
+    other_rows = [
+        line
+        for line in table_body
+        if not re.match(r"^\s*\|\s*\[v[^]]+\]", line)
+    ]
     release_type = "Source only" if channel == "source" else "Desktop"
     rows.append(f"| [{tag}]({tag}.md) | {release_type} | {release_date} | {summary} |")
 
@@ -184,8 +216,16 @@ def update_index(
         return tuple(map(int, match.groups()))  # type: ignore[return-value]
 
     rows.sort(key=version_key, reverse=True)
-    tail = [line for line in lines[2:] if not re.match(r"^\| \[v[^]]+\]", line)]
-    rendered = "\n".join([lines[0], lines[1], *rows, *tail]).rstrip() + "\n"
+    rendered = "\n".join(
+        [
+            *lines[:header_index],
+            header,
+            separator,
+            *rows,
+            *other_rows,
+            *lines[table_end:],
+        ]
+    ).rstrip() + "\n"
     index_path.write_text(before + marker + rendered, encoding="utf-8")
 
 
