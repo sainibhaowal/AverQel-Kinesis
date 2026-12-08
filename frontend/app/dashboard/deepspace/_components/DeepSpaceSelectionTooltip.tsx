@@ -2,11 +2,13 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Sparkles } from "lucide-react";
+import { MessageSquareDashed, Sparkles } from "lucide-react";
 
 import {
+  BTW_DEEPSPACE_EVENT,
   DEEPSPACE_SELECTION_SURFACE,
   dispatchAskDeepSeek,
+  normalizeSelectionText,
   readAskSelection,
   selectionIsInSurface,
   type SelectionSnapshot,
@@ -128,7 +130,7 @@ export default function DeepSpaceSelectionTooltip() {
         top: `${top}px`,
         transform: placeBelow ? "translate(-50%, 0)" : "translate(-50%, -100%)",
       }}
-      className="fixed z-[1200]"
+      className="fixed z-[1200] flex items-center gap-1.5"
     >
       <button
         type="button"
@@ -145,6 +147,25 @@ export default function DeepSpaceSelectionTooltip() {
       >
         <Sparkles size={13} aria-hidden="true" />
         Ask DeepSeek
+      </button>
+      <button
+        type="button"
+        aria-label="Ask BTW side question about the selected text"
+        className="border-border bg-surface-0/95 text-foreground hover:bg-surface-1 inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-semibold whitespace-nowrap shadow-xl backdrop-blur-md transition-colors"
+        onPointerDown={(event) => event.preventDefault()}
+        onClick={() => {
+          const text = normalizeSelectionText(snapshot.text);
+          if (text) {
+            window.dispatchEvent(
+              new CustomEvent(BTW_DEEPSPACE_EVENT, { detail: { text, source: "tooltip" } }),
+            );
+          }
+          window.getSelection()?.removeAllRanges();
+          clear();
+        }}
+      >
+        <MessageSquareDashed size={13} aria-hidden="true" />
+        Ask BTW
       </button>
     </div>,
     document.body,

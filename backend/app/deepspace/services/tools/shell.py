@@ -755,6 +755,31 @@ async def _run_shell(
     refusal = _permission_decision(context, command)
     if refusal is not None:
         return refusal
+    raw_cwd = arguments.get("cwd")
+    if isinstance(raw_cwd, str) and raw_cwd.strip():
+        from app.deepspace.services.machine_router import (
+            MachineResolutionError,
+            parse_machine_path,
+            remote_shell_run,
+        )
+
+        try:
+            machine_target = parse_machine_path(raw_cwd)
+            if machine_target is not None:
+                req_timeout = arguments.get("timeout_seconds")
+                timeout_s = int(
+                    req_timeout
+                    if req_timeout is not None
+                    else getattr(context.settings, "deepspace_shell_timeout_seconds", 120)
+                )
+                return await remote_shell_run(
+                    machine_target,
+                    command,
+                    context,
+                    timeout_seconds=timeout_s,
+                )
+        except MachineResolutionError as exc:
+            return {"status": "error", "message": str(exc)}
     try:
         workspace, cwd, relative_cwd = _working_directory(context, arguments.get("cwd"))
     except WorkspacePathError as exc:

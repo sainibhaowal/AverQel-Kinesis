@@ -134,27 +134,42 @@ def reconcile_labels(
     base = f"{api_url}/repos/{repository}"
     existing = api_request(f"{base}/labels?per_page=100", token) or []
     names = {label["name"] for label in existing}
-    for name in set(desired) | set(LABELS):
-        if name in names:
-            continue
-        color, description = LABELS[name]
-        api_request(
-            f"{base}/labels",
-            token,
-            "POST",
-            {"name": name, "color": color, "description": description},
-        )
-
-    for old in current_labels:
-        if (
-            old.startswith(MANAGED_PREFIX)
-            and old not in desired
-            and old != "release:highlight"
-        ):
+    try:
+        for name in set(desired) | set(LABELS):
+            if name in names:
+                continue
+            color, description = LABELS[name]
             api_request(
-                f"{base}/issues/{number}/labels/{quote(old, safe='')}", token, "DELETE"
+                f"{base}/labels",
+                token,
+                "POST",
+                {"name": name, "color": color, "description": description},
             )
-    api_request(f"{base}/issues/{number}/labels", token, "POST", {"labels": desired})
+
+        for old in current_labels:
+            if (
+                old.startswith(MANAGED_PREFIX)
+                and old not in desired
+                and old != "release:highlight"
+            ):
+                api_request(
+                    f"{base}/issues/{number}/labels/{quote(old, safe='')}",
+                    token,
+                    "DELETE",
+                )
+        api_request(
+            f"{base}/issues/{number}/labels", token, "POST", {"labels": desired}
+        )
+    except RuntimeError as exc:
+        if "failed with 403:" in str(exc):
+            print(
+                f"::warning::Could not update labels on PR #{number} (403 read-only GITHUB_TOKEN). "
+                "Enable 'Read and write permissions' in Settings -> Actions -> General -> Workflow permissions "
+                "for in-repo PRs.",
+                file=sys.stderr,
+            )
+            return desired
+        raise
     return desired
 
 

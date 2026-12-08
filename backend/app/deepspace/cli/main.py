@@ -47,12 +47,21 @@ def main(argv: list[str] | None = None) -> int:
     except SystemExit as exc:
         return _exit_code(exc)
 
-    # Handle TUI launch (explicit `tui` subcommand or no subcommand)
+    # Handle TUI / Mini launch (explicit `tui`/`mini` subcommand or no subcommand)
     command_name = getattr(args, "command", None)
     if command_name is None or str(command_name) == "tui":
+        if bool(getattr(args, "mini", False)):
+            from app.deepspace.cli.mini import run_deepspace_mini
+
+            return run_deepspace_mini(target_path=getattr(args, "path", None))
         from app.deepspace.cli.tui import run_deepspace_tui
 
         return run_deepspace_tui(target_path=getattr(args, "path", None))
+
+    if str(command_name) == "mini":
+        from app.deepspace.cli.mini import run_deepspace_mini
+
+        return run_deepspace_mini(target_path=getattr(args, "path", None))
 
     # Handle serve-stdio separately (long-running server)
     if str(command_name) == "serve-stdio":
@@ -133,6 +142,32 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Optional workspace directory path (defaults to current directory).",
     )
+    tui.add_argument(
+        "--mini",
+        action="store_true",
+        help="Run in inline scrollback mini mode instead of full-screen alternate screen.",
+    )
+
+    mini = _command("mini", "Launch DeepSpace in inline scrollback mini mode.")
+    mini.add_argument(
+        "path",
+        nargs="?",
+        default=None,
+        help="Optional workspace directory path (defaults to current directory).",
+    )
+
+    pair = _command("pair", "Issue or consume a one-time server pairing code.")
+    pair.add_argument("action", choices=["issue", "consume"], help="Pairing action.")
+    pair.add_argument("--code", default=None, help="One-time pairing code (for consume).")
+    pair.add_argument("--name", default=None, help="Machine name (for consume).")
+    pair.add_argument("--tunnel-url", default=None, help="Optional remote tunnel URL.")
+
+    machine = _command("machine", "Manage paired remote machines.")
+    machine.add_argument("action", choices=["list", "add", "remove"], help="Machine action.")
+    machine.add_argument("--name", default=None, help="Machine name (for add/remove).")
+    machine.add_argument("--tunnel-url", default=None, help="Tunnel URL (for add).")
+    machine.add_argument("--token", default=None, help="Optional machine bearer token (for add).")
+    machine.add_argument("target", nargs="?", default=None, help="Machine name or ID (for remove).")
 
     serve = _command("serve-stdio", "Run the stdio JSON-RPC server for SDK clients.")
     serve.add_argument("--debug", action="store_true", help="Enable debug logging")
@@ -219,6 +254,36 @@ def _dispatch(args: argparse.Namespace, client: DeepSpaceApiClient) -> dict[str,
         return client.list_terminals(str(args.conversation_id))
     if command == "plan":
         return client.list_plans(str(args.conversation_id))
+    if command == "pair":
+        if str(args.action) == "issue":
+            return client.issue_pairing_code(tunnel_url=getattr(args, "tunnel_url", None))
+        code = str(getattr(args, "code", None) or "").strip()
+        name = str(getattr(args, "name", None) or "").strip()
+        if not code or not name:
+            raise DeepSpaceApiError("pair consume requires --code and --name.")
+        return client.consume_pairing_code(
+            code=code,
+            name=name,
+            tunnel_url=getattr(args, "tunnel_url", None),
+        )
+    if command == "machine":
+        action = str(args.action)
+        if action == "list":
+            return client.list_machines()
+        if action == "add":
+            name = str(getattr(args, "name", None) or "").strip()
+            tunnel_url = str(getattr(args, "tunnel_url", None) or "").strip()
+            if not name or not tunnel_url:
+                raise DeepSpaceApiError("machine add requires --name and --tunnel-url.")
+            return client.add_machine(
+                name=name,
+                tunnel_url=tunnel_url,
+                token=getattr(args, "token", None),
+            )
+        target = str(getattr(args, "target", None) or getattr(args, "name", None) or "").strip()
+        if not target:
+            raise DeepSpaceApiError("machine remove requires a target machine name or ID.")
+        return client.remove_machine(target)
     raise ValueError(f"Unknown command: {command}")
 
 
@@ -253,6 +318,19 @@ def _render(command: str, payload: dict[str, Any]) -> str:
         return _render_terminals(payload)
     if command == "plan":
         return _render_plan(payload)
+    if command == "pair":
+        return json.dumps(payload, indent=2, ensure_ascii=False, default=str)
+    if command == "machine":
+        machines = payload.get("machines")
+        if isinstance(machines, list):
+            if not machines:
+                return "No paired machines."
+            return "\n".join(
+                f"{m.get('name', '?')}  {m.get('tunnel_url') or '(no tunnel)'}  [{m.get('id', '')}]"
+                for m in machines
+                if isinstance(m, dict)
+            )
+        return json.dumps(payload, indent=2, ensure_ascii=False, default=str)
     raise ValueError(f"Unknown command: {command}")
 
 

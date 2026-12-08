@@ -20,6 +20,7 @@ import {
   Sparkles,
   Brain,
   Hash,
+  MessageSquareDashed,
   PanelRight,
 } from "lucide-react";
 import Link from "next/link";
@@ -29,6 +30,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "framer-motion";
 
 import ChatSidebar from "@/app/components/dashboard/ChatSidebar";
+import BtwSidePanel from "@/app/components/ui/BtwSidePanel";
 import PDFPreviewModal from "@/app/dashboard/query/_components/PDFPreviewModal";
 import ConfirmationModal from "@/app/components/ui/ConfirmationModal";
 import { useAuth } from "@/app/context/AuthContext";
@@ -246,6 +248,31 @@ export default function QueryPageClient() {
   const [thinkingEnabled, setThinkingEnabled] = useState(false);
   const [webSearchEnabled, setWebSearchEnabled] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [btwOpen, setBtwOpen] = useState(false);
+  const [btwSelectedText, setBtwSelectedText] = useState<string | null>(null);
+  const [btwInitialQuestion, setBtwInitialQuestion] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onSelectionBtw = (event: Event) => {
+      const detail = (event as CustomEvent<{ text?: string }>).detail;
+      if (detail?.text) {
+        setBtwSelectedText(detail.text);
+      }
+      setBtwOpen(true);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === "b") {
+        event.preventDefault();
+        setBtwOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("query:btw-selection", onSelectionBtw);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("query:btw-selection", onSelectionBtw);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
   const [scopeMenuOpen, setScopeMenuOpen] = useState(false);
   const [collectionOptions, setCollectionOptions] = useState<CollectionScopeItem[]>([]);
   const [selectedCollectionId, setSelectedCollectionId] = useState("");
@@ -917,6 +944,13 @@ export default function QueryPageClient() {
     (nextQuery?: string, selectedAttachments: QueryComposerAttachment[] = []) => {
       const effectiveQuery = (nextQuery ?? query).trim();
       if (!effectiveQuery) return;
+      if (/^\/btw(?:\s|$)/i.test(effectiveQuery)) {
+        const q = effectiveQuery.slice(4).trim();
+        setBtwInitialQuestion(q || null);
+        setBtwOpen(true);
+        setQuery("");
+        return;
+      }
 
       const readyAttachments = selectedAttachments.filter(
         (attachment) => attachment.status === "ready" && attachment.documentId,
@@ -1242,6 +1276,12 @@ export default function QueryPageClient() {
                 active={historyOpen}
                 icon={<History size={16} />}
                 onClick={() => setHistoryOpen(!historyOpen)}
+              />
+              <IconTooltipButton
+                label="BTW side question (Ctrl+Shift+B)"
+                active={btwOpen}
+                icon={<MessageSquareDashed size={16} />}
+                onClick={() => setBtwOpen((prev) => !prev)}
               />
               <IconTooltipButton
                 label="Analytics & Trace"
@@ -1802,6 +1842,21 @@ export default function QueryPageClient() {
           onClose={() => setSelectedCitationDocument(null)}
         />
       ) : null}
+      <BtwSidePanel
+        isOpen={btwOpen}
+        onClose={() => setBtwOpen(false)}
+        conversationId={state.currentConversationId}
+        endpoint={
+          state.currentConversationId
+            ? `/chats/${encodeURIComponent(state.currentConversationId)}/btw`
+            : null
+        }
+        surfaceLabel="Query"
+        selectedText={btwSelectedText}
+        onClearSelectedText={() => setBtwSelectedText(null)}
+        initialQuestion={btwInitialQuestion}
+        onConsumeInitialQuestion={() => setBtwInitialQuestion(null)}
+      />
     </div>
   );
 }

@@ -1,6 +1,9 @@
 "use client";
 
-import ExcelJS from "exceljs";
+// This module only runs in the browser. Use ExcelJS's bundled browser build so
+// Next does not trace its Node-only reader and optional AWS S3 dependency.
+// @ts-expect-error ExcelJS does not publish a declaration for its browser bundle.
+import ExcelJS from "exceljs/dist/exceljs.min.js";
 
 import { downloadBlob, safeExportName } from "./client-export";
 

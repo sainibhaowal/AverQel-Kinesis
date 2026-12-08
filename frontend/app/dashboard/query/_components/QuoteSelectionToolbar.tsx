@@ -1,11 +1,12 @@
 "use client";
 
-import { Quote } from "lucide-react";
+import { MessageSquareDashed, Quote } from "lucide-react";
 import { useCallback, useRef, useState, type ReactNode } from "react";
 
 interface QuoteSelectionLayerProps {
   enabled: boolean;
   onQuote?: (text: string) => void;
+  onBtw?: (text: string) => void;
   children: ReactNode;
 }
 
@@ -28,6 +29,7 @@ function normalizeSelection(raw: string): string {
 export default function QuoteSelectionLayer({
   enabled,
   onQuote,
+  onBtw,
   children,
 }: QuoteSelectionLayerProps) {
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -69,21 +71,42 @@ export default function QuoteSelectionLayer({
   return (
     <div ref={rootRef} onMouseUp={refreshSelection} onKeyUp={refreshSelection} className="relative">
       {children}
-      {enabled && popover && onQuote ? (
-        <button
-          type="button"
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => {
-            onQuote(popover.text);
-            window.getSelection()?.removeAllRanges();
-            setPopover(null);
-          }}
+      {enabled && popover && (onQuote || onBtw) ? (
+        <div
           style={{ top: popover.top, left: popover.left }}
-          className="border-glass-border bg-surface-0/95 text-foreground hover:border-primary/40 hover:text-primary absolute z-20 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium shadow-lg backdrop-blur-md transition"
+          className="absolute z-20 flex items-center gap-1.5"
         >
-          <Quote aria-hidden="true" className="size-3" />
-          <span>Ask about this</span>
-        </button>
+          {onQuote && (
+            <button
+              type="button"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                onQuote(popover.text);
+                window.getSelection()?.removeAllRanges();
+                setPopover(null);
+              }}
+              className="border-glass-border bg-surface-0/95 text-foreground hover:border-primary/40 hover:text-primary inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium shadow-lg backdrop-blur-md transition"
+            >
+              <Quote aria-hidden="true" className="size-3" />
+              <span>Ask about this</span>
+            </button>
+          )}
+          {onBtw && (
+            <button
+              type="button"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => {
+                onBtw(popover.text);
+                window.getSelection()?.removeAllRanges();
+                setPopover(null);
+              }}
+              className="border-glass-border bg-surface-0/95 text-foreground hover:border-primary/40 hover:text-primary inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium shadow-lg backdrop-blur-md transition"
+            >
+              <MessageSquareDashed aria-hidden="true" className="size-3" />
+              <span>Ask BTW</span>
+            </button>
+          )}
+        </div>
       ) : null}
     </div>
   );

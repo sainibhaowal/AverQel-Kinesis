@@ -36,6 +36,13 @@ from app.deepspace.services.filesystem import (
     get_filesystem_service,
 )
 from app.deepspace.services.formatter import format_file_if_enabled
+from app.deepspace.services.machine_router import (
+    MachineResolutionError,
+    parse_machine_path,
+    remote_fs_delete,
+    remote_fs_read,
+    remote_fs_write,
+)
 from app.deepspace.services.tool_registry import ToolArguments
 from app.deepspace.services.tools._base import (
     NativeToolSpec,
@@ -396,6 +403,13 @@ async def _fs_unwatch(arguments: dict[str, Any], context: ToolContext) -> dict[s
 
 async def _fs_read(arguments: dict[str, Any], context: ToolContext) -> dict[str, Any]:
     """Read a workspace text or supported binary file with numbered lines."""
+    raw_path = str(arguments["path"])
+    try:
+        machine_target = parse_machine_path(raw_path)
+        if machine_target is not None:
+            return await remote_fs_read(machine_target, context)
+    except MachineResolutionError as exc:
+        return {"status": "error", "error_code": "MACHINE_ERROR", "message": str(exc)}
     try:
         resolved, refusal = _resolve(context, str(arguments["path"]))
         if refusal is not None:
@@ -502,6 +516,15 @@ async def _finalize_written_file(
 
 async def _fs_write(arguments: dict[str, Any], context: ToolContext) -> dict[str, Any]:
     """Create, overwrite, or append to a workspace text file."""
+    raw_path = str(arguments["path"])
+    try:
+        machine_target = parse_machine_path(raw_path)
+        if machine_target is not None:
+            return await remote_fs_write(
+                machine_target, str(arguments.get("content") or ""), context
+            )
+    except MachineResolutionError as exc:
+        return {"status": "error", "error_code": "MACHINE_ERROR", "message": str(exc)}
     fs = get_filesystem_service(context)
     try:
         resolved, refusal = _resolve(context, str(arguments["path"]))
@@ -621,6 +644,13 @@ async def _fs_edit(arguments: dict[str, Any], context: ToolContext) -> dict[str,
 
 async def _fs_delete(arguments: dict[str, Any], context: ToolContext) -> dict[str, Any]:
     """Delete a workspace file, or a directory tree when asked."""
+    raw_path = str(arguments["path"])
+    try:
+        machine_target = parse_machine_path(raw_path)
+        if machine_target is not None:
+            return await remote_fs_delete(machine_target, context)
+    except MachineResolutionError as exc:
+        return {"status": "error", "error_code": "MACHINE_ERROR", "message": str(exc)}
     fs = get_filesystem_service(context)
     try:
         return await fs.delete(

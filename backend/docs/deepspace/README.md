@@ -102,6 +102,8 @@ for** section names those boundaries and the checks that provide evidence.
 | 76 | [Rich UI Cards, Extended Charts, Knowledge Graphs, and Global Quick-Switcher](76-rich-ui-charts-and-knowledge-graph.md) | Search result tabs, MCP email/calendar approval cards, extended chart types, 3D/2D memory/document knowledge graphs, turn-by-turn snapshots & time-machine revert, write-ahead crash recovery & resume, cross-workspace handoff, inline diff review comments, interactive Terminal TUI, and `Cmd+K` quick-switcher. |
 | 77 | [DeepSpace Interactive Terminal TUI](77-deepspace-terminal-tui.md) | Full-screen `cwd`-aware Terminal TUI sharing live conversations and history with the Kinesis Desktop/Web app, plus slash commands and testing guide. |
 | 78 | [Desktop OS Tools, Deep Links, Auto-Updater & OS Notifications](78-desktop-os-tools-and-shell-integration.md) | Cross-platform Electron Desktop OS tools (`desktop_*`), `averqel://` deep links, native OS toast notifications, `electron-updater`, and the categorized Native Tools Catalogue UI. |
+| 79 | [One-Time Server Pairing & `machine:~/path` Routing](79-deepspace-pairing-and-remote-machines.md) | Single-use 300s pairing codes, paired remote machine registry (`deepspace pair` / `deepspace machine`), `machine_list` tool, and transparent `<machine>:~/path` file/shell routing. |
+| 80 | [Ephemeral `/btw` Side-Question Mode](80-ephemeral-btw-side-questions.md) | Floating `/btw` side-question panel, selection/button/slash triggers, and read-only ephemeral endpoints for DeepSpace, Query, TUI, and Mini CLI. |
 
 ## Where to start
 

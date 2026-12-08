@@ -298,6 +298,59 @@ class DeepSpaceApiClient:
         """Cancel the active streaming turn on a conversation."""
         return self._request("POST", f"{CHATS_ROUTE}/{_segment(conversation_id)}/cancel", {})
 
+    def ask_btw(
+        self,
+        conversation_id: str,
+        *,
+        question: str,
+        selected_text: str | None = None,
+        history: list[dict[str, str]] | None = None,
+    ) -> dict[str, Any]:
+        """Ask an ephemeral /btw side question using the conversation's context."""
+        payload: dict[str, Any] = {"question": question}
+        if selected_text:
+            payload["selected_text"] = selected_text
+        if history:
+            payload["history"] = history
+        return self._request("POST", f"{CHATS_ROUTE}/{_segment(conversation_id)}/btw", payload)
+
+    def issue_pairing_code(self, *, tunnel_url: str | None = None) -> dict[str, Any]:
+        """Issue a one-time server pairing code."""
+        payload = {"tunnel_url": tunnel_url} if tunnel_url else {}
+        return self._request("POST", "/deepspace/pairing/issue", payload)
+
+    def consume_pairing_code(
+        self,
+        *,
+        code: str,
+        name: str,
+        tunnel_url: str | None = None,
+    ) -> dict[str, Any]:
+        """Consume a one-time pairing code and register the paired machine."""
+        payload: dict[str, Any] = {"code": code, "name": name}
+        if tunnel_url:
+            payload["tunnel_url"] = tunnel_url
+        return self._request("POST", "/deepspace/pairing/consume", payload)
+
+    def list_machines(self) -> dict[str, Any]:
+        """List paired remote machines."""
+        return self._request("GET", "/deepspace/pairing/machines")
+
+    def add_machine(
+        self, *, name: str, tunnel_url: str, token: str | None = None
+    ) -> dict[str, Any]:
+        """Register a paired remote machine directly."""
+        payload: dict[str, Any] = {"name": name, "tunnel_url": tunnel_url}
+        if token:
+            payload["token"] = token
+        return self._request("POST", "/deepspace/pairing/machines", payload)
+
+    def remove_machine(self, machine_id_or_name: str) -> dict[str, Any]:
+        """Remove a paired remote machine."""
+        return self._request(
+            "DELETE", f"/deepspace/pairing/machines/{_segment(machine_id_or_name)}"
+        )
+
     def stream_turn(
         self,
         *,

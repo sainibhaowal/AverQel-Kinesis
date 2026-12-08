@@ -478,3 +478,57 @@ async def edit_and_regenerate_stream(
         media_type="text/event-stream",
         headers=SSE_HEADERS,
     )
+
+
+@router.post(
+    "/{conversation_id}/btw",
+    dependencies=[Depends(require_permissions("queries:run"))],
+)
+async def query_ephemeral_btw(
+    conversation_id: uuid.UUID,
+    payload: dict[str, Any],
+    auth: AuthContext = Depends(get_auth_context),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    """Answer an ephemeral /btw side question using Query conversation context."""
+    from fastapi import HTTPException
+
+    from app.system.services.btw_service import BtwRequestPayload, run_ephemeral_btw
+
+    repo = ChatRepository(db)
+    conv = repo.get_conversation(
+        tenant_id=auth.tenant_id,
+        conversation_id=conversation_id,
+        user_id=auth.user_id,
+        kind="query",
+    )
+    if conv is None:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+
+    parsed = BtwRequestPayload.model_validate(payload)
+    raw_messages = repo.list_messages(
+        tenant_id=auth.tenant_id,
+        conversation_id=conversation_id,
+    )
+    context_messages = [
+        {
+            "role": str(getattr(m, "role", "user")),
+            "content": str(
+                getattr(getattr(m, "active_version", None), "content", None)
+                or getattr(m, "content", "")
+            ),
+        }
+        for m in raw_messages
+    ]
+    return await run_ephemeral_btw(
+        db=db,
+        settings=settings,
+        tenant_id=auth.tenant_id,
+        user_id=auth.user_id,
+        question=parsed.question,
+        context_messages=context_messages,
+        selected_text=parsed.selected_text,
+        history=parsed.history,
+        surface="Query",
+    )

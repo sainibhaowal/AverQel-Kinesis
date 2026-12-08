@@ -1136,6 +1136,54 @@ def _resolve_chat_workspace_root(
     )
 
 
+@router.post(
+    "/{conversation_id}/btw",
+    dependencies=[Depends(require_permissions("queries:run"))],
+)
+async def deepspace_ephemeral_btw(
+    conversation_id: uuid.UUID,
+    payload: dict[str, Any],
+    auth: AuthContext = Depends(get_auth_context),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    """Answer an ephemeral /btw side question using DeepSpace conversation context."""
+    from app.system.services.btw_service import BtwRequestPayload, run_ephemeral_btw
+
+    repo = DeepSpaceChatRepository(db)
+    conv = repo.get_conversation(
+        tenant_id=auth.tenant_id,
+        user_id=auth.user_id,
+        conversation_id=conversation_id,
+    )
+    if conv is None:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+
+    parsed = BtwRequestPayload.model_validate(payload)
+    raw_messages = repo.list_messages(
+        tenant_id=auth.tenant_id,
+        conversation_id=conversation_id,
+    )
+    context_messages = [
+        {"role": str(getattr(m, "role", "user")), "content": str(getattr(m, "content", ""))}
+        for m in raw_messages
+    ]
+    workspace_id = getattr(conv, "workspace_id", None)
+    ws_uuid = workspace_id if isinstance(workspace_id, uuid.UUID) else None
+    return await run_ephemeral_btw(
+        db=db,
+        settings=settings,
+        tenant_id=auth.tenant_id,
+        user_id=auth.user_id,
+        question=parsed.question,
+        context_messages=context_messages,
+        selected_text=parsed.selected_text,
+        history=parsed.history,
+        workspace_id=ws_uuid,
+        surface="DeepSpace",
+    )
+
+
 @router.get(
     "/{conversation_id}/snapshots",
     dependencies=[Depends(require_permissions("queries:run"))],

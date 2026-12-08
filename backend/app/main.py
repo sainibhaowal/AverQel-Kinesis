@@ -30,6 +30,7 @@ from app.deepspace.api import host as deepspace_host
 from app.deepspace.api import library as deepspace_library
 from app.deepspace.api import media as deepspace_media
 from app.deepspace.api import model_selection as deepspace_model_selection
+from app.deepspace.api import pairing as deepspace_pairing
 from app.deepspace.api import plugins as deepspace_plugins
 from app.deepspace.api import sandbox as deepspace_sandbox
 from app.deepspace.api import schedules as deepspace_schedules
@@ -415,6 +416,7 @@ def create_app() -> FastAPI:
     app.include_router(deepspace_model_selection.router, prefix=settings.api_prefix)
     app.include_router(deepspace_plugins.router, prefix=settings.api_prefix)
     app.include_router(deepspace_ssh_hosts.router, prefix=settings.api_prefix)
+    app.include_router(deepspace_pairing.router, prefix=settings.api_prefix)
     app.include_router(deepspace_session_query.router, prefix=settings.api_prefix)
     app.include_router(deepspace_session_feedback.router, prefix=settings.api_prefix)
     app.include_router(deepspace_session_export.router, prefix=settings.api_prefix)

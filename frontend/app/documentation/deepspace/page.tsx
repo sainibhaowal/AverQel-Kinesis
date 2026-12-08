@@ -551,9 +551,26 @@ export default function DeepSpaceDocsPage() {
           session into a new Git worktree branch or another workspace directory with a handoff
           context summary, or click any diff line in the side panel to attach inline PR-style review
           comments to the composer. You can also launch the interactive Terminal TUI from any folder
-          (<code>python3 -m app.deepspace.cli</code>), which shares the exact same conversations and
-          history with the Desktop/Web app. Press <code>Cmd+K</code> / <code>Ctrl+K</code> anywhere
-          to open the Global Command Menu.
+          (<code>python3 -m app.deepspace.cli</code>) or use inline mini mode with{" "}
+          <code>python3 -m app.deepspace.cli mini</code>; both share conversations and history with
+          the Desktop/Web app and support <code>/btw</code>. To connect another AverQel machine,
+          issue a short-lived code with <code>deepspace pair issue</code> and consume it on the
+          other machine with <code>deepspace pair consume --code CODE --name NAME</code>. Paired
+          machines can be listed or removed with <code>deepspace machine</code> commands; tools can
+          target a paired workspace with <code>machine-name:~/path</code>. Press <code>Cmd+K</code>{" "}
+          or <code>Ctrl+K</code> anywhere to open the Global Command Menu.
+        </p>
+      </DocsSection>
+      <DocsSection title="Ask an ephemeral side question">
+        <p>
+          Choose <strong>BTW</strong> or press <code>Cmd+Shift+B</code> / <code>Ctrl+Shift+B</code>
+          to open a side panel linked to the active conversation. You can also highlight text in a
+          DeepSpace reply and choose <strong>Ask BTW</strong>, or enter{" "}
+          <code>/btw your question</code>
+          in the composer. The side panel uses recent conversation context and the selected text
+          when available. Its questions and answers stay in the panel and are not added to the main
+          conversation history. Use it for a quick clarification, then continue the main thread when
+          you are ready.
         </p>
       </DocsSection>
       <DocsSection title="Share a conversation">

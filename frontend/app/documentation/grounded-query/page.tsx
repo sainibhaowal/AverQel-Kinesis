@@ -26,6 +26,15 @@ export default function GroundedQueryDocsPage() {
           },
         ]}
       />
+      <DocsSection title="Ask an ephemeral side question">
+        <p>
+          Choose <strong>BTW</strong> or press <code>Cmd+Shift+B</code> / <code>Ctrl+Shift+B</code>
+          while a Query conversation is open. To ask about a passage, highlight it in a reply and
+          choose <strong>Ask BTW</strong>. The side panel uses recent Query context and the selected
+          passage when available; its questions and answers stay in the panel and do not become
+          messages in the saved Query history.
+        </p>
+      </DocsSection>
       <DocsSection title="Review citations and previews">
         <p>
           Open a citation to see a format-aware preview of its source. PDFs and Office files
