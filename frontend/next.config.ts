@@ -63,6 +63,9 @@ const nextConfig: NextConfig = {
   // webpack fallback used by the desktop build and CI compatibility checks.
   turbopack: {
     root: path.resolve(__dirname),
+    resolveAlias: {
+      "@aws-sdk/client-s3": "./lib/empty-module.ts",
+    },
   },
   // Vega renders charts in the browser. Its optional Node canvas adapter is not
   // needed in the server bundle and is intentionally unavailable in production.
@@ -71,6 +74,7 @@ const nextConfig: NextConfig = {
     config.resolve.alias = {
       ...(config.resolve.alias ?? {}),
       canvas: false,
+      "@aws-sdk/client-s3": false,
     };
     return config;
   },
