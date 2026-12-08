@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import unittest
+from subprocess import CompletedProcess
+from unittest.mock import patch
 
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
@@ -60,6 +62,43 @@ class RestoreCanonicalReleaseTagsTests(unittest.TestCase):
                 is_reachable=lambda _commit: False,
                 create_tag=lambda _tag, _commit: self.fail("must not create a tag"),
             )
+
+    @patch.object(MODULE.subprocess, "run")
+    def test_creates_and_pushes_annotated_tag_using_github_token_auth(
+        self, run
+    ) -> None:
+        run.return_value = CompletedProcess(args=[], returncode=0, stdout="", stderr="")
+
+        MODULE._create_github_tag("v1.0.1", MODULE.CANONICAL_TAG_TARGETS["v1.0.1"])
+
+        calls = [call.args[0] for call in run.call_args_list]
+        self.assertEqual(calls[0], ["gh", "auth", "setup-git"])
+        self.assertEqual(calls[1][0:2], ["git", "-c"])
+        self.assertIn("tag", calls[1])
+        self.assertIn("--annotate", calls[1])
+        self.assertEqual(
+            calls[2],
+            [
+                "git",
+                "push",
+                "origin",
+                "refs/tags/v1.0.1:refs/tags/v1.0.1",
+            ],
+        )
+
+    @patch.object(MODULE, "_git")
+    @patch.object(MODULE.subprocess, "run")
+    def test_includes_git_push_error_when_tag_ref_push_fails(self, run, git):
+        run.return_value = CompletedProcess(args=[], returncode=0, stdout="", stderr="")
+        git.side_effect = [
+            CompletedProcess(args=[], returncode=0, stdout="", stderr=""),
+            CompletedProcess(
+                args=[], returncode=1, stdout="", stderr="permission denied"
+            ),
+        ]
+
+        with self.assertRaisesRegex(RuntimeError, "permission denied"):
+            MODULE._create_github_tag("v1.0.1", MODULE.CANONICAL_TAG_TARGETS["v1.0.1"])
 
 
 if __name__ == "__main__":

@@ -22,8 +22,10 @@ run **Actions → Restore canonical historical release tags** from protected
 checks that every target is reachable from `main`, and refuses to replace a
 tag that points elsewhere. It creates annotated refs with `GITHUB_TOKEN`, so
 the historical tag creation does not start the desktop installer workflow or
-create GitHub Releases/assets. Do not push these historical tags directly:
-that would trigger desktop release builds for the old versions.
+create GitHub Releases/assets. The workflow configures Git authentication from
+its token and pushes only the allow-listed tags. Do not push these historical
+tags from a personal credential: that would trigger desktop release builds
+for the old versions.
 
 After the workflow succeeds, run **Actions → Source semantic release** in
 `preview` mode. With the canonical tags available, the expected next version is

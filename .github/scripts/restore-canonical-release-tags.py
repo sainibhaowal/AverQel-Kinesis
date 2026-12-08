@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Restore the three canonical historical release tag refs without tag pushes."""
+"""Restore the three canonical historical release tag refs safely."""
 
 from __future__ import annotations
 
 import os
 import subprocess
 from collections.abc import Callable
-from datetime import datetime, timezone
 
 CANONICAL_TAG_TARGETS = {
     "v1.0.0": "6a1ba86ac0551515675933cf58aa271d7fbdc9d4",
@@ -68,54 +67,37 @@ def _is_reachable(commit: str) -> bool:
 
 
 def _create_github_tag(tag: str, commit: str) -> None:
-    repository = os.environ["GITHUB_REPOSITORY"]
-    created_at = (
-        datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+    auth = subprocess.run(
+        ["gh", "auth", "setup-git"], check=False, capture_output=True, text=True
     )
-    tag_object = subprocess.run(
-        [
-            "gh",
-            "api",
-            "--method",
-            "POST",
-            f"repos/{repository}/git/tags",
-            "-f",
-            f"tag={tag}",
-            "-f",
-            f"message=AverQel Kinesis {tag} canonical historical release tag",
-            "-f",
-            f"object={commit}",
-            "-f",
-            "type=commit",
-            "-f",
-            "tagger[name]=github-actions[bot]",
-            "-f",
-            "tagger[email]=41898282+github-actions[bot]@users.noreply.github.com",
-            "-f",
-            f"tagger[date]={created_at}",
-            "--jq",
-            ".sha",
-        ],
-        check=True,
-        capture_output=True,
-        text=True,
-    ).stdout.strip()
-    subprocess.run(
-        [
-            "gh",
-            "api",
-            "--method",
-            "POST",
-            f"repos/{repository}/git/refs",
-            "-f",
-            f"ref=refs/tags/{tag}",
-            "-f",
-            f"sha={tag_object}",
-        ],
-        check=True,
-        capture_output=True,
-        text=True,
+    if auth.returncode != 0:
+        raise RuntimeError(
+            f"Could not configure GitHub token auth: {auth.stderr.strip()}"
+        )
+
+    message = f"AverQel Kinesis {tag} canonical historical release tag"
+    tagged = _git(
+        "-c",
+        "user.name=github-actions[bot]",
+        "-c",
+        "user.email=41898282+github-actions[bot]@users.noreply.github.com",
+        "tag",
+        "--annotate",
+        tag,
+        commit,
+        "--message",
+        message,
+        check=False,
     )
+    if tagged.returncode != 0:
+        raise RuntimeError(f"Could not create {tag}: {tagged.stderr.strip()}")
+
+    ref = f"refs/tags/{tag}"
+    pushed = _git("push", "origin", f"{ref}:{ref}", check=False)
+    if pushed.returncode != 0:
+        raise RuntimeError(
+            f"Could not push {tag} with GITHUB_TOKEN: {pushed.stderr.strip()}"
+        )
 
 
 def main() -> None:
