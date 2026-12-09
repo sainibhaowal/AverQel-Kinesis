@@ -1,21 +1,33 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPOSITORY="${GITHUB_REPOSITORY:-sainibhaowal/AverQel-Kinesis}"
-TOKEN="${GH_TOKEN:-${GITHUB_TOKEN:-}}"
+repository="${GITHUB_REPOSITORY:-}"
+token="${GH_TOKEN:-${GITHUB_TOKEN:-}}"
 
-if [[ -z "$TOKEN" ]]; then
-  echo "Set GH_TOKEN or GITHUB_TOKEN to a repository-admin token before running this script." >&2
-  exit 1
+if [[ ! "$repository" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
+  echo 'Set GITHUB_REPOSITORY to OWNER/REPOSITORY.' >&2
+  exit 2
+fi
+if [[ -z "$token" ]]; then
+  echo 'Set GH_TOKEN to a repository administrator token with branch-protection write access.' >&2
+  exit 2
+fi
+if ! command -v curl >/dev/null 2>&1; then
+  echo 'curl is required.' >&2
+  exit 2
 fi
 
-curl --fail-with-body --silent --show-error \
+response_file="$(mktemp)"
+trap 'rm -f "$response_file"' EXIT
+status="$(curl --silent --show-error \
+  --output "$response_file" \
+  --write-out '%{http_code}' \
   --request PUT \
-  --url "https://api.github.com/repos/${REPOSITORY}/branches/main/protection" \
-  --header "Accept: application/vnd.github+json" \
-  --header "Authorization: Bearer ${TOKEN}" \
-  --header "X-GitHub-Api-Version: 2022-11-28" \
-  --header "Content-Type: application/json" \
+  --url "https://api.github.com/repos/${repository}/branches/main/protection" \
+  --header 'Accept: application/vnd.github+json' \
+  --header "Authorization: Bearer ${token}" \
+  --header 'X-GitHub-Api-Version: 2022-11-28' \
+  --header 'Content-Type: application/json' \
   --data @- <<'JSON'
 {
   "required_status_checks": {
@@ -33,8 +45,16 @@ curl --fail-with-body --silent --show-error \
   "required_linear_history": true,
   "allow_force_pushes": false,
   "allow_deletions": false,
-  "block_creations": false
+  "block_creations": false,
+  "required_conversation_resolution": true
 }
 JSON
+)"
 
-echo "Protected ${REPOSITORY}:main; required check: CI Passed"
+if [[ "$status" != 200 ]]; then
+  echo "GitHub rejected branch-protection configuration (HTTP ${status})." >&2
+  cat "$response_file" >&2
+  exit 1
+fi
+
+echo "Configured protection for ${repository}:main. Required status check: CI Passed."

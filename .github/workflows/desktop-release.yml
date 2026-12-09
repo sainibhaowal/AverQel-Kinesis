@@ -1,0 +1,82 @@
+name: Desktop packages
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: Exact source commit to build for a release
+        required: false
+        type: string
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.platform }} ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux, arch: x64, runner: ubuntu-24.04, script: build:linux:x64 }
+          - { platform: linux, arch: arm64, runner: ubuntu-24.04-arm, script: build:linux:arm64 }
+          - { platform: windows, arch: x64, runner: windows-2025, script: build:windows:x64 }
+          - { platform: windows, arch: arm64, runner: windows-11-arm, script: build:windows:arm64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+          architecture: ${{ matrix.platform == 'windows' && matrix.arch == 'arm64' && 'x64' || matrix.arch }}
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 10.28.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: |
+            frontend/pnpm-lock.yaml
+            applications/desktop/pnpm-lock.yaml
+      - run: pnpm --dir frontend install --frozen-lockfile
+      - run: pnpm --dir applications/desktop install --frozen-lockfile
+      - run: pnpm --dir applications/desktop test
+      - name: Install Linux packaging and test tools
+        if: matrix.platform == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y rpm xvfb xauth xdotool openbox
+      - name: Build native installer packages
+        run: pnpm --dir applications/desktop ${{ matrix.script }}
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Verify packaged backend runtime manifest
+        shell: bash
+        working-directory: backend
+        run: |
+          binary=dist/averqel-backend/averqel-backend
+          if [[ "$RUNNER_OS" == Windows ]]; then binary+=.exe; fi
+          AVERQEL_HOME="$RUNNER_TEMP/kinesis-manifest-validation" AKS_SKIP_MCP_CATALOG_SYNC=1 \
+            "$binary" --verify-runtime-manifest
+      - name: Smoke-test packaged local backend
+        run: pnpm --dir applications/desktop smoke:backend
+      - name: Stage only the installers
+        run: python .github/scripts/release-files.py stage "${{ matrix.platform }}" "${{ matrix.arch }}"
+      - name: Install and launch Linux packages
+        if: matrix.platform == 'linux'
+        run: xvfb-run -a bash .github/scripts/smoke-linux-installers.sh "${{ matrix.arch }}"
+      - name: Install and launch Windows package
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: .github/scripts/smoke-windows-installer.ps1 -Architecture "${{ matrix.arch }}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: kinesis-installer-${{ matrix.platform }}-${{ matrix.arch }}
+          path: release-assets/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

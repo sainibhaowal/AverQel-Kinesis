@@ -165,36 +165,18 @@ the committed lockfile inside that worktree because Next.js rejects an
 external `node_modules` symlink during its production build. It runs the
 formatting and hygiene hooks, then invokes the `pre-push` stage from
 `.pre-commit-config.yaml`, which runs `.github/scripts/run-local-pr-ci.sh`.
-The hook passes `--fast`: workflow lint and the pre-push regression, backend
-static/security gates plus focused guard tests, frontend lint/tests/build/audit,
-and Electron shell tests. Full backend tests, browser E2E, and packaged-runtime
-build/smoke remain required in GitHub's `CI Passed` pull-request gate, alongside
-hosted Dependency Review when the repository dependency graph is available.
-Native-platform and artifact workflows remain in their dedicated GitHub
-Actions workflows. Tool-calling fixture replay is currently a local capability;
-reviewed baselines are required before it can run. Formatter changes never rewrite the active
-checkout; if any hook changes files, the push is blocked and the changed paths
-are listed.
+The pre-push stage runs the database-free backend suite, Actionlint, backend
+static and dependency checks, frontend lint/tests/build/audit, and Electron
+shell tests. Hosted `CI Passed` also requires browser E2E, the Linux packaged
+backend smoke test, Windows native runtime checks, native Office conversion,
+and dependency review for pull requests. The dependency graph must be
+available for dependency review. Tool-calling fixture replay requires
+reviewed baselines.
 
-The local runner stores temporary test and build files under
-`~/.cache/averqel-kinesis/tmp` by default. Set `AVERQEL_LOCAL_CI_TMPDIR` to
-override that path when the cache filesystem lacks space. It does not prefer
-`/tmp` or `/dev/shm`, which can have smaller quotas than the packaged backend
-build requires.
-
-The required pull-request workflow is `.github/workflows/ci.yml`. Its final
-`CI Passed` job is the branch-protection check and aggregates workflow linting,
-backend and frontend quality gates, isolated browser E2E, the Electron shell,
-the reusable Windows native-runtime tests, and a Linux packaged-backend smoke
-test. The desktop build workflow publishes a release only for a validated
-version tag; manual runs build and upload selected artifacts without
-publishing.
-To run all locally reproducible PR jobs manually (a slower, resource-intensive
-run that is not repeated on every push):
-
-```bash
-bash .github/scripts/run-local-pr-ci.sh
-```
+The local static, frontend, and Electron checks can be run with
+`bash .github/scripts/run-local-pr-ci.sh`. The installed hook also runs
+pre-commit and the backend unit suite. Formatter changes stay in the isolated
+checkout and block the push.
 
 Also run the tests and static checks for changed paths, and inspect the full
 final diff and staged file list. Do not bypass the hook or push if a required
@@ -209,13 +191,16 @@ installed pre-push hook protects the active checkout by running them against
 the exact pushed commit in an isolated worktree. Never discard unrelated edits
 to get a clean hook run.
 
-The `Desktop build and release` workflow builds native Linux, Windows, and
-macOS packages. Manual runs upload workflow artifacts; validated version tags
-publish signed Windows and notarized macOS installers plus release checksums.
-It does not deploy the VPS. Never trigger a build, release, or deployment
-unless the user explicitly requested it. Configure protected `main` with
-`.github/configure-main-protection.sh` so merges require `CI Passed`, one
-review, a linear history, and approval of the latest push.
+The **Desktop packages** workflow builds Linux and Windows x64 and ARM64
+installers for manual artifacts. **Release Please** only generates a versioned
+changelog PR and index update. After that PR is merged, **Release Build** starts
+automatically when CI succeeds for its exact merge commit; manual dispatch is
+available for retries. Successful native package checks are required before
+publishing. The versioned changelog is the GitHub release-note source. See
+[.github/RELEASE_SECURITY.md](.github/RELEASE_SECURITY.md).
+Never trigger a build, release, or deployment unless the user explicitly
+requests it. Configure protected `main` to require `CI Passed`, review,
+linear history, and approval of the latest push.
 
 ## 7. Keep agent guidance accurate
 

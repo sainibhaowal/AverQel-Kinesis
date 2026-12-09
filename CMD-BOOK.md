@@ -52,18 +52,17 @@ to protected `main`.
 
 ## Build desktop artifacts or publish a release
 
-For manual artifact builds, run **Actions → Desktop build and release** and
+For manual artifact builds, run **Actions → Desktop packages** and
 select the platform and architecture. Manual runs upload workflow artifacts;
-they do not publish a GitHub Release. A validated non-`v0.*` stable version tag
-triggers the full native build and release workflow when its required signing
-credentials are configured. `v0.*` tags are reserved for source-only semantic
-releases.
-
-For source-only semantic releases after merging to `main`, use
-**Actions → Source semantic release**. Run `preview`, inspect the calculated
-version, then run `publish` when the release is intended. It creates a `v0.*`
-tag and a GitHub Release with GitHub-generated source ZIP and tarball; it does
-not build installers. See [release details](.github/RELEASE_SECURITY.md).
+they do not publish a GitHub Release. For a release, first run
+**Actions → Release Please → Run workflow** on `main`. Review and merge its
+version/changelog PR after the required CI and review pass. This preparation
+does not build or publish. When you choose to release, separately run
+**Actions → Release Build → Run workflow** on `main` and enter the merged tag.
+It checks CI on that exact release commit, builds Linux and Windows packages
+for x64 and ARM64, then publishes them with the versioned changelog as the
+release notes. The Windows installers are unsigned. See
+[release details](.github/RELEASE_SECURITY.md).
 
 ## Local desktop product
 

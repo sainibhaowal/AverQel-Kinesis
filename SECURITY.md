@@ -54,14 +54,14 @@ Stop testing and report immediately if you encounter real user data.
 
 - Build secrets belong in GitHub Actions secrets, not source control. Runtime
   provider secrets belong in the app's encrypted local storage.
-- The desktop release workflow validates stable tag format, signing
-  credentials, and built artifacts. It does not verify that a release tag
-  points to a protected `main` commit. Release-tag provenance must be enforced
-  through repository controls; that external tag protection was not verified
-  by this repository review.
+- The desktop release workflow starts only when a generated release pull
+  request is merged. It verifies successful CI for that exact merge commit,
+  validates the release version metadata and all built artifacts, and creates
+  the release tag against that commit. Windows installers are unsigned; no
+  code-signing credentials are required or stored.
 - Desktop assets are checksummed and verified before public publication.
 - OAuth tokens are encrypted, user-scoped, and excluded from browser and log
   payloads.
 
 See [`.github/RELEASE_SECURITY.md`](.github/RELEASE_SECURITY.md) for release
-credential and signing controls.
+workflow permissions, artifact checks, and publication controls.

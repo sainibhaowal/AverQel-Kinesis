@@ -10,7 +10,7 @@ This script orchestrates the complete desktop application build process:
 5. Validates the packaged application
 
 Usage:
-    python scripts/package.py [--platform linux|windows|macos|all] [--arch x64|arm64]
+    python scripts/package.py [--platform linux|windows|all] [--arch x64|arm64]
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ class DesktopPackager:
 
     def __init__(
         self,
-        platform: Literal["linux", "windows", "macos", "all"] = "all",
+        platform: Literal["linux", "windows", "all"] = "all",
         arch: Literal["x64", "arm64"] = "x64",
         skip_frontend: bool = False,
         skip_backend: bool = False,
@@ -117,8 +117,6 @@ class DesktopPackager:
         # Check platform-specific tools
         if self.platform in ("windows", "all") and platform.system() == "Windows":
             await self._check_windows_tools()
-        elif self.platform in ("macos", "all") and platform.system() == "Darwin":
-            await self._check_macos_tools()
         elif self.platform in ("linux", "all") and platform.system() == "Linux":
             await self._check_linux_tools()
 
@@ -131,22 +129,6 @@ class DesktopPackager:
         for tool, name in tools.items():
             try:
                 await self._run_command([tool, "/?"])
-                print(f"   ✅ {name}: available")
-            except (subprocess.CalledProcessError, FileNotFoundError):
-                print(f"   ⚠️  {name}: not found ({tool})")
-
-    async def _check_macos_tools(self) -> None:
-        """Check macOS-specific build tools."""
-        tools = {
-            "hdiutil": "hdiutil",
-            "codesign": "codesign",
-            "xcrun": "xcrun",
-            "security": "security",
-            "notarytool": "notarytool (optional)",
-        }
-        for tool, name in tools.items():
-            try:
-                await self._run_command([tool, "-h"])
                 print(f"   ✅ {name}: available")
             except (subprocess.CalledProcessError, FileNotFoundError):
                 print(f"   ⚠️  {name}: not found ({tool})")
@@ -267,13 +249,11 @@ class DesktopPackager:
         # Determine target platforms
         targets = []
         if self.platform == "all":
-            targets = ["linux", "win32", "darwin"]
+            targets = ["linux", "win32"]
         elif self.platform == "linux":
             targets = ["linux"]
         elif self.platform == "windows":
             targets = ["win32"]
-        elif self.platform == "macos":
-            targets = ["darwin"]
 
         # Build target string for electron-builder
         target_args = []
@@ -282,8 +262,6 @@ class DesktopPackager:
                 target_args.extend(["--linux", "deb", "rpm", "AppImage"])
             elif target == "win32":
                 target_args.extend(["--win", "nsis"])
-            elif target == "darwin":
-                target_args.extend(["--mac", "dmg"])
 
         # Architecture
         arch_args = ["--arch", self.arch]
@@ -358,7 +336,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="AverQel Kinesis Desktop Packager")
     parser.add_argument(
         "--platform",
-        choices=["linux", "windows", "macos", "all"],
+        choices=["linux", "windows", "all"],
         default="all",
         help="Target platform(s) to build for",
     )

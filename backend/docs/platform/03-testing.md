@@ -91,74 +91,32 @@ The `ruff-fix` and `black-format` gates modify files. Run them only when those e
 
 | Job | Coverage | Isolation |
 | --- | --- | --- |
-| Workflow lint | Actionlint and patch whitespace | GitHub-hosted runner |
-| Backend quality | pre-commit, Ruff, Black, mypy, Bandit, blocking `pip-audit`, advisory Safety review, and `unit_no_db` | No application services or database |
+| Workflow and repository hygiene | Actionlint and patch whitespace | GitHub-hosted runner |
+| Backend quality | Ruff, Black, mypy, Bandit, `pip-audit`, and the complete `unit_no_db` suite | No application services or database |
 | Frontend quality | lint, Vitest, production build, and production dependency audit | GitHub-hosted runner |
-| Browser E2E | Full Playwright suite | Loopback-only temporary Next app and closed API sink |
-| Desktop shell | Electron process and routing tests | GitHub-hosted runner |
-| Desktop Linux packaged runtime | Frozen local API build and readiness/OpenAPI/SQLite smoke test | Temporary local home and loopback port |
-| DeepSpace Windows native runtime | Windows Job/subprocess tests and real PTY round trip on x64 and ARM64-hosted Windows | GitHub-hosted Windows runners; skips fail |
-| Dependency review | Changed dependency vulnerability review | Pull requests only |
+| Browser end-to-end | Playwright browser suite | Loopback-only app and closed API sink |
+| Electron desktop shell | Electron process and routing tests | GitHub-hosted Linux runner |
+| Packaged local backend | Frozen backend build and readiness/OpenAPI/SQLite smoke | Temporary local home and loopback port |
+| Windows native runtime | Real PTY and process containment test on x64 and ARM64 | Native Windows runners |
+| Native Office and PDF | LibreOffice and Poppler conversion workflow | GitHub-hosted Linux runner |
+| Dependency review | Changed dependency vulnerability review | Pull requests; no repository write permission |
 
-Dependency Review requires the repository's GitHub Dependency graph to be
-enabled. CI performs a read-only capability check: when the graph is enabled,
-the action is blocking; when it is unavailable, the review job is explicitly
-skipped with a warning while the pinned `pip-audit`, Safety, and frontend
-dependency audits remain independent gates. Enable the graph under the
-repository's Security analysis settings to activate the full changed-
-dependency review.
+Dependency Review requires the repository dependency graph to be enabled.
+When unavailable, this job fails and must be fixed by enabling the graph or
+configuring a supported alternative; it is not silently treated as a pass.
+Python and frontend dependency audits run as separate blocking checks.
 
-Safety is a supplemental advisory audit and requires the `SAFETY_API_KEY`
-repository secret. When the key is absent, the gate reports an explicit skip;
-when configured, findings remain advisory. `pip-audit`, Bandit, and the
-frontend production dependency audit remain blocking merge gates.
-
-The workflow cancels superseded runs for the same pull request and grants jobs
-read-only repository permissions. It never targets development, staging, or
-production services. `CI Passed` is the only required branch-protection
-context. It includes the reusable Windows native-runtime workflow. The
-`Desktop build and release` workflow is separate: manual dispatch builds and
-uploads selected native targets; validated version tags build every target
-and publish only after all package checks, signatures, notarization, and
-release-manifest validation succeed.
-
-Run the fast gate manually, or run all locally reproducible PR jobs when needed:
-
-```bash
-bash .github/scripts/run-local-pr-ci.sh --fast
-# Full suite, including the slow backend, browser, and package checks:
-bash .github/scripts/run-local-pr-ci.sh
-```
-
-The installed Git pre-push hook runs a fast gate against the exact outgoing
-commit in an isolated worktree under `~/.cache/averqel-kinesis/pre-push-worktrees`
-(or `$XDG_CACHE_HOME`). It requires the pinned Python 3.12 environment, desktop
-pnpm dependencies, pre-commit, pnpm, and Actionlint. The hook installs frontend
-dependencies from the committed lockfile inside the worktree, keeping Next.js
-package resolution inside its project root. Its fast checks cover formatting
-and hygiene, backend static/security gates and a focused CI guard test, frontend
-lint/unit tests/build/audit, Electron shell tests, and workflow lint. Temporary
-outputs use `~/.cache/averqel-kinesis/tmp` by default; override with
-`AVERQEL_LOCAL_CI_TMPDIR`.
-
-GitHub's required PR workflow continues to run the complete database-free
-backend suite, isolated browser E2E, desktop packaged-runtime smoke, Windows
-native runtime tests, and all fast checks before merge. GitHub Dependency
-Review is hosted-only. For a full local replay of supported jobs, run
-`bash .github/scripts/run-local-pr-ci.sh` without `--fast`; the hook
-intentionally does not repeat the resource-intensive full backend, browser,
-and package checks on every push. The desktop build-and-release workflow is
-separate from PR CI. Tool-calling fixture replay is currently local-only and
-requires reviewed fixture baselines; a skip is not tool coverage evidence.
+The workflow cancels superseded runs for the same pull request, uses read-only
+repository permissions, and only tests the checkout with isolated/local
+fixtures. It does not connect to development, staging, or production services.
+Configure `CI Passed` as the required branch-protection status. Tool-calling
+fixture replay remains outside hosted CI until reviewed baselines are available;
+its absence is not evidence that replay scenarios passed.
 
 ## Native process and terminal tests
 
-The reusable `DeepSpace native runtime tests` workflow runs in required PR CI
-and remains manually dispatchable. It runs mocked Job containment/subprocess
-tests and a real pywinpty input/output round trip on Windows x64 and on an
-ARM64 Windows host using the supported x64 Python runtime. The Win32 Job
-controller and Windows PTY host are gated at 100% statement and branch
-coverage, and the focused jobs fail if any selected test is skipped. Run the
+The Windows native runtime jobs in CI run a real pywinpty input/output round
+trip on Windows x64 and a Windows ARM64 host using x64 Python. Run the
 native Windows PTY test locally from `backend/` with:
 
 ```powershell
@@ -192,11 +150,10 @@ cd backend
 python -m pytest -o addopts="" tests/platform/office/native_office_runtime.py
 ```
 
-The desktop artifact workflow runs this test on Linux x64. Each native Linux,
-Windows, and macOS artifact runner also verifies the packaged runtime manifest
-and runs its platform-relative manifest tests before the backend smoke test.
-The verifier command is `averqel-backend --verify-runtime-manifest`; it exits
-without starting the API server.
+PR CI runs the Office test on Linux x64. The desktop package workflow verifies
+the runtime manifest, smoke-tests the local API, and checks that the packaged
+app opens and starts its bundled backend on each release target. The verifier
+command is `averqel-backend --verify-runtime-manifest`.
 
 The packaged backend smoke test also exercises SQLite startup on each native
 runner. Python builds can omit optional `sqlite3.Connection` methods such as

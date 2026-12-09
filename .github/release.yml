@@ -1,118 +1,32 @@
 changelog:
-  exclude:
-    labels:
-      - skip-changelog
   categories:
     - title: Breaking Changes
       labels:
         - release:breaking
-    - title: Removed
-      labels:
-        - release:removed
-      exclude:
-        labels:
-          - release:breaking
-          - release:highlight
-    - title: Deprecations
-      labels:
-        - release:deprecated
-      exclude:
-        labels:
-          - release:breaking
-          - release:highlight
-    - title: Highlights
-      labels:
-        - release:highlight
-      exclude:
-        labels:
-          - release:breaking
-    - title: New Features
-      labels:
-        - release:feature
-      exclude:
-        labels:
-          - release:breaking
-          - release:highlight
-          - release:removed
-          - release:deprecated
-    - title: Improvements
-      labels:
-        - release:improvement
-      exclude:
-        labels:
-          - release:breaking
-          - release:highlight
-          - release:removed
-          - release:deprecated
-    - title: Bug Fixes
-      labels:
-        - release:bug-fix
-      exclude:
-        labels:
-          - release:breaking
-          - release:highlight
-          - release:removed
-          - release:deprecated
     - title: Security
       labels:
         - release:security
-      exclude:
-        labels:
-          - release:breaking
-          - release:highlight
-          - release:removed
-          - release:deprecated
+    - title: Features
+      labels:
+        - release:feature
+    - title: Fixes
+      labels:
+        - release:bug-fix
     - title: Performance
       labels:
         - release:performance
-      exclude:
-        labels:
-          - release:breaking
-          - release:highlight
-          - release:removed
-          - release:deprecated
+    - title: Improvements
+      labels:
+        - release:improvement
+    - title: Desktop and Packaging
+      labels:
+        - release:build
     - title: Documentation
       labels:
         - release:documentation
-      exclude:
-        labels:
-          - release:breaking
-          - release:highlight
-          - release:removed
-          - release:deprecated
     - title: Dependencies
       labels:
         - release:dependencies
-      exclude:
-        labels:
-          - release:breaking
-          - release:highlight
-          - release:removed
-          - release:deprecated
-    - title: Build and Release
-      labels:
-        - release:build
-      exclude:
-        labels:
-          - release:breaking
-          - release:highlight
-          - release:removed
-          - release:deprecated
     - title: Maintenance
       labels:
-        - release:maintenance
-      exclude:
-        labels:
-          - release:breaking
-          - release:highlight
-          - release:removed
-          - release:deprecated
-    - title: Other Changes
-      labels:
         - "*"
-      exclude:
-        labels:
-          - release:breaking
-          - release:highlight
-          - release:removed
-          - release:deprecated

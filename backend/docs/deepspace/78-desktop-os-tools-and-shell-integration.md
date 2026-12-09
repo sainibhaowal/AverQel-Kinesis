@@ -15,6 +15,12 @@ native OS awareness and background workflows:
 5. **Categorized Native Tools Catalogue UI**: Settings inventory displaying the
    total native tool count and every built-in DeepSpace tool grouped by category.
 
+For release qualification, the Linux and Windows installer jobs launch the
+packaged shell on disposable runners. They check that a window opens, the
+bundled local API becomes ready, and the API stops after the window closes.
+See [release operations](../../../.github/RELEASE_SECURITY.md) for target
+coverage and remaining distribution checks.
+
 ---
 
 ## Use case
