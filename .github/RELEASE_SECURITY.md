@@ -20,12 +20,20 @@ If the canonical `v1.0.0`, `v1.0.1`, and `v1.0.2` refs are missing from GitHub,
 run **Actions → Restore canonical historical release tags** from protected
 `main`. The workflow is limited to those three reviewed tag-to-commit mappings,
 checks that every target is reachable from `main`, and refuses to replace a
-tag that points elsewhere. It creates annotated refs with `GITHUB_TOKEN`, so
-the historical tag creation does not start the desktop installer workflow or
-create GitHub Releases/assets. The workflow configures Git authentication from
-its token and pushes only the allow-listed tags. Do not push these historical
-tags from a personal credential: that would trigger desktop release builds
-for the old versions.
+tag that points elsewhere. Before running it, add the repository secret
+`CANONICAL_TAG_RESTORE_TOKEN` with a fine-grained token restricted to this
+repository and the **Contents: write**, **Workflows: write**, and **Actions:
+write** permissions. `GITHUB_TOKEN` cannot create refs to these historical
+commits because they include workflow-file changes. The workflow checks that
+**Desktop build and release** is active, disables only that workflow while it
+creates missing annotated refs, then re-enables it. This prevents old installer
+builds and release assets from being generated. The restore step re-enables the
+desktop workflow after ordinary failures; if the run is forcibly cancelled or
+cleanup fails, re-enable it from the Actions UI before retrying. Remove the
+one-time repository secret after successful restoration. This does not create
+historical GitHub Releases or assets. Do not push these historical tags from a
+personal credential: that would trigger desktop release builds for old
+versions.
 
 After the workflow succeeds, run **Actions → Source semantic release** in
 `preview` mode. With the canonical tags available, the expected next version is

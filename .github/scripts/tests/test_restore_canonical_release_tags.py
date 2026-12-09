@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import unittest
+from collections.abc import Callable
 from subprocess import CompletedProcess
 from unittest.mock import patch
 
@@ -27,14 +28,22 @@ class RestoreCanonicalReleaseTagsTests(unittest.TestCase):
 
     def test_creates_only_missing_tags_after_reachability_checks(self) -> None:
         created: list[tuple[str, str]] = []
+        lifecycle: list[str] = []
+
+        def pause_desktop() -> Callable[[], None]:
+            lifecycle.append("paused")
+            return lambda: lifecycle.append("resumed")
+
         added = MODULE.reconcile_tags(
             existing_commit=lambda _tag: None,
             is_reachable=lambda _commit: True,
             create_tag=lambda tag, commit: created.append((tag, commit)),
+            pause_desktop_workflow=pause_desktop,
         )
 
         self.assertEqual(added, list(MODULE.CANONICAL_TAG_TARGETS))
         self.assertEqual(created, list(MODULE.CANONICAL_TAG_TARGETS.items()))
+        self.assertEqual(lifecycle, ["paused", "resumed"])
 
     def test_keeps_matching_existing_tags_unchanged(self) -> None:
         created: list[str] = []
@@ -42,6 +51,7 @@ class RestoreCanonicalReleaseTagsTests(unittest.TestCase):
             existing_commit=MODULE.CANONICAL_TAG_TARGETS.__getitem__,
             is_reachable=lambda _commit: True,
             create_tag=lambda tag, _commit: created.append(tag),
+            pause_desktop_workflow=lambda: self.fail("must not pause workflow"),
         )
 
         self.assertEqual(added, [])
@@ -53,6 +63,7 @@ class RestoreCanonicalReleaseTagsTests(unittest.TestCase):
                 existing_commit=lambda _tag: "0" * 40,
                 is_reachable=lambda _commit: True,
                 create_tag=lambda _tag, _commit: self.fail("must not replace a tag"),
+                pause_desktop_workflow=lambda: self.fail("must not pause workflow"),
             )
 
     def test_refuses_a_target_not_reachable_from_main(self) -> None:
@@ -61,10 +72,77 @@ class RestoreCanonicalReleaseTagsTests(unittest.TestCase):
                 existing_commit=lambda _tag: None,
                 is_reachable=lambda _commit: False,
                 create_tag=lambda _tag, _commit: self.fail("must not create a tag"),
+                pause_desktop_workflow=lambda: self.fail("must not pause workflow"),
             )
 
+    def test_resumes_desktop_workflow_when_tag_creation_fails(self) -> None:
+        resumed: list[bool] = []
+        with self.assertRaisesRegex(RuntimeError, "tag API failed"):
+            MODULE.reconcile_tags(
+                existing_commit=lambda _tag: None,
+                is_reachable=lambda _commit: True,
+                create_tag=lambda *_args: (_ for _ in ()).throw(
+                    RuntimeError("tag API failed")
+                ),
+                pause_desktop_workflow=lambda: lambda: resumed.append(True),
+            )
+        self.assertEqual(resumed, [True])
+
+    @patch.dict(
+        "os.environ",
+        {"GITHUB_REPOSITORY": "sainibhaowal/AverQel-Kinesis"},
+        clear=False,
+    )
+    @patch.object(MODULE, "_github_api")
+    def test_pauses_and_restores_only_an_active_desktop_workflow(self, api):
+        api.side_effect = [
+            CompletedProcess(
+                args=[], returncode=0, stdout='{"state":"active"}', stderr=""
+            ),
+            CompletedProcess(args=[], returncode=0, stdout="", stderr=""),
+            CompletedProcess(args=[], returncode=0, stdout="", stderr=""),
+        ]
+
+        restore = MODULE._pause_desktop_workflow()
+        restore()
+
+        self.assertEqual(
+            [call.args for call in api.call_args_list],
+            [
+                (
+                    "repos/sainibhaowal/AverQel-Kinesis/actions/workflows/desktop-packaging.yml",
+                ),
+                (
+                    "--method",
+                    "PUT",
+                    "repos/sainibhaowal/AverQel-Kinesis/actions/workflows/desktop-packaging.yml/disable",
+                ),
+                (
+                    "--method",
+                    "PUT",
+                    "repos/sainibhaowal/AverQel-Kinesis/actions/workflows/desktop-packaging.yml/enable",
+                ),
+            ],
+        )
+
+    @patch.dict(
+        "os.environ",
+        {"GITHUB_REPOSITORY": "sainibhaowal/AverQel-Kinesis"},
+        clear=False,
+    )
+    @patch.object(MODULE, "_github_api")
+    def test_does_not_change_an_already_disabled_desktop_workflow(self, api):
+        api.return_value = CompletedProcess(
+            args=[], returncode=0, stdout='{"state":"disabled_manually"}', stderr=""
+        )
+
+        with self.assertRaisesRegex(RuntimeError, "not active"):
+            MODULE._pause_desktop_workflow()
+
+        api.assert_called_once()
+
     @patch.object(MODULE.subprocess, "run")
-    def test_creates_and_pushes_annotated_tag_using_github_token_auth(
+    def test_creates_and_pushes_annotated_tag_using_restore_token_auth(
         self, run
     ) -> None:
         run.return_value = CompletedProcess(args=[], returncode=0, stdout="", stderr="")

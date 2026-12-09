@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 from collections.abc import Callable
@@ -19,9 +20,10 @@ def reconcile_tags(
     existing_commit: Callable[[str], str | None],
     is_reachable: Callable[[str], bool],
     create_tag: Callable[[str, str], None],
+    pause_desktop_workflow: Callable[[], Callable[[], None]],
 ) -> list[str]:
-    """Create missing allow-listed refs; never move or replace an existing ref."""
-    created: list[str] = []
+    """Create missing allow-listed refs without launching historical desktop builds."""
+    missing: list[tuple[str, str]] = []
     for tag, commit in CANONICAL_TAG_TARGETS.items():
         if not is_reachable(commit):
             raise RuntimeError(
@@ -37,9 +39,20 @@ def reconcile_tags(
             print(f"Already present: {tag} -> {commit}")
             continue
 
-        create_tag(tag, commit)
-        created.append(tag)
-        print(f"Created: {tag} -> {commit}")
+        missing.append((tag, commit))
+
+    if not missing:
+        return []
+
+    resume_desktop_workflow = pause_desktop_workflow()
+    created: list[str] = []
+    try:
+        for tag, commit in missing:
+            create_tag(tag, commit)
+            created.append(tag)
+            print(f"Created: {tag} -> {commit}")
+    finally:
+        resume_desktop_workflow()
     return created
 
 
@@ -96,18 +109,66 @@ def _create_github_tag(tag: str, commit: str) -> None:
     pushed = _git("push", "origin", f"{ref}:{ref}", check=False)
     if pushed.returncode != 0:
         raise RuntimeError(
-            f"Could not push {tag} with GITHUB_TOKEN: {pushed.stderr.strip()}"
+            f"Could not push {tag} with the restore token: {pushed.stderr.strip()}"
         )
+
+
+def _github_api(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["gh", "api", *args], check=check, capture_output=True, text=True
+    )
+
+
+def _pause_desktop_workflow() -> Callable[[], None]:
+    """Disable desktop packaging for tag pushes, then return an enable callback."""
+    repository = os.environ.get("GITHUB_REPOSITORY", "")
+    if not repository:
+        raise RuntimeError("GITHUB_REPOSITORY is required to inspect workflow state")
+
+    result = _github_api(f"repos/{repository}/actions/workflows/desktop-packaging.yml")
+    workflow = json.loads(result.stdout)
+    state = workflow.get("state")
+    if state != "active":
+        raise RuntimeError(
+            "Desktop build and release is not active; restore it manually before "
+            "running this backfill."
+        )
+
+    path = f"repos/{repository}/actions/workflows/desktop-packaging.yml"
+    disabled = _github_api("--method", "PUT", f"{path}/disable", check=False)
+    if disabled.returncode != 0:
+        raise RuntimeError(
+            "Could not temporarily disable Desktop build and release: "
+            f"{disabled.stderr.strip() or disabled.stdout.strip()}"
+        )
+
+    def resume() -> None:
+        enabled = _github_api("--method", "PUT", f"{path}/enable", check=False)
+        if enabled.returncode != 0:
+            raise RuntimeError(
+                "Canonical tag refs may have been created, but Desktop build and "
+                "release could not be re-enabled: "
+                f"{enabled.stderr.strip() or enabled.stdout.strip()}"
+            )
+
+    return resume
 
 
 def main() -> None:
     if os.environ.get("GITHUB_REF") != "refs/heads/main":
         raise SystemExit("Run this workflow from protected main only.")
 
+    if not os.environ.get("GH_TOKEN"):
+        raise SystemExit(
+            "Configure the CANONICAL_TAG_RESTORE_TOKEN repository secret with "
+            "Contents: write, Workflows: write, and Actions: write permissions."
+        )
+
     reconcile_tags(
         existing_commit=_existing_commit,
         is_reachable=_is_reachable,
         create_tag=_create_github_tag,
+        pause_desktop_workflow=_pause_desktop_workflow,
     )
 
 
