@@ -142,15 +142,16 @@ PP-OCRv5 ONNX models. Windows builds use portable upload-signature detection and
 native `python-magic` module because its Windows loader crashes during
 PyInstaller dependency scanning. Linux retains libmagic detection.
 The **Desktop packages** workflow builds the four native Linux and Windows
-targets and uploads one workflow artifact per target. **Release** first opens a
-reviewable PR with `CHANGELOGS/vX.Y.Z.md`, the links-only changelog index, and
-the matching application versions. After the PR is merged and CI passes,
-**Release Build** starts automatically for that exact merge commit. It builds the same
-native matrix and publishes eight installers, the exact versioned changelog as
-both a download and the GitHub release notes, `release-manifest.json`, and
-`SHA256SUMS`. The build verifies the manifest, source commit, and checksums
-before publishing. Windows installers are
-unsigned and device policy may block them. See the
+targets and uploads one workflow artifact per target. **release-please** first opens a
+reviewable PR with the `version/CHANGELOG.md` entry and the matching application
+versions (`version/version.txt`, plus desktop `package.json`/`pyproject.toml`
+via `extra-files`). Merging the PR
+creates the tag and the published GitHub release with the generated notes.
+To build installers, run the **Desktop packages** workflow manually after a
+release; it builds from the latest release tag and attaches all eight
+installers plus source archives, release-manifest.json, and SHA256SUMS to
+that release.
+Windows installers are unsigned and device policy may block them. See the
 [release guide](../../.github/RELEASE_SECURITY.md) for steps and recovery.
 
 Pull requests run the Electron shell tests and a Linux packaged-backend smoke

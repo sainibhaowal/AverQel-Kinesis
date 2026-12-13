@@ -83,7 +83,8 @@ refactors to make a local check easier. State and resolve tradeoffs explicitly.
 - Keep AverQel Kinesis standalone. The Electron package contains the Kinesis
   shell, local frontend, and its locally launched Python API; do not add a
   NeoSIS runtime, launcher, or second Electron application. Desktop artifacts
-  and AverQel VPS deployment remain separate workflows.
+  and any server deployment remain separate; desktop release workflows never
+  deploy a server.
 - Protect pre-existing tracked and untracked work. Do not reset, clean, stash,
   revert, overwrite, or stage user changes as a shortcut.
 
@@ -192,11 +193,12 @@ the exact pushed commit in an isolated worktree. Never discard unrelated edits
 to get a clean hook run.
 
 The **Desktop packages** workflow builds Linux and Windows x64 and ARM64
-installers for manual artifacts. **Release Please** only generates a versioned
-changelog PR and index update. After that PR is merged, **Release Build** starts
-automatically when CI succeeds for its exact merge commit; manual dispatch is
-available for retries. Successful native package checks are required before
-publishing. The versioned changelog is the GitHub release-note source. See
+installers for manual builds and attachment to the latest release. The official **release-please** workflow
+opens and updates a release PR from Conventional Commit titles on every push
+to `main`. Merging that PR creates the tag and the published GitHub release
+with generated notes. The manual Desktop packages workflow builds installers
+from the latest release tag and attaches them to that release. The `version/CHANGELOG.md`
+section for the version is the GitHub release-note source. See
 [.github/RELEASE_SECURITY.md](.github/RELEASE_SECURITY.md).
 Never trigger a build, release, or deployment unless the user explicitly
 requests it. Configure protected `main` to require `CI Passed`, review,

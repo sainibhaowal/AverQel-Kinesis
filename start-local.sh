@@ -65,14 +65,14 @@ start_frontend() {
 
 run_tests() {
     echo "=========================================================="
-    echo "        Running AverQel Kinesis Offline Test Suite         "
+    echo "        Running Selected AverQel Kinesis Offline Tests         "
     echo "=========================================================="
-    echo "1. Frontend Vitest suite (118 test files)..."
+    echo "1. Frontend Vitest suite..."
     cd "$DIR/frontend"
     pnpm run test --run
 
     echo ""
-    echo "2. Backend Pytest suite (offline unit tests)..."
+    echo "2. Backend Pytest subset (selected offline unit tests)..."
     cd "$DIR/backend"
     if [ -d "$DIR/backend/.venv" ]; then
         source "$DIR/backend/.venv/bin/activate"
@@ -83,7 +83,7 @@ run_tests() {
 
     echo ""
     echo "=========================================================="
-    echo "✓ All test suites passed! System is 100% green and offline."
+    echo "✓ Selected test suites passed."
     echo "=========================================================="
 }
 

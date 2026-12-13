@@ -69,6 +69,7 @@ next-env.d.ts
 
 # User excluded directories
 /.vscode/
+.idea/
 /resources/
 /assets/*
 !/assets/Sephi Repo/
@@ -97,8 +98,6 @@ next-env.d.ts
 /docs/brand/*
 !/docs/brand/averqel-readme-banner.svg
 git_guide.md
-mypy.ini
-/DOXWISE_LOCAL_PRODUCTION_DOCKER_COMMANDS.md/
 DOXWISE_LOCAL_PRODUCTION_DOCKER_COMMANDS.md
 .DOXWISE_LOCAL_PRODUCTION_DOCKER_COMMANDS.md
 DOXWISE_LOCAL_PRODUCTION_DOCKER_COMMANDS.md*

@@ -1,19 +1,43 @@
 name: Desktop packages
 
 on:
-  workflow_call:
-    inputs:
-      ref:
-        description: Exact source commit to build for a release
-        required: false
-        type: string
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  resolve:
+    name: Resolve latest release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.latest.outputs.tag }}
+      sha: ${{ steps.latest.outputs.sha }}
+    steps:
+      - name: Resolve the latest published release tag
+        id: latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if ! tag="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null)"; then
+            echo "No published Release Please release found. Merge a Release Please PR first." >&2
+            exit 1
+          fi
+          if [[ ! "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Latest release tag is not a stable vX.Y.Z tag: $tag" >&2
+            exit 1
+          fi
+          sha="$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Latest Release Please release: $tag ($sha)"
+
   build:
+    needs: resolve
     name: Build ${{ matrix.platform }} ${{ matrix.arch }}
     strategy:
       fail-fast: false
@@ -28,7 +52,7 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ inputs.ref || github.sha }}
+          ref: ${{ needs.resolve.outputs.tag }}
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
@@ -80,3 +104,53 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
+
+  attach:
+    name: Attach artifacts to ${{ needs.resolve.outputs.tag }}
+    needs: [resolve, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.resolve.outputs.tag }}
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: kinesis-installer-*
+          path: release-assets
+          merge-multiple: true
+      - name: Create source archives, manifest, and checksums
+        env:
+          RELEASE_TAG: ${{ needs.resolve.outputs.tag }}
+          RELEASE_SHA: ${{ needs.resolve.outputs.sha }}
+        run: |
+          set -euo pipefail
+          git archive --format=zip --output="release-assets/AverQel-Kinesis-$RELEASE_TAG-source.zip" "$RELEASE_SHA"
+          git archive --format=tar.gz --output="release-assets/AverQel-Kinesis-$RELEASE_TAG-source.tar.gz" "$RELEASE_SHA"
+          python .github/scripts/release-files.py manifest "$RELEASE_TAG" "$RELEASE_SHA" "$GITHUB_REPOSITORY" release-assets
+          python .github/scripts/release-files.py checksums release-assets
+          (cd release-assets && sha256sum -c SHA256SUMS)
+      - name: Verify and attach all release files to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ needs.resolve.outputs.tag }}
+        run: |
+          set -euo pipefail
+          for name in \
+            AverQel-Kinesis-linux-x64.deb \
+            AverQel-Kinesis-linux-x64.rpm \
+            AverQel-Kinesis-linux-x64.AppImage \
+            AverQel-Kinesis-linux-arm64.deb \
+            AverQel-Kinesis-linux-arm64.rpm \
+            AverQel-Kinesis-linux-arm64.AppImage \
+            AverQel-Kinesis-windows-x64.exe \
+            AverQel-Kinesis-windows-arm64.exe; do
+            test -s "release-assets/$name"
+          done
+          test "$(find release-assets -maxdepth 1 -type f | wc -l)" -eq 12
+          gh release upload "$RELEASE_TAG" release-assets/* --clobber
+          echo "Attached 12 release files to $RELEASE_TAG"

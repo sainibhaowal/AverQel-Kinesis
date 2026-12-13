@@ -88,13 +88,14 @@ GitHub `CI Passed` also covers browser E2E and native runtime checks. See
 ## Pull requests and releases
 
 - Use a concise Conventional Commit title for squash merges, such as
-  `feat: add provider health summary`. The release workflow reads merged PR
-  titles, descriptions, labels, and commits to generate a versioned changelog.
+  `feat: add provider health summary`. Release Please reads those titles after
+  merge to generate the `version/CHANGELOG.md` entry and version bump.
 - Describe user-visible changes, verification, migrations, and operational
   impact. Resolve review conversations and wait for `CI Passed` before merge.
 - Follow the [release guide](.github/RELEASE_SECURITY.md) to prepare and
-  publish a release. **Release Please** prepares the versioned changelog PR;
-  **Release Build** is a separate manual workflow for packaging and publishing.
+  publish a release. **release-please** automatically opens or updates the
+  release PR on pushes to `main`; merging it creates the tag and the published
+  release with generated notes.
 
 ## Commit style
 
@@ -108,7 +109,7 @@ chore(scope): maintain tooling without product behavior changes
 ```
 
 Breaking changes must be documented in the commit body with `BREAKING CHANGE:`
-so semantic release calculation can identify them.
+so Release Please version calculation can identify them.
 
 Pull request titles are also required to use Conventional Commit format because
 the automatic release calculation reads commit subjects. With squash merging,
@@ -116,5 +117,6 @@ GitHub uses the pull request title as the resulting commit subject. Use `feat:`
 for a backward-compatible feature, `fix:` for a bug fix, and the appropriate
 other conventional type for maintenance work. Mark a breaking change with `!`
 in the title, for example `feat(api)!: remove the legacy endpoint`; this keeps
-the breaking-change signal in the squash commit subject. An unrecognized or
-maintenance-only type does not cause an automatic release by itself.
+the breaking-change signal in the squash commit subject. Other conventional
+types (for example `docs:` or `chore:`) produce a patch bump when merged to
+`main`.

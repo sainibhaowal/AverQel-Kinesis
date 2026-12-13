@@ -1,9 +1,12 @@
+import json
+import re
 from pathlib import Path
 
 import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[3] / ".github/workflows"
+REPO_ROOT = ROOT.parent.parent
 pytestmark = pytest.mark.unit_no_db
 
 
@@ -22,74 +25,93 @@ def test_pull_request_ci_aggregates_all_required_jobs():
     assert {"browser-e2e", "packaged-desktop-backend", "windows-native-runtime"} <= set(jobs)
 
 
-def test_preparation_opens_a_reviewable_release_pr_without_publishing():
-    release = workflow("source-release.yml")
-    assert set(release["on"]) == {"workflow_dispatch"}
-    assert set(release["jobs"]) == {"prepare"}
-    prepare = release["jobs"]["prepare"]
-    assert "refs/heads/main" in prepare["if"]
-    script = "\n".join(step.get("run", "") for step in prepare["steps"])
-    assert "release-files.py prepare" in script
-    assert "gh pr create" in script
-    assert 'git push --set-upstream origin "$branch"' in script
-    assert "gh release create" not in script
-    assert "release-build.yml" not in script
-    assert ".release-manifest.json" in script
-    assert '"CHANGELOGS/$RELEASE_TAG.md"' in script
+def test_official_release_please_basic_workflow():
+    release = workflow("release-please.yml")
+    assert release["name"] == "release-please"
+    assert release["on"]["push"]["branches"] == ["main"]
+    assert set(release["on"]) == {"push"}
+    assert release["permissions"] == {
+        "contents": "write",
+        "issues": "write",
+        "pull-requests": "write",
+    }
+    assert release["jobs"]["release-please"]["runs-on"] == "ubuntu-24.04"
+    assert release["concurrency"] == {
+        "group": "release-please-main",
+        "cancel-in-progress": "false",
+    }
+    steps = release["jobs"]["release-please"]["steps"]
+    assert len(steps) == 5
+    assert steps[0]["uses"] == (
+        "googleapis/release-please-action@5c625bfb5d1ff62eadeeb3772007f7f66fdcf071"
+    )
+    # Manifest mode: no release-type input (it would override the config file).
+    assert "with" not in steps[0]
+    assert steps[0]["id"] == "release"
+    runs = [step.get("run", "") for step in steps]
+    assert any("release-version-file.py" in run for run in runs)
+    assert any(
+        step.get("with", {}).get("ref") == "${{ steps.release-pr.outputs.branch }}"
+        for step in steps
+    )
 
 
-def test_release_build_starts_after_successful_main_ci_and_keeps_manual_retry():
-    release = workflow("release-build.yml")
-    assert set(release["on"]) == {"workflow_run", "workflow_dispatch"}
-    assert release["on"]["workflow_run"]["workflows"] == ["CI"]
-    assert release["on"]["workflow_run"]["branches"] == ["main"]
-    assert release["on"]["workflow_run"]["types"] == ["completed"]
-    assert release["on"]["workflow_dispatch"]["inputs"]["tag"]["required"] == "true"
-    jobs = release["jobs"]
-    assert "workflow_run.conclusion == 'success'" in jobs["validate"]["if"]
-    assert "workflow_run.event == 'push'" in jobs["validate"]["if"]
-    assert "workflow_run.head_branch == 'main'" in jobs["validate"]["if"]
-    source_step = jobs["validate"]["steps"][1]
-    assert "release-files.py source-commit" in source_step["run"]
-    assert 'release-files.py source "$RELEASE_TAG"' in source_step["run"]
-    assert 'echo "is_release=false"' in source_step["run"]
-    ci_gate = jobs["validate"]["steps"][-1]["run"]
-    assert "event=push" in ci_gate
-    assert 'head_sha="$SOURCE_SHA"' in ci_gate
-    assert '"$conclusion" == success' in ci_gate
-    assert "seq 1 180" in ci_gate and "Timed out waiting" in ci_gate
-    assert jobs["desktop"]["needs"] == "validate"
-    assert jobs["desktop"]["if"] == "needs.validate.outputs.is_release == 'true'"
-    assert jobs["desktop"]["with"]["ref"] == "${{ needs.validate.outputs.source_sha }}"
-    assert jobs["desktop"]["permissions"] == {"contents": "read"}
-    assert set(jobs["publish"]["needs"]) == {"validate", "desktop"}
-    steps = jobs["publish"]["steps"]
-    assert "checksums release-assets" in steps[-2]["run"]
-    assert 'metadata "$RELEASE_TAG" "$SOURCE_SHA"' in steps[-2]["run"]
-    assert 'verify release-assets "$RELEASE_TAG"' in steps[-2]["run"]
-    assert 'cmp --silent "CHANGELOGS/$RELEASE_TAG.md"' in steps[-2]["run"]
-    assert "release-manifest.json" in steps[-2]["run"] or "metadata" in steps[-2]["run"]
-    assert steps[-1]["run"].index("gh release upload") < steps[-1]["run"].index("--draft=false")
-    assert "gh release create" in steps[-1]["run"] and "--draft " in steps[-1]["run"]
-    assert '--target "$SOURCE_SHA"' in steps[-1]["run"]
-    assert "pull_request" not in release["on"]
+def test_release_please_config_uses_version_folder():
+    assert not (ROOT / "source-release.yml").exists()
+    assert not (ROOT / "release-build.yml").exists()
+    assert not (REPO_ROOT / ".release-manifest.json").exists()
+    config = json.loads((REPO_ROOT / "release-please-config.json").read_text(encoding="utf-8"))
+    # First run must only consider commits after the existing v1.0.2 tag.
+    assert config["bootstrap-sha"] == "c91bed882527342e5ed7743df25869882147005e"
+    package = config["packages"]["."]
+    assert package["release-type"] == "simple"
+    assert package["changelog-path"] == "version/CHANGELOG.md"
+    assert package["version-file"] == "version/version.txt"
+    assert package["include-component-in-tag"] is False
+    assert package["separate-pull-requests"] is True
+    assert package["extra-files"] == [
+        {
+            "type": "json",
+            "path": "applications/desktop/package.json",
+            "jsonpath": "$.version",
+        },
+        {
+            "type": "toml",
+            "path": "applications/desktop/pyproject.toml",
+            "jsonpath": "project.version",
+        },
+    ]
 
 
-def test_auto_release_only_accepts_ci_success_on_main_push():
-    release = workflow("release-build.yml")
-    gate = release["jobs"]["validate"]["if"]
-    assert "github.event.workflow_run.event == 'push'" in gate
-    assert "github.event.workflow_run.conclusion == 'success'" in gate
-    assert "github.event.workflow_run.head_branch == 'main'" in gate
-    assert "github.event_name == 'workflow_dispatch'" in gate
+def test_simple_strategy_version_files_exist():
+    version = (REPO_ROOT / "version" / "version.txt").read_text(encoding="utf-8").strip()
+    assert re.fullmatch(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)", version)
+    changelog = (REPO_ROOT / "version" / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert changelog.startswith("# Changelog")
+    manifest = json.loads((REPO_ROOT / ".release-please-manifest.json").read_text(encoding="utf-8"))
+    assert manifest == {".": version}
+    assert not (REPO_ROOT / "version.txt").exists()
+    assert not (REPO_ROOT / "CHANGELOG.md").exists()
 
 
 def test_desktop_build_checks_all_four_installers_before_upload():
     desktop = workflow("desktop-release.yml")
-    assert set(desktop["on"]) == {"workflow_dispatch", "workflow_call"}
-    assert desktop["on"]["workflow_call"]["inputs"]["ref"]["required"] == "false"
+    assert set(desktop["on"]) == {"workflow_dispatch"}
     assert desktop["permissions"] == {"contents": "read"}
-    build = desktop["jobs"]["build"]
+    jobs = desktop["jobs"]
+    assert set(jobs) == {"resolve", "build", "attach"}
+    assert jobs["resolve"]["outputs"]["tag"] == "${{ steps.latest.outputs.tag }}"
+    assert jobs["resolve"]["outputs"]["sha"] == "${{ steps.latest.outputs.sha }}"
+    assert jobs["build"]["needs"] == "resolve"
+    assert jobs["attach"]["needs"] == ["resolve", "build"]
+    assert jobs["attach"]["permissions"] == {"contents": "write"}
+    attach_runs = [step.get("run", "") for step in jobs["attach"]["steps"]]
+    assert any("gh release upload" in run for run in attach_runs)
+    assert any("release-files.py manifest" in run for run in attach_runs)
+    assert any("release-files.py checksums" in run for run in attach_runs)
+    assert any("git archive" in run for run in attach_runs)
+    build = jobs["build"]
+    assert build["steps"][0]["with"]["ref"] == "${{ needs.resolve.outputs.tag }}"
     assert {
         (item["platform"], item["arch"]) for item in build["strategy"]["matrix"]["include"]
     } == {

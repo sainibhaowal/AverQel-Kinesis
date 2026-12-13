@@ -90,18 +90,16 @@ The Windows ARM64 package uses an ARM64 Electron shell with an x64 Python
 backend under Windows emulation. Read the [desktop packaging guide](applications/desktop/README.md)
 for target details, requirements, and limitations.
 
-Run **Actions → Release Please → Run workflow** on `main` to generate the
-versioned changelog and open a release PR. Review and merge it under the normal
-branch rules. When CI passes for that merge, Release Build starts automatically
-for that exact commit. It builds the Linux and Windows x64/ARM64 packages and
-publishes them with the same
-`CHANGELOGS/vX.Y.Z.md` release notes, an attached copy of that changelog,
-`release-manifest.json`, and `SHA256SUMS`. The release record uses standard
-professional sections and includes only sections supported by merged PR
-details. Empty topics are omitted. Windows installers are
-unsigned. A manual Release Build dispatch remains available for retries.
-**Desktop packages** can also build downloadable workflow artifacts
-without publishing a release. See the [release guide](.github/RELEASE_SECURITY.md).
+On every push to `main`, the official **release-please** workflow opens or
+updates a release PR generated from Conventional Commit titles, including the
+`version/CHANGELOG.md` entry, `version/version.txt` and desktop
+`package.json`/`pyproject.toml` version updates, and the `version/vX.Y.Z.md`
+file. Review and merge it under the normal branch rules. Merging creates the tag `vX.Y.Z` and the published
+GitHub release with the generated notes. **Desktop packages**, run manually
+after a release, builds the Linux and Windows x64/ARM64 installers from the
+latest release tag and attaches all eight installers plus source archives,
+release-manifest.json, and SHA256SUMS to that release. Windows installers
+are unsigned. See the [release guide](.github/RELEASE_SECURITY.md).
 
 ## Develop from source
 
@@ -179,9 +177,11 @@ development, staging, or production service.
 ```text
 applications/desktop/   Electron shell, packaging, and desktop tests
 backend/                Local Python API and backend tests
+benchmarks/             Retrieval benchmark guides, code, and results
+docs/                   Project artwork, diagrams, and user guides
 frontend/               Next.js interface, browser tests, and unit tests
-docs/                   Project artwork and diagrams
-.github/workflows/      CI, desktop packaging, and source release workflows
+version/                Release Please version and changelog files
+.github/workflows/      CI, Release Please, and desktop packaging workflows
 ```
 
 ## License and project identity

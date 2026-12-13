@@ -66,7 +66,8 @@ Declared in [`applications/desktop/package.json`](applications/desktop/package.j
 with exact resolution in
 [`applications/desktop/pnpm-lock.yaml`](applications/desktop/pnpm-lock.yaml):
 
-`electron` and `electron-builder`.
+Runtime: `electron-updater`. Shell/packaging: `electron` and
+`electron-builder`.
 
 ### Backend runtime dependencies
 
@@ -80,7 +81,7 @@ some packages or versions by operating system and architecture:
 `croniter`, `python-multipart`, `PyJWT`, `argon2-cffi`, `cryptography`,
 `uuid6`, `boto3`, `botocore`, `s3transfer`, `pypdf`, `python-docx`, `lxml`,
 `defusedxml`, `python-pptx`, `openpyxl`, `duckdb`, `polars`, `pillow`,
-`pytesseract`, `paddlepaddle`, `paddleocr`, `pypdfium2`, `pgvector`,
+`pytesseract`, `paddlepaddle`, `paddleocr`, `rapidocr`, `pypdfium2`, `pgvector`,
 `tenacity`, `prometheus-client`, `psutil`, `msgpack`, `pyasn1`, `Authlib`,
 `opentelemetry-api`, `opentelemetry-sdk`,
 `opentelemetry-exporter-otlp-proto-grpc`, `pyotp`, `httpx`, `httpcore`,
@@ -90,7 +91,7 @@ some packages or versions by operating system and architecture:
 `pywebpush`, `protobuf`, `fpdf2`, `beautifulsoup4`,
 `google-api-python-client`, `google-auth-oauthlib`,
 `google-auth-httplib2`, `httplib2`, `PyGithub`, `websockets`, `pywinpty`,
-`fakeredis`, and `sqlite-vec`.
+`fakeredis`, `qdrant-edge-py`, and `sqlite-vec`.
 
 ### Build and test dependency roots
 
@@ -129,6 +130,8 @@ individual package notices.
 | PyTorch               | PyTorch contributors                                                                     | BSD-3-Clause and additional notices | [pytorch/pytorch](https://github.com/pytorch/pytorch)                                 |
 | Sentence Transformers | UKP Lab and contributors                                                                 | Apache-2.0                          | [UKPLab/sentence-transformers](https://github.com/UKPLab/sentence-transformers)       |
 | MCP Python SDK        | MCP project; originated at Anthropic and contributed to the Linux Foundation-hosted AAIF | MIT                                 | [modelcontextprotocol/python-sdk](https://github.com/modelcontextprotocol/python-sdk) |
+| electron-updater      | electron-builder contributors                                                              | MIT                                 | [electron-userland/electron-builder](https://github.com/electron-userland/electron-builder) |
+| qdrant-edge-py        | Qdrant contributors                                                                          | Apache-2.0                          | [qdrant/qdrant-edge](https://github.com/qdrant/qdrant-edge) |
 
 For the license of a particular resolved package, consult that package's
 metadata and included license files at the version selected by the relevant

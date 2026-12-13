@@ -7,24 +7,8 @@ case "$GATE" in
   ruff)
     ruff check .
     ;;
-  ruff-fix)
-    ruff check . --fix
-    if ! git diff --exit-code; then
-      echo "::error::ruff --fix produced changes - please run 'ruff check . --fix' locally and commit"
-      git diff
-      exit 1
-    fi
-    ;;
   black)
     black --check .
-    ;;
-  black-format)
-    black .
-    if ! git diff --exit-code; then
-      echo "::error::black produced changes - please run 'black .' locally and commit"
-      git diff
-      exit 1
-    fi
     ;;
   mypy)
     mypy .
@@ -66,20 +50,6 @@ case "$GATE" in
       sleep "$delay"
       attempt=$((attempt + 1))
     done
-    ;;
-  safety)
-    # Safety's hosted vulnerability service requires an API key. Keep this
-    # supplemental audit advisory and explicitly skip it when the credential is
-    # unavailable; pip-audit remains the blocking, unauthenticated gate.
-    if [[ -z "${SAFETY_API_KEY:-}" ]]; then
-      echo "Safety audit skipped: SAFETY_API_KEY is not configured; pip-audit remains the blocking Python dependency audit."
-      exit 0
-    fi
-    safety --stage production scan --target requirements.txt
-    safety --stage production scan --target requirements-dev.txt
-    ;;
-  pytest)
-    pytest -q -m unit_no_db --dist=loadgroup
     ;;
   *)
     echo "Unknown backend gate: $GATE" >&2

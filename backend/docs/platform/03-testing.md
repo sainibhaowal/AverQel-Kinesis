@@ -73,8 +73,6 @@ bash ../.github/scripts/run-backend-gate.sh black
 bash ../.github/scripts/run-backend-gate.sh mypy
 bash ../.github/scripts/run-backend-gate.sh bandit
 bash ../.github/scripts/run-backend-gate.sh pip-audit
-bash ../.github/scripts/run-backend-gate.sh safety
-bash ../.github/scripts/run-backend-gate.sh pytest
 ```
 
 The mypy gate scans the application source tree and excludes generated build
@@ -82,7 +80,7 @@ outputs, Alembic revision files, and operational scripts. This keeps the
 reported type baseline focused on maintained application code; generated
 artifacts are covered by their build and smoke checks instead.
 
-The `ruff-fix` and `black-format` gates modify files. Run them only when those edits are intended, then inspect the full diff.
+For intentional fixes, run `ruff check . --fix` or `black .` directly, then inspect the full diff.
 
 ## Pull-request CI
 

@@ -13,11 +13,11 @@ repos:
         exclude: ^(tests|docs|examples)/
       - id: end-of-file-fixer
         exclude: ^(tests|docs|examples)/
-      # Keep the supplied full-resolution signatures intact; only these two
-      # intentionally large brand images are exempt from the generic file cap.
+      # Keep the supplied full-resolution brand artwork intact; only the
+      # intentionally large brand images listed below are exempt from the generic file cap.
       - id: check-added-large-files
         args: [--maxkb=100]
-        exclude: ^(tests|docs|examples|frontend/public/DeepSpace Logo/DeepSpace_Logo_Only_NoBlack_Exact\.svg|frontend/public/brand/AverQel_Exact_Logo\.svg|assets/AverQel_Text_Embedded\.svg|assets/brand/averqel-readme-banner\.svg|assets/KineSis Logo/antiatom-icon-1024px\.png|assets/KineSis Logo/antiatom-icon-1024pxI\.png)$
+        exclude: ^(tests|docs|examples|frontend/public/DeepSpace Logo/DeepSpace_Logo_Only_NoBlack_Exact\.svg|assets/AverQel_Text_Embedded\.svg|assets/brand/averqel-readme-banner\.svg|assets/KineSis Logo/antiatom-icon-1024px\.png|assets/KineSis Logo/antiatom-icon-1024pxI\.png)$
       - id: check-ast
         exclude: ^(tests|docs|examples)/
       - id: check-builtin-literals
@@ -130,7 +130,7 @@ repos:
 
       - id: local-pr-ci
         name: local PR pre-push gate
-        entry: bash .github/scripts/run-local-pr-ci.sh --fast --skip-pre-commit
+        entry: bash .github/scripts/run-local-pr-ci.sh
         language: system
         stages: [pre-push]
         always_run: true

@@ -40,11 +40,11 @@ the working directory.
   must not bundle, launch, or record a NeoSIS runtime. The packaged app must
   start its local API without Docker or a separately managed server.
 - Desktop release builds cover Linux `.deb`, `.rpm`, and AppImage and unsigned
-  Windows `.exe` installers, each on x64 and ARM64. Release Please only opens
-  a generated version/changelog PR. After that PR is merged, Release Build
-  starts automatically when CI succeeds for its exact merge commit; manual
-  dispatch is available for retries. Successful package checks are required
-  before publication. See
+  Windows `.exe` installers, each on x64 and ARM64. The official Release
+  Please workflow opens and updates a release PR on every push to `main`.
+  Merging that PR creates the tag and the GitHub release with generated
+  notes. The manual Desktop packages workflow builds installers from the
+  latest release tag and attaches them to that release. See
   [release operations](.github/RELEASE_SECURITY.md).
 - Preserve tenant isolation, authentication and authorization boundaries,
   encrypted credentials, API compatibility, and existing security controls.
@@ -66,8 +66,8 @@ the working directory.
 - Run the checks that cover the changed paths. Use the current commands in
   `CONTRIBUTING.md`, `README.md`, and `backend/docs/platform/03-testing.md`.
   `.github/workflows/ci.yml` is the general pull-request CI workflow for PRs
-  targeting `main`; the desktop-artifact workflow is separate and handles
-  packaging and releases. Run applicable local gates and distinguish local
+  targeting `main`; the Desktop packages workflow is separate and handles
+  packaging and attaching installers to the latest release. Run applicable local gates and distinguish local
   results from hosted CI results.
 - Before a user-authorized push, use the `quality-gates` skill and run the full
   pre-commit and workflow validation required by the standard. After pushing,
