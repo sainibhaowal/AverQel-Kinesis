@@ -16,12 +16,13 @@ description: Run and diagnose AverQel's applicable backend, frontend, formatting
    ```bash
    set -euo pipefail
    cd backend
-   for gate in ruff black mypy bandit pip-audit safety pytest; do
+   for gate in ruff black mypy bandit pip-audit; do
      bash ../.github/scripts/run-backend-gate.sh "$gate"
    done
    ```
 
-   The backend pytest gate covers `unit_no_db`. For database-backed tests,
+   Backend unit tests (`unit_no_db`) run through the pre-push hook and CI.
+   For database-backed tests,
    use `safe-testing` and `./backend/scripts/test-isolated.sh`; include the
    full suite when the change or requested release validation requires it.
 3. For frontend changes, common local checks from the repository root are:
@@ -46,13 +47,12 @@ description: Run and diagnose AverQel's applicable backend, frontend, formatting
    ```
 
    The hook runs formatting and hygiene checks followed by
-   `.github/scripts/run-local-pr-ci.sh --fast` in a temporary detached worktree
+   `.github/scripts/run-local-pr-ci.sh` in a temporary detached worktree
    for every pushed ref. Formatter changes stay out of the active checkout and
-   block the push until corrected and committed. The fast gate covers backend
+   block the push until corrected and committed. This gate covers backend
    static/security checks, focused CI guard tests, frontend quality, Electron
    shell tests, and workflow lint. Full backend tests, browser E2E, and packaged
-   runtime checks remain required in GitHub PR CI. Use the runner without
-   `--fast` for an optional full local run.
+   runtime checks remain required in GitHub PR CI.
    After pushing, inspect GitHub Actions for that exact commit. A green result
    from a different SHA does not validate the pushed commit. Do not merge,
    publish, or deploy unless separately authorized.

@@ -1,0 +1,25 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "bootstrap-sha": "c91bed882527342e5ed7743df25869882147005e",
+  "packages": {
+    ".": {
+      "release-type": "simple",
+      "changelog-path": "version/CHANGELOG.md",
+      "version-file": "version/version.txt",
+      "include-component-in-tag": false,
+      "separate-pull-requests": true,
+      "extra-files": [
+        {
+          "type": "json",
+          "path": "applications/desktop/package.json",
+          "jsonpath": "$.version"
+        },
+        {
+          "type": "toml",
+          "path": "applications/desktop/pyproject.toml",
+          "jsonpath": "project.version"
+        }
+      ]
+    }
+  }
+}

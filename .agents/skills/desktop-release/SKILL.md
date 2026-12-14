@@ -7,7 +7,8 @@ description: Build, inspect, or troubleshoot AverQel Kinesis desktop artifacts c
 
 1. Read `AGENT_ENGINEERING_STANDARD.md`, use `production-change` and
    `quality-gates`, and review `applications/desktop/README.md`,
-   `.github/RELEASE_SECURITY.md`, `.github/workflows/desktop-packaging.yml`,
+   `.github/RELEASE_SECURITY.md`, `.github/workflows/desktop-release.yml`,
+   `.github/workflows/release-please.yml`,
    and the desktop sections of `README.md`. Preserve unrelated work.
 2. AverQel Kinesis is a standalone local desktop application. Its package
    contains the Electron shell, static Next.js frontend, and frozen local
@@ -23,21 +24,22 @@ description: Build, inspect, or troubleshoot AverQel Kinesis desktop artifacts c
    pnpm --dir applications/desktop build:linux:arm64
    pnpm --dir applications/desktop build:windows:x64
    pnpm --dir applications/desktop build:windows:arm64
-   pnpm --dir applications/desktop build:mac:x64
-   pnpm --dir applications/desktop build:mac:arm64
    ```
 
    Linux produces `.deb`, `.rpm`, and AppImage packages; Windows produces
-   `.exe` installers; macOS produces `.dmg` images. Windows ARM64 uses an x64
-   Python backend under Windows x64 emulation. Intel macOS omits local
-   Hugging Face embedding and reranking inference; remote providers remain
-   available.
-4. The `Desktop build and release` workflow runs manually for selected native
-   targets and on stable `vMAJOR.MINOR.PATCH` tags for the complete matrix.
-   Manual runs upload workflow artifacts; validated tags publish the signed
-   and notarized release plus a checksum manifest. It never deploys the VPS.
-   Do not trigger a build, release, or deployment unless the user explicitly
-   asks for that operation.
+   unsigned `.exe` installers. Windows ARM64 uses an x64
+   Python backend under Windows x64 emulation.
+4. The `Desktop packages` workflow (`desktop-release.yml`) runs manually: it
+   resolves the latest published Release Please tag, builds all four native
+   Linux/Windows x64/ARM64 targets from that exact tag, smoke-tests each
+   installer, uploads workflow artifacts, and attaches all eight installers
+   plus source zip/tar.gz, release-manifest.json, and SHA256SUMS to that
+   GitHub release. It never creates tags or releases and never signs.
+   GitHub releases are created only by the official **release-please**
+   workflow (`release-please.yml` on pushes to `main`): merging its PR creates
+   the tag and published release with generated notes. Neither workflow deploys
+   a VPS. Do not trigger a build, release, or deployment unless the user
+   explicitly asks for that operation.
 5. For runtime or packaging changes, run the focused Electron tests and every
    build check that the affected code can safely support on the current host.
    Cross-platform artifacts require their matching native runners; a local

@@ -124,88 +124,35 @@ pnpm --dir applications/desktop build:linux:x64
 pnpm --dir applications/desktop build:linux:arm64
 pnpm --dir applications/desktop build:windows:x64
 pnpm --dir applications/desktop build:windows:arm64
-pnpm --dir applications/desktop build:mac:x64
-pnpm --dir applications/desktop build:mac:arm64
 ```
 
 Linux commands produce `.deb`, `.rpm`, and `.AppImage`; Windows commands
-produce NSIS `.exe` installers; macOS commands produce `.dmg` images. Build
+produce NSIS `.exe` installers. This project publishes desktop packages only
+for Linux and Windows. macOS packaging is not provided. Supported CPU
+architectures are x64 (AMD64/x86-64) and ARM64 (AArch64). Linux 32-bit ARM and
+Windows 32-bit x86 are not supported by the pinned Electron 44 runtime, so
+they are not build targets. The workflow matrix must match these four package
+scripts.
+
 The Windows ARM64 installer uses a native ARM64 Electron shell and an x64
 Python backend because the bundled desktop runtime is built and validated for
 x64 Windows emulation. Windows 11 runs that backend through its built-in x64
 emulation. Embedding and reranking use CPU ONNX Runtime; OCR uses RapidOCR with
-PP-OCRv5 ONNX models. Intel Macs use ONNX Runtime 1.23.2. Their native CI
-runner builds the current cryptography release from source with Rust and OpenSSL because upstream no
-longer publishes Intel-Mac wheels. Other desktop builds use the current runtime
-pins. Windows builds use portable upload-signature detection and exclude the
+PP-OCRv5 ONNX models. Windows builds use portable upload-signature detection and exclude the
 native `python-magic` module because its Windows loader crashes during
-PyInstaller dependency scanning. Linux and macOS retain libmagic detection.
-The `Desktop build and release` GitHub workflow builds on native runners. A
-manual run without a release tag can select a platform and architecture and
-uploads each installer format as a separate workflow artifact. To add desktop
-packages to a source release, run it on `main`, enter the already-published
-source tag in **Release tag**, and keep **Platform** and **Architecture** set
-to **all**. It checks that the tag is a published source release on `main`,
-builds the exact tagged commit, signs Windows packages, notarizes macOS
-packages, and attaches all installers and the checksum manifest to that same
-GitHub release page. It updates that page's title and notes and marks it latest;
-it does not create another tag or release. A pushed stable tag continues to
-build and publish the full matrix. It does not deploy the VPS. Artifact names follow
-`AverQel-Kinesis-<platform>-<architecture>-<format>`:
-
-Tagged desktop releases include categorized merged-PR notes and a downloadable
-`CHANGELOG-vX.Y.Z.md` asset alongside the verified installers and
-`release-manifest.json`. The workflow opens a reviewed changelog pull request
-for the versioned file and `CHANGELOGS/CHANGELOG.md`; it does not push directly
-to protected `main`.
-
-For a source-only release after merging to `main`, use the separate **Source
-semantic release** workflow. New source-only and desktop releases share one
-`vMAJOR.MINOR.PATCH` sequence, calculated from the highest reachable tag whose
-major version is greater than zero. The legacy `v0.3.0` notes are retained in
-the repository as an archived alias for `v1.0.2`. If canonical historical tag
-refs are missing on GitHub, restore them with the main-only **Restore canonical
-historical release tags** workflow; do not push them directly because each
-pushed stable tag can start the desktop installer workflow. Before running it,
-create the repository secret `CANONICAL_TAG_RESTORE_TOKEN` using a fine-grained
-token limited to this repository with **Contents: read and write**, **Workflows:
-write**, and **Actions: read and write**. The workflow checks the three reviewed
-commit targets, temporarily disables only **Desktop build and release** while
-creating missing refs, and restores that workflow afterward. It refuses to
-replace a mismatched tag and is safe to retry after a partial run. If a run is
-cancelled during cleanup or cannot re-enable the desktop workflow, re-enable
-**Desktop build and release** in the Actions UI before retrying. This restores
-tags only; it does not backfill historical GitHub Releases or assets. Run
-`preview` first, then `publish` to create the source release with GitHub-generated ZIP
-and tarball, categorized merged-PR notes, and a versioned Markdown changelog.
-PR changelog records are committed on the code PR branch before merge. Publish
-also opens a protected-branch changelog PR containing `CHANGELOGS/vX.Y.Z.md`
-and the updated `CHANGELOGS/CHANGELOG.md`; merge it to save the versioned file
-on `main`. A source tag does not automatically start a desktop build. After
-publishing, run **Desktop build and release** on `main`, enter that tag, and
-leave platform and architecture set to `all`; the workflow attaches signed
-installers to the same release page. Source publishing itself does not change
-the latest desktop release. See
-[release security and source release instructions](../../.github/RELEASE_SECURITY.md).
-
-| Platform | Architecture | Separate artifact |
-| --- | --- | --- |
-| Linux | x64 | `AverQel-Kinesis-linux-x64-deb` |
-| Linux | x64 | `AverQel-Kinesis-linux-x64-rpm` |
-| Linux | x64 | `AverQel-Kinesis-linux-x64-AppImage` |
-| Linux | ARM64 | `AverQel-Kinesis-linux-arm64-deb` |
-| Linux | ARM64 | `AverQel-Kinesis-linux-arm64-rpm` |
-| Linux | ARM64 | `AverQel-Kinesis-linux-arm64-AppImage` |
-| Windows | x64 | `AverQel-Kinesis-windows-x64-exe` |
-| Windows | ARM64 | `AverQel-Kinesis-windows-arm64-exe` |
-| macOS | x64 | `AverQel-Kinesis-macos-x64-dmg` |
-| macOS | ARM64 | `AverQel-Kinesis-macos-arm64-dmg` |
-
-This produces ten independently downloadable artifacts for a full matrix run.
-Packages are large because they include the local API and ML runtime. Manual
-build artifacts are unsigned; pushed-tag releases and manual attachments to an
-existing source release require valid Windows and Apple signing credentials
-configured as GitHub Actions secrets.
+PyInstaller dependency scanning. Linux retains libmagic detection.
+The **Desktop packages** workflow builds the four native Linux and Windows
+targets and uploads one workflow artifact per target. **release-please** first opens a
+reviewable PR with the `version/CHANGELOG.md` entry and the matching application
+versions (`version/version.txt`, plus desktop `package.json`/`pyproject.toml`
+via `extra-files`). Merging the PR
+creates the tag and the published GitHub release with the generated notes.
+To build installers, run the **Desktop packages** workflow manually after a
+release; it builds from the latest release tag and attaches all eight
+installers plus source archives, release-manifest.json, and SHA256SUMS to
+that release.
+Windows installers are unsigned and device policy may block them. See the
+[release guide](../../.github/RELEASE_SECURITY.md) for steps and recovery.
 
 Pull requests run the Electron shell tests and a Linux packaged-backend smoke
 test through `.github/workflows/ci.yml`. That merge gate verifies that the
@@ -307,8 +254,7 @@ request uses the OpenAI-compatible function form.
 Linux browser sign-in relies on the backend's AES-GCM provider-secret keyring;
 Electron `safeStorage` is not part of the current sign-in path. The Codex
 app-server RPC surface can change between CLI releases, so older or incompatible
-versions can use browser sign-in. The macOS `.dmg` is built with the matching `build:mac:x64` or
-`build:mac:arm64` script. OpenAI's current Sign in with
+versions can use browser sign-in. OpenAI's current Sign in with
 ChatGPT guidance requires paid or remotely hosted apps to complete its
 eligibility process.
 

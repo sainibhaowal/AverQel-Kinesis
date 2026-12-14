@@ -1,0 +1,156 @@
+name: Desktop packages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  resolve:
+    name: Resolve latest release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.latest.outputs.tag }}
+      sha: ${{ steps.latest.outputs.sha }}
+    steps:
+      - name: Resolve the latest published release tag
+        id: latest
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if ! tag="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null)"; then
+            echo "No published Release Please release found. Merge a Release Please PR first." >&2
+            exit 1
+          fi
+          if [[ ! "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "Latest release tag is not a stable vX.Y.Z tag: $tag" >&2
+            exit 1
+          fi
+          sha="$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Latest Release Please release: $tag ($sha)"
+
+  build:
+    needs: resolve
+    name: Build ${{ matrix.platform }} ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux, arch: x64, runner: ubuntu-24.04, script: build:linux:x64 }
+          - { platform: linux, arch: arm64, runner: ubuntu-24.04-arm, script: build:linux:arm64 }
+          - { platform: windows, arch: x64, runner: windows-2025, script: build:windows:x64 }
+          - { platform: windows, arch: arm64, runner: windows-11-arm, script: build:windows:arm64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.resolve.outputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12'
+          architecture: ${{ matrix.platform == 'windows' && matrix.arch == 'arm64' && 'x64' || matrix.arch }}
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 10.28.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: |
+            frontend/pnpm-lock.yaml
+            applications/desktop/pnpm-lock.yaml
+      - run: pnpm --dir frontend install --frozen-lockfile
+      - run: pnpm --dir applications/desktop install --frozen-lockfile
+      - run: pnpm --dir applications/desktop test
+      - name: Install Linux packaging and test tools
+        if: matrix.platform == 'linux'
+        run: sudo apt-get update && sudo apt-get install -y rpm xvfb xauth xdotool openbox
+      - name: Build native installer packages
+        run: pnpm --dir applications/desktop ${{ matrix.script }}
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Verify packaged backend runtime manifest
+        shell: bash
+        working-directory: backend
+        run: |
+          binary=dist/averqel-backend/averqel-backend
+          if [[ "$RUNNER_OS" == Windows ]]; then binary+=.exe; fi
+          AVERQEL_HOME="$RUNNER_TEMP/kinesis-manifest-validation" AKS_SKIP_MCP_CATALOG_SYNC=1 \
+            "$binary" --verify-runtime-manifest
+      - name: Smoke-test packaged local backend
+        run: pnpm --dir applications/desktop smoke:backend
+      - name: Stage only the installers
+        run: python .github/scripts/release-files.py stage "${{ matrix.platform }}" "${{ matrix.arch }}"
+      - name: Install and launch Linux packages
+        if: matrix.platform == 'linux'
+        run: xvfb-run -a bash .github/scripts/smoke-linux-installers.sh "${{ matrix.arch }}"
+      - name: Install and launch Windows package
+        if: matrix.platform == 'windows'
+        shell: pwsh
+        run: .github/scripts/smoke-windows-installer.ps1 -Architecture "${{ matrix.arch }}"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: kinesis-installer-${{ matrix.platform }}-${{ matrix.arch }}
+          path: release-assets/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+
+  attach:
+    name: Attach artifacts to ${{ needs.resolve.outputs.tag }}
+    needs: [resolve, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.resolve.outputs.tag }}
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: kinesis-installer-*
+          path: release-assets
+          merge-multiple: true
+      - name: Create source archives, manifest, and checksums
+        env:
+          RELEASE_TAG: ${{ needs.resolve.outputs.tag }}
+          RELEASE_SHA: ${{ needs.resolve.outputs.sha }}
+        run: |
+          set -euo pipefail
+          git archive --format=zip --output="release-assets/AverQel-Kinesis-$RELEASE_TAG-source.zip" "$RELEASE_SHA"
+          git archive --format=tar.gz --output="release-assets/AverQel-Kinesis-$RELEASE_TAG-source.tar.gz" "$RELEASE_SHA"
+          python .github/scripts/release-files.py manifest "$RELEASE_TAG" "$RELEASE_SHA" "$GITHUB_REPOSITORY" release-assets
+          python .github/scripts/release-files.py checksums release-assets
+          (cd release-assets && sha256sum -c SHA256SUMS)
+      - name: Verify and attach all release files to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ needs.resolve.outputs.tag }}
+        run: |
+          set -euo pipefail
+          for name in \
+            AverQel-Kinesis-linux-x64.deb \
+            AverQel-Kinesis-linux-x64.rpm \
+            AverQel-Kinesis-linux-x64.AppImage \
+            AverQel-Kinesis-linux-arm64.deb \
+            AverQel-Kinesis-linux-arm64.rpm \
+            AverQel-Kinesis-linux-arm64.AppImage \
+            AverQel-Kinesis-windows-x64.exe \
+            AverQel-Kinesis-windows-arm64.exe; do
+            test -s "release-assets/$name"
+          done
+          test "$(find release-assets -maxdepth 1 -type f | wc -l)" -eq 12
+          gh release upload "$RELEASE_TAG" release-assets/* --clobber
+          echo "Attached 12 release files to $RELEASE_TAG"

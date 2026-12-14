@@ -22,7 +22,7 @@ const installerScript = readFileSync(
   "utf8",
 );
 const packagingWorkflow = readFileSync(
-  path.resolve(desktopRoot, "../../.github/workflows/desktop-packaging.yml"),
+  path.resolve(desktopRoot, "../../.github/workflows/desktop-release.yml"),
   "utf8",
 );
 const frontendBrandRoot = path.resolve(
@@ -70,13 +70,14 @@ test("uses readable ASCII installer text and matching AppStream identity", () =>
   );
 });
 
-test("keeps NSIS compression syntax valid and disables signing discovery for manual builds", () => {
+test("keeps NSIS syntax valid and builds without code-signing certificates", () => {
   assert.match(installerScript, /^SetCompress auto$/m);
   assert.doesNotMatch(installerScript, /^SetCompress \/auto$/m);
   assert.match(
     packagingWorkflow,
-    /CSC_IDENTITY_AUTO_DISCOVERY: \$\{\{ needs\.validate\.outputs\.publish_release == 'true' && 'true' \|\| 'false' \}\}/,
+    /CSC_IDENTITY_AUTO_DISCOVERY: 'false'/,
   );
+  assert.doesNotMatch(packagingWorkflow, /CSC_LINK|WINDOWS_CSC|signtool/);
 });
 
 test("packages the local backend and defines all native architecture builds", () => {
@@ -119,8 +120,6 @@ test("packages the local backend and defines all native architecture builds", ()
     "build:linux:arm64",
     "build:windows:x64",
     "build:windows:arm64",
-    "build:mac:x64",
-    "build:mac:arm64",
   ]) {
     assert.match(packageConfig.scripts[script], /build:backend/);
     assert.match(packageConfig.scripts[script], /prepare:brand-assets/);

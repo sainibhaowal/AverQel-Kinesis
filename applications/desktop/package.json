@@ -1,7 +1,7 @@
 {
   "name": "averqel-kinesis-desktop",
   "private": true,
-  "version": "0.1.6",
+  "version": "1.0.2",
   "description": "Offline-first local AI and coding workspace",
   "homepage": "https://averqel.com",
   "desktopName": "AverQel Kinesis",
@@ -28,9 +28,7 @@
     "build:linux:x64": "pnpm run build:backend && pnpm run prepare:frontend && pnpm run prepare:brand-assets && electron-builder --publish never --linux deb rpm AppImage --x64",
     "build:linux:arm64": "pnpm run build:backend && pnpm run prepare:frontend && pnpm run prepare:brand-assets && electron-builder --publish never --linux deb rpm AppImage --arm64",
     "build:windows:x64": "pnpm run build:backend && pnpm run prepare:frontend && pnpm run prepare:brand-assets && electron-builder --publish never --win nsis --x64",
-    "build:windows:arm64": "pnpm run build:backend && pnpm run prepare:frontend && pnpm run prepare:brand-assets && electron-builder --publish never --win nsis --arm64",
-    "build:mac:x64": "pnpm run build:backend && pnpm run prepare:frontend && pnpm run prepare:brand-assets && electron-builder --publish never --mac dmg --x64",
-    "build:mac:arm64": "pnpm run build:backend && pnpm run prepare:frontend && pnpm run prepare:brand-assets && electron-builder --publish never --mac dmg --arm64"
+    "build:windows:arm64": "pnpm run build:backend && pnpm run prepare:frontend && pnpm run prepare:brand-assets && electron-builder --publish never --win nsis --arm64"
   },
   "dependencies": {
     "electron-updater": "^6.8.9"
@@ -137,16 +135,6 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true
-    },
-    "mac": {
-      "category": "public.app-category.productivity",
-      "icon": "assets/icon.icns",
-      "target": [
-        "dmg"
-      ]
-    },
-    "dmg": {
-      "title": "AverQel Kinesis"
     },
     "publish": null
   }

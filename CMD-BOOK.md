@@ -1,7 +1,7 @@
 # AverQel contributor and release quick reference
 
 This page is a short command and workflow guide. It follows the repository's
-current protected-branch, manual-release, and manual-deployment setup. The
+current protected-branch and automatic-release setup. The
 canonical contributor rules are in [`CONTRIBUTING.md`](CONTRIBUTING.md); the
 release and deployment details are in [`README.md`](README.md) and the linked
 GitHub Actions workflows.
@@ -52,25 +52,23 @@ to protected `main`.
 
 ## Build desktop artifacts or publish a release
 
-For manual artifact builds, run **Actions → Desktop build and release** and
-select the platform and architecture. Manual runs upload workflow artifacts;
-they do not publish a GitHub Release. A validated non-`v0.*` stable version tag
-triggers the full native build and release workflow when its required signing
-credentials are configured. `v0.*` tags are reserved for source-only semantic
-releases.
-
-For source-only semantic releases after merging to `main`, use
-**Actions → Source semantic release**. Run `preview`, inspect the calculated
-version, then run `publish` when the release is intended. It creates a `v0.*`
-tag and a GitHub Release with GitHub-generated source ZIP and tarball; it does
-not build installers. See [release details](.github/RELEASE_SECURITY.md).
+Releases are automatic: pushes to `main`
+open/update the **release-please** PR with the `version/CHANGELOG.md` entry and
+version updates — review and merge it after required CI and review pass. This
+preparation does not build or publish. Merging it creates the tag and the
+published GitHub release with the generated notes. For installers, run
+**Actions → Desktop packages** manually after a release; it builds from the
+latest release tag and attaches all eight installers plus source archives,
+release-manifest.json, and SHA256SUMS to that release. The
+Windows installers are unsigned. See
+[release details](.github/RELEASE_SECURITY.md).
 
 ## Local desktop product
 
 AverQel Kinesis is shipped as a locally installed Electron application. This
-quick reference covers local development and desktop artifacts; VPS deployment
-is a separate operational path. Desktop build and artifact checks run through
-the desktop GitHub Actions workflow.
+quick reference covers local development and desktop artifacts; server deployment
+is a separate operational path, and the desktop GitHub Actions workflow never
+deploys a server.
 
 ## Desktop development
 

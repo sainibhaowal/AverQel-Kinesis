@@ -85,41 +85,21 @@ formats and architectures:
 | -------- | ------------------------------ | ------------------------ |
 | Linux    | x64, ARM64                     | `.deb`, `.rpm`, AppImage |
 | Windows  | x64, ARM64                     | `.exe` installer         |
-| macOS    | Intel x64, Apple Silicon ARM64 | `.dmg`                   |
 
 The Windows ARM64 package uses an ARM64 Electron shell with an x64 Python
 backend under Windows emulation. Read the [desktop packaging guide](applications/desktop/README.md)
 for target details, requirements, and limitations.
 
-The **Desktop build and release** GitHub Actions workflow can build selected
-platforms and architectures as workflow artifacts. After a source semantic
-release is published, run it on `main` with that release's tag and the default
-`all` platform and architecture selections. It builds signed installers from
-that exact tag and attaches them to the existing release page. It does not
-create another tag or release. A manual run without a release tag still creates
-workflow artifacts only. Pull request CI does not build the complete installer
-matrix.
-
-For a source-only release, run **Actions → Source semantic release** on
-`main`: preview the next shared version, then publish it after merge. New
-source-only and desktop releases continue the same `vMAJOR.MINOR.PATCH`
-sequence from the highest existing stable tag with a major version of 1 or
-greater. The legacy `v0.3.0` notes are retained as an archived alias for
-`v1.0.2`. If canonical historical tag refs are missing, use the main-only
-**Restore canonical historical release tags** workflow; do not push those tags
-directly because that starts old desktop installer builds. This restores refs,
-not historical GitHub Releases or assets.
-Source-only releases provide categorized notes, GitHub-generated source ZIP
-and tarball archives, and a downloadable version-specific Markdown changelog
-without desktop installers. Publishing also opens a changelog pull request
-that adds `CHANGELOGS/vX.Y.Z.md` and updates `CHANGELOGS/CHANGELOG.md`.
-Merge that generated PR to save the versioned changelog in the repository. See
-[release security and artifact boundaries](.github/RELEASE_SECURITY.md).
-Each in-repository pull request automatically receives a categorized
-changelog record on its branch. The record is saved under `CHANGELOGS/entries/`
-when the PR merges; the source release uses those records in its release notes
-and versioned changelog. Fork-based PRs need a branch in this repository for
-the bot to write the record and run CI on the updated commit.
+On every push to `main`, the official **release-please** workflow opens or
+updates a release PR generated from Conventional Commit titles, including the
+`version/CHANGELOG.md` entry, `version/version.txt` and desktop
+`package.json`/`pyproject.toml` version updates, and the `version/vX.Y.Z.md`
+file. Review and merge it under the normal branch rules. Merging creates the tag `vX.Y.Z` and the published
+GitHub release with the generated notes. **Desktop packages**, run manually
+after a release, builds the Linux and Windows x64/ARM64 installers from the
+latest release tag and attaches all eight installers plus source archives,
+release-manifest.json, and SHA256SUMS to that release. Windows installers
+are unsigned. See the [release guide](.github/RELEASE_SECURITY.md).
 
 ## Develop from source
 
@@ -197,9 +177,11 @@ development, staging, or production service.
 ```text
 applications/desktop/   Electron shell, packaging, and desktop tests
 backend/                Local Python API and backend tests
+benchmarks/             Retrieval benchmark guides, code, and results
+docs/                   Project artwork, diagrams, and user guides
 frontend/               Next.js interface, browser tests, and unit tests
-docs/                   Project artwork and diagrams
-.github/workflows/      CI, desktop packaging, and source release workflows
+version/                Release Please version and changelog files
+.github/workflows/      CI, Release Please, and desktop packaging workflows
 ```
 
 ## License and project identity

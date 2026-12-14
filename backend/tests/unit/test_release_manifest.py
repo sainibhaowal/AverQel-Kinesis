@@ -1,7 +1,6 @@
-from __future__ import annotations
-
 import hashlib
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -10,157 +9,114 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[3]
-SCRIPT = ROOT / ".github/scripts/create-release-manifest.py"
-ASSET_NAMES = ("AverQel-linux-amd64.deb", "AverQel-windows-x64.exe")
+SCRIPT = ROOT / ".github/scripts/release-files.py"
+pytestmark = pytest.mark.unit_no_db
 
 
-def _run_manifest(
-    tmp_path: Path,
-    *,
-    version: str = "v1.2.13",
-    git_sha: str = "a" * 40,
-) -> subprocess.CompletedProcess[str]:
-    asset_dir = tmp_path / "assets"
-    asset_dir.mkdir(exist_ok=True)
-    for name in ASSET_NAMES:
-        (asset_dir / name).write_bytes(f"test asset: {name}".encode())
-
+def run_release(root, *args):
     return subprocess.run(
-        [
-            sys.executable,
-            str(SCRIPT),
-            "--version",
-            version,
-            "--git-sha",
-            git_sha,
-            "--asset-dir",
-            str(asset_dir),
-            "--output",
-            str(tmp_path / "release-manifest.json"),
-            "--base-url",
-            "https://github.com/sainibhaowal/AverQel/releases/latest/download",
-        ],
+        [sys.executable, str(SCRIPT), *args],
+        cwd=root,
         capture_output=True,
-        check=False,
         text=True,
+        check=False,
     )
 
 
-def test_manifest_records_asset_hashes_urls_and_component_provenance(
-    tmp_path: Path,
-) -> None:
-    result = _run_manifest(tmp_path)
+def test_stage_only_the_expected_files_with_canonical_names(tmp_path):
+    output = tmp_path / "applications/desktop/release"
+    output.mkdir(parents=True)
+    (output / "unpacked").mkdir()
+    (output / "metadata.yml").write_text("ignored")
+    for platform, extensions in {
+        "linux": ["deb", "rpm", "AppImage"],
+        "windows": ["exe"],
+    }.items():
+        for arch in ("x64", "arm64"):
+            for extension in extensions:
+                (output / f"package.{extension}").write_bytes(f"{platform}/{arch}".encode())
+            result = run_release(tmp_path, "stage", platform, arch)
+            assert result.returncode == 0, result.stderr
+            for extension in extensions:
+                staged = (
+                    tmp_path / "release-assets" / f"AverQel-Kinesis-{platform}-{arch}.{extension}"
+                )
+                assert staged.read_bytes() == f"{platform}/{arch}".encode()
+                (output / f"package.{extension}").unlink()
 
+
+def test_staging_rejects_duplicate_installers(tmp_path):
+    output = tmp_path / "applications/desktop/release"
+    output.mkdir(parents=True)
+    for name in ("first.exe", "second.exe"):
+        (output / name).write_bytes(b"installer")
+    assert run_release(tmp_path, "stage", "windows", "x64").returncode != 0
+
+
+def test_release_manifest_and_checksums(tmp_path):
+    assets = tmp_path / "release-assets"
+    assets.mkdir()
+    installers = [
+        "AverQel-Kinesis-linux-x64.deb",
+        "AverQel-Kinesis-linux-x64.rpm",
+        "AverQel-Kinesis-linux-x64.AppImage",
+        "AverQel-Kinesis-linux-arm64.deb",
+        "AverQel-Kinesis-linux-arm64.rpm",
+        "AverQel-Kinesis-linux-arm64.AppImage",
+        "AverQel-Kinesis-windows-x64.exe",
+        "AverQel-Kinesis-windows-arm64.exe",
+    ]
+    for name in installers:
+        (assets / name).write_bytes(name.encode())
+    # Missing source archives must fail before anything is written.
+    result = run_release(tmp_path, "manifest", "v1.1.0", "a" * 40, "example/app", "release-assets")
+    assert result.returncode != 0
+    for name in (
+        "AverQel-Kinesis-v1.1.0-source.zip",
+        "AverQel-Kinesis-v1.1.0-source.tar.gz",
+    ):
+        (assets / name).write_bytes(b"source-archive")
+    result = run_release(tmp_path, "manifest", "v1.1.0", "a" * 40, "example/app", "release-assets")
     assert result.returncode == 0, result.stderr
-    manifest_path = tmp_path / "release-manifest.json"
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    assert manifest["version"] == "v1.2.13"
-    assert manifest["git_sha"] == "a" * 40
-    assert manifest["components"] == {
-        "averqel": {"version": "v1.2.13", "git_sha": "a" * 40},
-    }
-    assert set(manifest["assets"]) == set(ASSET_NAMES)
-    for name in ASSET_NAMES:
-        content = f"test asset: {name}".encode()
-        asset = manifest["assets"][name]
-        assert asset["url"].endswith(f"/{name}")
-        assert asset["sha256"] == hashlib.sha256(content).hexdigest()
-        assert asset["size_bytes"] == len(content)
-
-
-@pytest.mark.parametrize(
-    ("version", "git_sha", "message"),
-    [
-        ("1.2.13", "a" * 40, "canonical vMAJOR.MINOR.PATCH"),
-        ("v1.2.13", "a" * 39, "full lowercase commit SHA"),
-    ],
-)
-def test_manifest_rejects_invalid_release_identity(
-    tmp_path: Path, version: str, git_sha: str, message: str
-) -> None:
-    result = _run_manifest(tmp_path, version=version, git_sha=git_sha)
-
-    assert result.returncode != 0
-    assert message in result.stderr
-
-
-def test_manifest_fails_when_a_required_package_is_missing(tmp_path: Path) -> None:
-    asset_dir = tmp_path / "assets"
-    asset_dir.mkdir()
-    (asset_dir / ASSET_NAMES[0]).write_bytes(b"Linux package")
-
-    result = subprocess.run(
-        [
-            sys.executable,
-            str(SCRIPT),
-            "--version",
-            "v1.2.13",
-            "--git-sha",
-            "a" * 40,
-            "--asset-dir",
-            str(tmp_path / "assets"),
-            "--output",
-            str(tmp_path / "release-manifest.json"),
-        ],
-        capture_output=True,
-        check=False,
-        text=True,
+    manifest = json.loads((assets / "release-manifest.json").read_text(encoding="utf-8"))
+    assert manifest["tag"] == "v1.1.0"
+    assert manifest["version"] == "1.1.0"
+    assert manifest["source_commit"] == "a" * 40
+    assert len(manifest["assets"]) == 10
+    assert len(manifest["source_archives"]) == 2
+    deb = next(
+        asset for asset in manifest["assets"] if asset["name"] == "AverQel-Kinesis-linux-x64.deb"
     )
-
-    assert result.returncode != 0
-    assert "missing or empty release asset" in result.stderr
-
-
-def test_desktop_release_workflow_covers_supported_platforms_and_uploads_packages() -> None:
-    workflow_path = ROOT / ".github/workflows/desktop-packaging.yml"
-    assert workflow_path.is_file(), "the desktop build and release workflow must be present"
-
-    workflow_text = workflow_path.read_text(encoding="utf-8")
-    import importlib.util
-
-    selector_path = ROOT / ".github/scripts/select-desktop-build-matrix.py"
-    spec = importlib.util.spec_from_file_location("desktop_build_matrix", selector_path)
-    assert spec is not None and spec.loader is not None
-    selector = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(selector)
-    matrix = selector.select_targets("push", "", "")
-    targets = {(entry["platform"], entry["arch"]) for entry in matrix}
-
-    assert targets == {
-        ("linux", "x64"),
-        ("linux", "arm64"),
-        ("windows", "x64"),
-        ("windows", "arm64"),
-        ("macos", "x64"),
-        ("macos", "arm64"),
-    }
-    assert "workflow_dispatch:" in workflow_text
-    assert "uses: actions/upload-artifact@v4" in workflow_text
-    assert "if-no-files-found: error" in workflow_text
-    assert "AverQel-linux-amd64.deb" in workflow_text
-    assert "AverQel-windows-x64.exe" in workflow_text
-    assert "create-release-manifest.py" in workflow_text
-    for extension in ("*.deb", "*.rpm", "*.AppImage", "*.exe", "*.dmg"):
-        assert extension in workflow_text
-    assert "AverQel_NeoSIS" not in workflow_text
-    assert "VPS_HOST" not in workflow_text
+    assert deb["platform"] == "linux"
+    assert deb["architecture"] == "x64"
+    assert deb["sha256"] == hashlib.sha256(deb["name"].encode()).hexdigest()
+    result = run_release(tmp_path, "checksums", "release-assets")
+    assert result.returncode == 0, result.stderr
+    lines = (assets / "SHA256SUMS").read_text(encoding="utf-8").splitlines()
+    assert len(lines) == 11
+    if shutil.which("sha256sum"):
+        verify = subprocess.run(
+            ["sha256sum", "-c", "SHA256SUMS"],
+            cwd=assets,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert verify.returncode == 0, verify.stderr
+        (assets / "AverQel-Kinesis-linux-x64.deb").write_bytes(b"tampered")
+        verify = subprocess.run(
+            ["sha256sum", "-c", "SHA256SUMS"],
+            cwd=assets,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert verify.returncode != 0
 
 
-def test_desktop_pnpm_approves_only_the_reviewed_installer_build_script() -> None:
+def test_desktop_pnpm_approves_only_the_reviewed_installer_build_script():
     policy = (ROOT / "applications/desktop/pnpm-workspace.yaml").read_text(encoding="utf-8")
-    config = yaml.safe_load(policy)
-
-    assert config == {
+    assert yaml.safe_load(policy) == {
         "packages": ["."],
         "allowBuilds": {"electron-winstaller": True},
     }
-
-
-def test_manifest_contract_includes_only_current_assets_and_harness_provenance() -> None:
-    script = SCRIPT.read_text(encoding="utf-8")
-
-    assert '"AverQel-linux-amd64.deb"' in script
-    assert '"AverQel-windows-x64.exe"' in script
-    assert '"AverQel-macos-universal.dmg"' not in script
-    assert '"AverQel-linux-x86_64.rpm"' not in script
-    assert "neosis" not in script.lower()

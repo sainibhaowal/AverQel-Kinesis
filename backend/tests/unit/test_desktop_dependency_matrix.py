@@ -96,6 +96,5 @@ def test_windows_arm64_build_uses_the_x64_python_runtime_for_onnx_support() -> N
     selected = _selected_pins(sys_platform="win32", platform_machine="AMD64")
 
     assert _only_pin(selected, "onnxruntime") == "==1.27.0"
-    workflow = (ROOT.parent / ".github/workflows/desktop-packaging.yml").read_text(encoding="utf-8")
-    assert "Set up x64 Python for the Windows ARM64 backend runtime" in workflow
-    assert "architecture: x64" in workflow
+    workflow = (ROOT.parent / ".github/workflows/desktop-release.yml").read_text(encoding="utf-8")
+    assert "matrix.platform == 'windows' && matrix.arch == 'arm64' && 'x64'" in workflow

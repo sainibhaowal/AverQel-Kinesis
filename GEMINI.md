@@ -1,4 +1,4 @@
-@./AGENTS.md
+@AGENTS.md
 
 Before implementation, read `AGENT_ENGINEERING_STANDARD.md` and follow
 `.agents/skills/production-change/SKILL.md`. After implementation, follow

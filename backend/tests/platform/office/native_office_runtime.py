@@ -22,6 +22,7 @@ from app.deepspace.services.tools.dependencies import workspace_dependencies
 from app.deepspace.services.tools.office import _office_process
 
 
+@pytest.mark.unit_no_db
 @pytest.mark.asyncio
 async def test_real_libreoffice_poppler_export_recalculate_and_render(tmp_path: Path) -> None:
     dependencies = workspace_dependencies(SimpleNamespace(deepspace_runtime_manifest_path=""))

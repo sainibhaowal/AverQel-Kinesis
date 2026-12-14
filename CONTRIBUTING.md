@@ -69,62 +69,9 @@ in the pull request, and ask maintainers when compatibility is unclear.
 
 ## Local verification
 
-Run focused checks while iterating. Before pushing, the installed pre-push hook
-runs a fast local gate in an isolated worktree. It covers workflow lint and the
-pre-push hook regression, backend static/security checks plus a focused CI guard
-test, frontend lint/tests/build/audit, and Electron shell tests. Run it manually:
-
-```bash
-bash .github/scripts/run-local-pr-ci.sh --fast
-```
-
-The GitHub `CI Passed` pull-request check remains the merge gate. It also runs
-the full backend database-free suite, all browser E2E tests, and the packaged
-desktop runtime build/smoke test on supported GitHub runners. To run that full
-locally reproducible suite on demand, use `bash .github/scripts/run-local-pr-ci.sh`;
-it is intentionally not repeated on every push because those jobs are much
-slower and require substantially more disk and CPU.
-
-Set up the pinned Python 3.12 backend environment, frontend and desktop pnpm
-dependencies, pre-commit, and Actionlint before the first push. The pre-push
-hook installs frontend dependencies from its lockfile inside the
-isolated worktree. That worktree is created under `~/.cache/averqel-kinesis`
-(or `$XDG_CACHE_HOME`) so the packaged backend build uses the home filesystem
-instead of a size-limited `/tmp` tmpfs. Temporary test and build files also use
-`~/.cache/averqel-kinesis/tmp` by default; set `AVERQEL_LOCAL_CI_TMPDIR` to
-override it. The runner does not install system
-packages or contact live application services. GitHub Dependency Review is
-hosted-only. Tool-calling replay is explicitly skipped until reviewed JSONL
-baselines are committed; the local and hosted summaries report that skip.
-
-The pull-request workflow still runs on GitHub after a push and publishes the
-required aggregate `CI Passed` result, including Windows native-runtime
-coverage. Local checks do not replace review of the exact commit's Actions
-results before merge. Desktop packaging and release runs are separate from PR
-CI; see `.github/RELEASE_SECURITY.md` for their triggers and signing needs.
-
-## Pull requests
-
-- Do not push directly to protected `main`; submit a pull request from your
-  working branch.
-- Use a title such as `feat: add provider health summary`, `fix: prevent ...`,
-  or `docs: explain ...`.
-- Keep the title concise and user-facing: GitHub includes it in release notes.
-  CI validates Conventional Commit syntax, and the release-label workflow
-  assigns the release category from the title. Maintainers may apply
-  `release:highlight` to surface a notable change or `skip-changelog` to omit
-  internal-only work.
-- Describe the user-visible behavior, implementation, tests, migrations, and
-  operational impact.
-- Include screenshots or logs for UI and workflow changes when useful.
-- Keep unrelated formatting, generated files, and dependency updates out of
-  the change.
-- Resolve all review conversations and wait for the required `CI Passed` check
-  before merging. Protected `main` must require that check; run
-  `.github/configure-main-protection.sh` with a repository-admin token when
-  configuring the repository.
-
-Install `pre-commit` and both repository Git hooks once after cloning:
+Install the backend Python 3.12 environment at `backend/.venv`, the locked
+frontend and desktop dependencies, pre-commit, and Actionlint. Install the
+local hooks after cloning:
 
 ```bash
 python -m pip install pre-commit
@@ -132,44 +79,23 @@ pre-commit install
 bash .github/scripts/install-pre-push-hook.sh
 ```
 
-The pre-push hook requires the CI dependencies above, `pre-commit`, `pnpm`, and
-Actionlint. It installs the frontend dependency tree from the committed lockfile
-in its isolated worktree; keep pnpm's package store available or allow package
-downloads on the first run. Playwright browser binaries are needed only for the
-full local suite; GitHub Actions installs its own browser dependencies.
+The pre-push hook checks each outgoing commit in a temporary Git worktree. It
+runs the pre-commit checks, database-free backend tests, backend static and
+dependency checks, frontend checks and build, Electron tests, and Actionlint.
+GitHub `CI Passed` also covers browser E2E and native runtime checks. See
+[testing guidance](backend/docs/platform/03-testing.md).
 
-For every pushed ref, the hook checks the commit in a temporary detached
-worktree under `~/.cache/averqel-kinesis/pre-push-worktrees` (or
-`$XDG_CACHE_HOME`). It runs formatting and hygiene hooks followed by the fast
-local gate. Formatter changes stay out of the active checkout and block the
-push until corrected and committed. GitHub's full PR workflow retains every
-merge-blocking job, including the complete backend suite, browser E2E, and
-packaged-runtime smoke. Hosted dependency review also remains in GitHub Actions.
-Inspect the exact commit's Actions results before merging.
+## Pull requests and releases
 
-Only reviewed pull requests may enter protected `main`. Release and VPS
-deployment workflows are intentionally manual and are not triggered by an
-ordinary pull request merge.
-
-After a merge, a maintainer may run **Actions → Source semantic release** on
-`main`. Use `preview` to inspect the next version; use `publish` to create a
-source-only GitHub Release with the next shared `vMAJOR.MINOR.PATCH` tag,
-categorized merged PRs, GitHub-generated ZIP/tarball, and a downloadable
-per-version Markdown
-changelog. Publishing also opens a changelog pull request for the protected
-`main` branch containing `CHANGELOGS/vX.Y.Z.md` and the updated changelog
-index; review and merge that PR to save the version files to `CHANGELOGS/`.
-Release-worthy Conventional Commits increment the patch number, including
-features and breaking changes. Docs-only and maintenance-only changes do not
-create a release.
-Source publishing does not automatically build desktop installers. To add them
-to that same release, run **Desktop build and release** on `main`, enter the
-published tag, and keep both target selections on `all`. See
-[.github/RELEASE_SECURITY.md](.github/RELEASE_SECURITY.md).
-
-For generated changelog pull requests to work, repository settings must allow
-GitHub Actions to create pull requests. The automation runs the required CI on
-the generated branch and does not bypass branch protection or approval.
+- Use a concise Conventional Commit title for squash merges, such as
+  `feat: add provider health summary`. Release Please reads those titles after
+  merge to generate the `version/CHANGELOG.md` entry and version bump.
+- Describe user-visible changes, verification, migrations, and operational
+  impact. Resolve review conversations and wait for `CI Passed` before merge.
+- Follow the [release guide](.github/RELEASE_SECURITY.md) to prepare and
+  publish a release. **release-please** automatically opens or updates the
+  release PR on pushes to `main`; merging it creates the tag and the published
+  release with generated notes.
 
 ## Commit style
 
@@ -183,7 +109,7 @@ chore(scope): maintain tooling without product behavior changes
 ```
 
 Breaking changes must be documented in the commit body with `BREAKING CHANGE:`
-so semantic release calculation can identify them.
+so Release Please version calculation can identify them.
 
 Pull request titles are also required to use Conventional Commit format because
 the automatic release calculation reads commit subjects. With squash merging,
@@ -191,5 +117,6 @@ GitHub uses the pull request title as the resulting commit subject. Use `feat:`
 for a backward-compatible feature, `fix:` for a bug fix, and the appropriate
 other conventional type for maintenance work. Mark a breaking change with `!`
 in the title, for example `feat(api)!: remove the legacy endpoint`; this keeps
-the breaking-change signal in the squash commit subject. An unrecognized or
-maintenance-only type does not cause an automatic release by itself.
+the breaking-change signal in the squash commit subject. Other conventional
+types (for example `docs:` or `chore:`) produce a patch bump when merged to
+`main`.
