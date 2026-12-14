@@ -110,12 +110,59 @@ jobs:
         env:
           CI: 'true'
 
+  dependency-review-capability:
+    name: Dependency graph capability
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      enabled: ${{ steps.capability.outputs.enabled }}
+    steps:
+      - name: Check dependency graph availability
+        id: capability
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY_API: ${{ github.api_url }}/repos/${{ github.repository }}
+        run: |
+          set -euo pipefail
+          response_file="$(mktemp)"
+          trap 'rm -f "$response_file"' EXIT
+          http_code="$(curl --silent --show-error --location \
+            --header "Accept: application/vnd.github+json" \
+            --header "Authorization: Bearer ${GH_TOKEN}" \
+            --output "$response_file" --write-out '%{http_code}' \
+            "$REPOSITORY_API")"
+
+          case "$http_code" in
+            200)
+              graph_status="$(jq -r '.security_and_analysis.dependency_graph.status // "disabled"' "$response_file")"
+              if [[ "$graph_status" == enabled ]]; then
+                echo "enabled=true" >> "$GITHUB_OUTPUT"
+              else
+                echo "enabled=false" >> "$GITHUB_OUTPUT"
+                echo "::warning::GitHub dependency graph is not enabled; Dependency Review will be skipped."
+              fi
+              ;;
+            403|404)
+              echo "enabled=false" >> "$GITHUB_OUTPUT"
+              echo "::warning::GitHub dependency graph is unavailable; Dependency Review will be skipped."
+              ;;
+            *)
+              cat "$response_file"
+              exit 1
+              ;;
+          esac
+
   dependency-review:
     name: Dependency review
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && needs.dependency-review-capability.outputs.enabled == 'true'
+    needs: dependency-review-capability
     runs-on: ubuntu-24.04
     permissions:
       contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -214,7 +261,7 @@ jobs:
   ci-passed:
     name: CI Passed
     if: always()
-    needs: [workflow-hygiene, backend, frontend, browser-e2e, dependency-review, desktop, packaged-desktop-backend, windows-native-runtime, office-runtime]
+    needs: [workflow-hygiene, backend, frontend, browser-e2e, dependency-review-capability, dependency-review, desktop, packaged-desktop-backend, windows-native-runtime, office-runtime]
     runs-on: ubuntu-24.04
     steps:
       - name: Require all quality jobs
@@ -225,10 +272,23 @@ jobs:
           python - <<'PY'
           import json, os, sys
           jobs = json.loads(os.environ['RESULTS'])
+          capability = jobs.get('dependency-review-capability', {})
+          graph_enabled = (capability.get('outputs') or {}).get('enabled') == 'true'
+          event_name = os.environ['EVENT_NAME']
+
+          def exempt(name, result):
+              if result != 'skipped':
+                  return False
+              if name == 'dependency-review-capability' and event_name != 'pull_request':
+                  return True
+              return (
+                  name == 'dependency-review'
+                  and (event_name != 'pull_request' or not graph_enabled)
+              )
+
           failed = [
               name for name, result in jobs.items()
-              if result['result'] != 'success'
-              and not (name == 'dependency-review' and result['result'] == 'skipped' and os.environ['EVENT_NAME'] != 'pull_request')
+              if result['result'] != 'success' and not exempt(name, result['result'])
           ]
           if failed:
               print('Required jobs did not succeed: ' + ', '.join(failed))
