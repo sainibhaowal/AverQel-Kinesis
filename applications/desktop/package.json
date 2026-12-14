@@ -1,7 +1,7 @@
 {
   "name": "averqel-kinesis-desktop",
   "private": true,
-  "version": "1.0.2",
+  "version": "1.1.0",
   "description": "Offline-first local AI and coding workspace",
   "homepage": "https://averqel.com",
   "desktopName": "AverQel Kinesis",
