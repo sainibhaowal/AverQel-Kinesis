@@ -25,6 +25,27 @@ def test_pull_request_ci_aggregates_all_required_jobs():
     assert {"browser-e2e", "packaged-desktop-backend", "windows-native-runtime"} <= set(jobs)
 
 
+def test_ci_skips_full_jobs_for_release_please_events():
+    ci = workflow("ci.yml")
+    jobs = ci["jobs"]
+    for name, job in jobs.items():
+        if name == "ci-passed":
+            continue
+        condition = job.get("if", "")
+        assert "startsWith(github.head_ref, 'release-please--')" in condition, name
+        assert "'chore(main): release'" in condition, name
+        assert "'release-please--branches--main'" in condition, name
+    gate = jobs["ci-passed"]
+    assert gate["if"] == "always()"
+    step = gate["steps"][0]
+    assert step["env"]["HEAD_REF"] == "${{ github.head_ref }}"
+    assert "HEAD_COMMIT_MESSAGE" in step["env"]
+    run = step["run"]
+    assert "is_release_please" in run
+    assert "head_ref.startswith('release-please--')" in run
+    assert "release-please--branches--main" in run
+
+
 def test_official_release_please_basic_workflow():
     release = workflow("release-please.yml")
     assert release["name"] == "release-please"

@@ -26,7 +26,11 @@ Settings → Actions → General, allow GitHub Actions to create pull requests.
 The workflow uses the default `GITHUB_TOKEN`. GitHub places checks triggered
 by a pull request opened with `GITHUB_TOKEN` into an approval-required state;
 a maintainer must approve those CI checks in the release PR before they can
-run. See [GitHub's `GITHUB_TOKEN` workflow documentation](https://docs.github.com/en/actions/concepts/security/github_token#when-github_token-triggers-workflow-runs).
+run. Full CI jobs are intentionally skipped on Release Please PRs
+(`release-please--*` branches) and on the merge push that publishes the
+release, because the source PRs already ran the full suite; only the
+lightweight **CI Passed** aggregator runs and passes via an explicit Release
+Please exemption. See [GitHub's `GITHUB_TOKEN` workflow documentation](https://docs.github.com/en/actions/concepts/security/github_token#when-github_token-triggers-workflow-runs).
 Do not grant the workflow a branch-protection bypass.
 
 The `simple` strategy tracks the version in `version/version.txt` (currently
@@ -56,7 +60,8 @@ not parsed.
    by `.github/scripts/release-version-file.py`). It does not build
    packages.
 2. Review the generated changelog section and merge the PR under the normal
-   branch rules (required CI and review). The merge itself — with no further
+   branch rules (review and the required **CI Passed** check, which passes by
+   the Release Please exemption above). The merge itself — with no further
    workflow — creates the tag and the published GitHub release, initially
    without installer assets.
 3. For installers, manually run **Actions → Desktop packages**

@@ -17,6 +17,7 @@ concurrency:
 jobs:
   workflow-hygiene:
     name: Workflow and repository hygiene
+    if: "${{ !((github.event_name == 'pull_request' && startsWith(github.head_ref, 'release-please--')) || (github.event_name == 'push' && (startsWith((github.event.head_commit.message || ''), 'chore(main): release') || contains((github.event.head_commit.message || ''), 'release-please--branches--main')))) }}"
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -41,6 +42,7 @@ jobs:
 
   backend:
     name: Backend quality
+    if: "${{ !((github.event_name == 'pull_request' && startsWith(github.head_ref, 'release-please--')) || (github.event_name == 'push' && (startsWith((github.event.head_commit.message || ''), 'chore(main): release') || contains((github.event.head_commit.message || ''), 'release-please--branches--main')))) }}"
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -68,6 +70,7 @@ jobs:
 
   frontend:
     name: Frontend quality
+    if: "${{ !((github.event_name == 'pull_request' && startsWith(github.head_ref, 'release-please--')) || (github.event_name == 'push' && (startsWith((github.event.head_commit.message || ''), 'chore(main): release') || contains((github.event.head_commit.message || ''), 'release-please--branches--main')))) }}"
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -90,6 +93,7 @@ jobs:
 
   browser-e2e:
     name: Browser end-to-end
+    if: "${{ !((github.event_name == 'pull_request' && startsWith(github.head_ref, 'release-please--')) || (github.event_name == 'push' && (startsWith((github.event.head_commit.message || ''), 'chore(main): release') || contains((github.event.head_commit.message || ''), 'release-please--branches--main')))) }}"
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -112,7 +116,7 @@ jobs:
 
   dependency-review-capability:
     name: Dependency graph capability
-    if: github.event_name == 'pull_request'
+    if: "${{ !((github.event_name == 'pull_request' && startsWith(github.head_ref, 'release-please--')) || (github.event_name == 'push' && (startsWith((github.event.head_commit.message || ''), 'chore(main): release') || contains((github.event.head_commit.message || ''), 'release-please--branches--main')))) && github.event_name == 'pull_request' }}"
     permissions:
       contents: read
     runs-on: ubuntu-24.04
@@ -157,7 +161,7 @@ jobs:
 
   dependency-review:
     name: Dependency review
-    if: github.event_name == 'pull_request' && needs.dependency-review-capability.outputs.enabled == 'true'
+    if: "${{ !((github.event_name == 'pull_request' && startsWith(github.head_ref, 'release-please--')) || (github.event_name == 'push' && (startsWith((github.event.head_commit.message || ''), 'chore(main): release') || contains((github.event.head_commit.message || ''), 'release-please--branches--main')))) && github.event_name == 'pull_request' && needs.dependency-review-capability.outputs.enabled == 'true' }}"
     needs: dependency-review-capability
     runs-on: ubuntu-24.04
     permissions:
@@ -174,6 +178,7 @@ jobs:
 
   desktop:
     name: Electron desktop shell
+    if: "${{ !((github.event_name == 'pull_request' && startsWith(github.head_ref, 'release-please--')) || (github.event_name == 'push' && (startsWith((github.event.head_commit.message || ''), 'chore(main): release') || contains((github.event.head_commit.message || ''), 'release-please--branches--main')))) }}"
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -193,6 +198,7 @@ jobs:
 
   packaged-desktop-backend:
     name: Packaged local backend build and smoke
+    if: "${{ !((github.event_name == 'pull_request' && startsWith(github.head_ref, 'release-please--')) || (github.event_name == 'push' && (startsWith((github.event.head_commit.message || ''), 'chore(main): release') || contains((github.event.head_commit.message || ''), 'release-please--branches--main')))) }}"
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -216,6 +222,7 @@ jobs:
 
   windows-native-runtime:
     name: Windows native runtime (${{ matrix.arch }})
+    if: "${{ !((github.event_name == 'pull_request' && startsWith(github.head_ref, 'release-please--')) || (github.event_name == 'push' && (startsWith((github.event.head_commit.message || ''), 'chore(main): release') || contains((github.event.head_commit.message || ''), 'release-please--branches--main')))) }}"
     strategy:
       fail-fast: false
       matrix:
@@ -241,6 +248,7 @@ jobs:
 
   office-runtime:
     name: Native Office and PDF runtime
+    if: "${{ !((github.event_name == 'pull_request' && startsWith(github.head_ref, 'release-please--')) || (github.event_name == 'push' && (startsWith((github.event.head_commit.message || ''), 'chore(main): release') || contains((github.event.head_commit.message || ''), 'release-please--branches--main')))) }}"
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -268,6 +276,8 @@ jobs:
         env:
           RESULTS: ${{ toJSON(needs) }}
           EVENT_NAME: ${{ github.event_name }}
+          HEAD_REF: ${{ github.head_ref }}
+          HEAD_COMMIT_MESSAGE: ${{ github.event.head_commit.message || '' }}
         run: |
           python - <<'PY'
           import json, os, sys
@@ -275,10 +285,27 @@ jobs:
           capability = jobs.get('dependency-review-capability', {})
           graph_enabled = (capability.get('outputs') or {}).get('enabled') == 'true'
           event_name = os.environ['EVENT_NAME']
+          head_ref = os.environ.get('HEAD_REF', '')
+          head_commit = os.environ.get('HEAD_COMMIT_MESSAGE', '')
+          # Release Please PRs and their merge push only bump versions and
+          # changelog text; the source PRs already ran the full CI suite, so
+          # the full jobs are intentionally skipped for these events.
+          is_release_please = (
+              (event_name == 'pull_request' and head_ref.startswith('release-please--'))
+              or (
+                  event_name == 'push'
+                  and (
+                      head_commit.startswith('chore(main): release')
+                      or 'release-please--branches--main' in head_commit
+                  )
+              )
+          )
 
           def exempt(name, result):
               if result != 'skipped':
                   return False
+              if is_release_please:
+                  return True
               if name == 'dependency-review-capability' and event_name != 'pull_request':
                   return True
               return (
@@ -293,5 +320,9 @@ jobs:
           if failed:
               print('Required jobs did not succeed: ' + ', '.join(failed))
               sys.exit(1)
-          print('All required CI jobs succeeded.')
+          if is_release_please:
+              print('Release Please PR/merge: full CI jobs intentionally skipped '
+                    '(source PRs already validated this code).')
+          else:
+              print('All required CI jobs succeeded.')
           PY

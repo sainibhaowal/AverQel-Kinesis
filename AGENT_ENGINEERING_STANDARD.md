@@ -196,8 +196,11 @@ The **Desktop packages** workflow builds Linux and Windows x64 and ARM64
 installers for manual builds and attachment to the latest release. The official **release-please** workflow
 opens and updates a release PR from Conventional Commit titles on every push
 to `main`. Merging that PR creates the tag and the published GitHub release
-with generated notes. The manual Desktop packages workflow builds installers
-from the latest release tag and attaches them to that release. The `version/CHANGELOG.md`
+with generated notes. Full CI jobs are skipped on Release Please PRs and
+their merge push; the source PRs already ran CI and the **CI Passed**
+aggregator passes via an explicit exemption. The manual Desktop packages
+workflow builds installers from the latest release tag and attaches them to
+that release. The `version/CHANGELOG.md`
 section for the version is the GitHub release-note source. See
 [.github/RELEASE_SECURITY.md](.github/RELEASE_SECURITY.md).
 Never trigger a build, release, or deployment unless the user explicitly
