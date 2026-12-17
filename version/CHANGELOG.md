@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1](https://github.com/sainibhaowal/AverQel-Kinesis/compare/v1.1.0...v1.1.1) (2026-12-17)
+
+
+### Bug Fixes
+
+* **ci:** skip full CI jobs on Release Please PRs and release merge ([6df7b2c](https://github.com/sainibhaowal/AverQel-Kinesis/commit/6df7b2c8bfbd12f1eacd4571497a2e9b28ca5883))
+
 ## [1.1.0](https://github.com/sainibhaowal/AverQel-Kinesis/compare/v1.0.2...v1.1.0) (2026-12-14)
 
 
