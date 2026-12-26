@@ -131,4 +131,12 @@ __all__ = [
 ]
 from .jobs import TerminalJob, TerminalSession, WaitObservation  # noqa: F401
 from .manager import TerminalManager  # noqa: F401
-from .process import OutputBuffer as OutputBuffer  # noqa: F401
+from .process import (
+    ManagedProcess as ManagedProcess,
+)  # noqa: F401
+from .process import (
+    NativeTerminalBackend as NativeTerminalBackend,
+)
+from .process import (
+    OutputBuffer as OutputBuffer,
+)
