@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.1.2](https://github.com/sainibhaowal/AverQel-Kinesis/compare/v1.1.1...v1.1.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* **backend:** restore terminals facade re-exports for ManagedProcess and _WindowsPtyHost ([81e436a](https://github.com/sainibhaowal/AverQel-Kinesis/commit/81e436a45920734d1c18c933a00207bffb037099))
+* **backend:** update moved imports in run_backend.py for packaged startup ([111f071](https://github.com/sainibhaowal/AverQel-Kinesis/commit/111f0712d805d60b264cb49e2eaf847930a53f6b))
+* **backend:** upgrade pypdf to 7.2.0 and fix facade import order ([485ef0a](https://github.com/sainibhaowal/AverQel-Kinesis/commit/485ef0a391af659173d1ce1a8e6d33ae3b3c7c38))
+* **frontend:** resolve prod pnpm audit advisories and use next/link in privacy docs ([485fd5f](https://github.com/sainibhaowal/AverQel-Kinesis/commit/485fd5fffc350d34d1cba0cb72754f5a6557f77f))
+
 ## [1.1.1](https://github.com/sainibhaowal/AverQel-Kinesis/compare/v1.1.0...v1.1.1) (2026-12-17)
 
 
