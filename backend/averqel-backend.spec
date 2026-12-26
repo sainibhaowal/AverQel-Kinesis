@@ -16,7 +16,7 @@ sys.path.insert(0, str(backend_dir))
 # FastAPI routes and provider implementations are partly imported by string, so
 # include all app modules. MCP catalog seeding is also loaded dynamically.
 hiddenimports = collect_submodules("app", on_error="warn")
-hiddenimports += ["app.main", "scripts.seed_mcp_catalog"]
+hiddenimports += ["app.main", "scripts.database.seed_reviewed_mcp_catalog"]
 datas = collect_data_files("app")
 # The SSH client embeds this standalone stdlib helper on the remote host.
 # PyInstaller archives Python modules as bytecode, so keep the source as data
@@ -93,7 +93,7 @@ a = Analysis(
 # Ship a platform-specific manifest alongside the frozen payload. At runtime,
 # relative paths resolve to the bundle root, and verification checks that every
 # listed dependency exists in the PyInstaller module graph.
-from app.deepspace.services.runtime_manifest import (
+from app.deepspace.services.runtime.runtime_manifest import (
     RUNTIME_PACKAGE_DISTRIBUTIONS,
     pyinstaller_runtime_manifest,
 )

@@ -31,7 +31,8 @@ from sqlalchemy.orm import Session
 
 from app.auth.dependencies import AuthContext
 from app.core.config import get_settings
-from app.deepspace.models.agent_team import (
+from app.deepspace.models.conversations.session_event import DeepSpaceSessionEvent
+from app.deepspace.models.planning.agent_team import (
     TEAM_MEMBER_STATE_FINISHED,
     TEAM_MEMBER_STATE_IDLE,
     TEAM_MEMBER_STATE_RUNNING,
@@ -40,17 +41,10 @@ from app.deepspace.models.agent_team import (
     TeamMember,
     TeamMessage,
 )
-from app.deepspace.models.session_event import DeepSpaceSessionEvent
-from app.deepspace.models.subagent import DeepSpaceSubagentRun
-from app.deepspace.models.workspace_file import DeepSpaceWorkspaceFile
-from app.deepspace.services.agent_team import notify_team_change
+from app.deepspace.models.planning.subagent import DeepSpaceSubagentRun
+from app.deepspace.models.workspace.workspace_file import DeepSpaceWorkspaceFile
 from app.deepspace.services.chat_service import DeepSpaceChatService
-from app.deepspace.services.durable_subagent_manager import (
-    DurableChildLease,
-    DurableSubagentManager,
-    get_durable_subagent_manager,
-)
-from app.deepspace.services.session_events import (
+from app.deepspace.services.sessions.session_events import (
     SUBAGENT_DESCRIPTOR,
     SUBAGENT_END,
     SUBAGENT_PRESET,
@@ -59,21 +53,27 @@ from app.deepspace.services.session_events import (
     TEAM_MESSAGE,
     SessionEventStore,
 )
-from app.deepspace.services.subagent_cold_resume import (
+from app.deepspace.services.subagents.orchestration.agent_team import notify_team_change
+from app.deepspace.services.subagents.orchestration.durable_subagent_manager import (
+    DurableChildLease,
+    DurableSubagentManager,
+    get_durable_subagent_manager,
+)
+from app.deepspace.services.subagents.orchestration.subagent_cold_resume import (
     apply_cold_resume_composition,
     cold_resume_from_db_row,
 )
-from app.deepspace.services.subagent_lifecycle import (
+from app.deepspace.services.subagents.orchestration.subagent_lifecycle import (
     ActivationObserver,
     SubagentRunEndInfo,
     SubagentRunInfo,
     create_activation_observer,
     create_lifecycle_emitter,
 )
-from app.deepspace.services.subagent_lifecycle import (
+from app.deepspace.services.subagents.orchestration.subagent_lifecycle import (
     SubagentResult as LifecycleResult,
 )
-from app.deepspace.services.subagent_runner import run_child_turn
+from app.deepspace.services.subagents.orchestration.subagent_runner import run_child_turn
 from app.platform.database.session import get_session_factory, set_db_tenant_context
 from app.platform.worker.celery_app import celery_app
 
@@ -416,9 +416,9 @@ def _maybe_wake_parent_on_child_completion(
         return False
 
     try:
-        from app.deepspace.models.agent_runtime import DeepSpaceAgentRun
-        from app.deepspace.models.queued_turn import DeepSpaceQueuedTurn
-        from app.deepspace.services.turn_queue import (
+        from app.deepspace.models.conversations.queued_turn import DeepSpaceQueuedTurn
+        from app.deepspace.models.memory.agent_runtime import DeepSpaceAgentRun
+        from app.deepspace.services.context.execution.turn_queue import (
             QUEUEABLE_STATUSES,
             DeepSpaceTurnQueueStore,
         )
@@ -801,7 +801,7 @@ def run_subagent_turn_task(
         async def execute(
             turn_messages: list[dict[str, Any]],
         ) -> tuple[str, str, str | None]:
-            from app.deepspace.services.skill_scope import scope_from_payload
+            from app.deepspace.services.skills.skill_scope import scope_from_payload
 
             descriptor = child.descriptor if isinstance(child.descriptor, dict) else {}
             child_skill_scope = scope_from_payload(

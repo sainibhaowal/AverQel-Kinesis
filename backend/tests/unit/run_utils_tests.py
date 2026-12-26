@@ -15,7 +15,7 @@ def run_atomic_write_tests():
     import tempfile
     import threading
 
-    from app.deepspace.utils.atomic_write import (
+    from app.deepspace.utils.fs.atomic_write import (
         FileLock,
         atomic_write_json,
         with_file_lock,
@@ -101,7 +101,7 @@ def run_brand_tests():
     print("\nRunning brand tests...")
     import uuid
 
-    from app.deepspace.utils.brand import (
+    from app.deepspace.utils.platform.brand import (
         AgentId,
         BrandedInt,
         BrandedStr,
@@ -207,7 +207,7 @@ def run_chunked_list_tests():
     print("\nRunning chunked_list tests...")
     from pydantic import ValidationError
 
-    from app.deepspace.utils.chunked_list import (
+    from app.deepspace.utils.data.chunked_list import (
         CHUNK_CAPACITY,
         append_chunked_list,
         chunked_list_get,
@@ -320,7 +320,7 @@ def run_code_language_tests():
     print("\nRunning code_language tests...")
     from pathlib import Path
 
-    from app.deepspace.utils.code_language import (
+    from app.deepspace.utils.platform.code_language import (
         CODE_HIGHLIGHT_EXTENSIONS,
         EXTENSION_TO_LANGUAGE,
         LANGUAGE_EXTENSIONS,
@@ -390,7 +390,7 @@ def run_crypto_tests():
     print("\nRunning crypto tests...")
     import uuid
 
-    from app.deepspace.utils.crypto import (
+    from app.deepspace.utils.platform.crypto import (
         base64_to_bytes,
         base64url_to_bytes,
         bytes_to_base64,
@@ -495,7 +495,7 @@ def run_crypto_tests():
 
 def run_deque_tests():
     print("\nRunning deque tests...")
-    from app.deepspace.utils.deque import Deque, DequeWithMaxlen
+    from app.deepspace.utils.data.deque import Deque, DequeWithMaxlen
 
     # Test empty
     dq = Deque[int]()

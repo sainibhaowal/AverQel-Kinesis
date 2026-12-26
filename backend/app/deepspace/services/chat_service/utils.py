@@ -15,18 +15,18 @@ from datetime import datetime
 from functools import lru_cache
 from typing import Any, Literal
 
-from app.deepspace.services.tool_registry import (
+from app.deepspace.services.permissions.tool_registry import (
     ToolRegistry,
     build_native_tool_registry,
 )
 from app.deepspace.services.tools import (
     NATIVE_TOOL_DEFINITIONS,
 )
-from app.providers.services.base import ProviderRequestError
-from app.providers.services.image_inputs import SUPPORTED_IMAGE_MIME_TYPES
-from app.providers.services.reasoning_capabilities import (
+from app.providers.services.capabilities.image_inputs import SUPPORTED_IMAGE_MIME_TYPES
+from app.providers.services.capabilities.reasoning_capabilities import (
     normalize_reasoning_effort_value,
 )
+from app.providers.services.core.base import ProviderRequestError
 
 
 def _pkg_attr(name: str, default: Any) -> Any:
@@ -536,7 +536,7 @@ ANALYZE_TOOL = {
 }
 
 # Native tool definitions come from the unified tools package
-# (app.deepspace.services.tools.unified.UNIFIED_TOOLS), which is re-exported
+# (app.deepspace.services.tools.discovery.unified.UNIFIED_TOOLS), which is re-exported
 # through NATIVE_TOOL_DEFINITIONS. The legacy UNIVERSAL_* read/find/write/edit/
 # delete dicts are removed: the single `read`/`write` tools now route Library,
 # note, memory, and workspace resources through their owning handlers.

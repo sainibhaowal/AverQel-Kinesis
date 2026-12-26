@@ -1,4 +1,8 @@
-from app.providers.services.base import (
+from app.providers.services.adapters.opencode_zen_provider import (
+    OpenCodeGoProvider as OpenCodeZenProvider,
+)
+from app.providers.services.capabilities.usage_normalizer import normalize_chat_usage
+from app.providers.services.core.base import (
     ChatProvider,
     EmbeddingProvider,
     HealthCheckProvider,
@@ -8,13 +12,8 @@ from app.providers.services.base import (
     RerankerProvider,
     WebSearchProvider,
 )
-from app.providers.services.opencode_zen_provider import OpenCodeGoProvider as OpenCodeZenProvider
-from app.providers.services.provider_health_service import ProviderHealthService
-from app.providers.services.provider_management_service import ProviderManagementService
-from app.providers.services.provider_models_service import ProviderModelsService
-from app.providers.services.provider_oauth_service import ProviderOAuthService
-from app.providers.services.registry import ProviderRegistry
-from app.providers.services.types import (
+from app.providers.services.core.registry import ProviderRegistry
+from app.providers.services.core.types import (
     ChatGenerateRequest,
     ChatGenerateResponse,
     EmbeddingRequest,
@@ -30,7 +29,10 @@ from app.providers.services.types import (
     WebSearchResponse,
     WebSearchResultItem,
 )
-from app.providers.services.usage_normalizer import normalize_chat_usage
+from app.providers.services.management.provider_health_service import ProviderHealthService
+from app.providers.services.management.provider_management_service import ProviderManagementService
+from app.providers.services.management.provider_models_service import ProviderModelsService
+from app.providers.services.management.provider_oauth_service import ProviderOAuthService
 
 __all__ = [
     "ChatGenerateRequest",

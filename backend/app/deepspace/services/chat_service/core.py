@@ -19,49 +19,49 @@ from app.deepspace.services.chat_service.utils import (
     _pkg_attr,
 )
 from app.deepspace.services.chat_service.workspace import _WorkspaceMixin
-from app.deepspace.services.context_budget import AdaptiveContextBudget
-from app.deepspace.services.context_cache import DeepSpaceContextCache
-from app.deepspace.services.context_epoch import DeepSpaceContextEpochStore
-from app.deepspace.services.mcp_bridge import DeepSpaceMCPBridge
-from app.deepspace.services.mcp_result_store import MCPResultStore
-from app.deepspace.services.mcp_tool_broker import (
-    MCPToolBroker,
-)
-from app.deepspace.services.media_artifacts import DeepSpaceMediaArtifactService
-from app.deepspace.services.native_tool_broker import (
-    NativeToolBroker,
-)
-from app.deepspace.services.plan_mode import (
-    PlanModeService,
-)
-from app.deepspace.services.provider_circuit import DeepSpaceProviderCircuit
-from app.deepspace.services.runtime_invariants import (
-    get_invariant_registry,
-)
-from app.deepspace.services.runtime_policy import DeepSpaceToolPolicy
-from app.deepspace.services.runtime_store import DeepSpaceRuntimeStore
-from app.deepspace.services.sandbox_mode import SandboxModeService
-from app.deepspace.services.session_events import (
-    SessionEventStore,
-)
-from app.deepspace.services.session_telemetry import get_session_telemetry
-from app.deepspace.services.task_loop import (
+from app.deepspace.services.context.execution.task_loop import (
     DeepSpaceTaskLoopStore,
 )
-from app.deepspace.services.time_context import (
+from app.deepspace.services.context.window.context_budget import AdaptiveContextBudget
+from app.deepspace.services.context.window.context_cache import DeepSpaceContextCache
+from app.deepspace.services.context.window.context_epoch import DeepSpaceContextEpochStore
+from app.deepspace.services.context.window.time_context import (
     TimeContextService,
 )
-from app.deepspace.services.tool_pipeline import DeepSpaceToolPipeline
-from app.deepspace.services.tool_result_store import ToolResultStore
+from app.deepspace.services.goals.plan_mode import (
+    PlanModeService,
+)
+from app.deepspace.services.integrations.providers.provider_circuit import DeepSpaceProviderCircuit
+from app.deepspace.services.mcp.mcp_bridge import DeepSpaceMCPBridge
+from app.deepspace.services.mcp.mcp_result_store import MCPResultStore
+from app.deepspace.services.mcp.mcp_tool_broker import (
+    MCPToolBroker,
+)
+from app.deepspace.services.permissions.native_tool_broker import (
+    NativeToolBroker,
+)
+from app.deepspace.services.permissions.tool_pipeline import DeepSpaceToolPipeline
+from app.deepspace.services.permissions.tool_result_store import ToolResultStore
+from app.deepspace.services.runtime.runtime_invariants import (
+    get_invariant_registry,
+)
+from app.deepspace.services.runtime.runtime_policy import DeepSpaceToolPolicy
+from app.deepspace.services.runtime.runtime_store import DeepSpaceRuntimeStore
+from app.deepspace.services.sandbox.sandbox_mode import SandboxModeService
+from app.deepspace.services.sessions.session_events import (
+    SessionEventStore,
+)
+from app.deepspace.services.sessions.session_telemetry import get_session_telemetry
 from app.deepspace.services.tools import (
     NATIVE_TOOL_DEADLINES,
 )
-from app.deepspace.services.workspaces import WorkspaceSelectionService
+from app.deepspace.services.workspace.artifacts.media_artifacts import DeepSpaceMediaArtifactService
+from app.deepspace.services.workspace.core.workspaces import WorkspaceSelectionService
 from app.providers.services import ProviderRegistry
-from app.providers.services.provider_secret_crypto import (
+from app.providers.services.core.selection_service import ProviderSelectionService
+from app.providers.services.management.provider_secret_crypto import (
     ProviderSecretCrypto,
 )
-from app.providers.services.selection_service import ProviderSelectionService
 
 logger = logging.getLogger(__name__)
 
@@ -88,7 +88,7 @@ class DeepSpaceChatService(
         self.request_metrics = DeepSpaceRequestMetricsRepository(db)
         self.context_cache = DeepSpaceContextCache()
         self.context_budget = AdaptiveContextBudget()
-        from app.deepspace.services.compaction_pipeline import CompactionPrecomputer
+        from app.deepspace.services.context.window.compaction_pipeline import CompactionPrecomputer
 
         self.compaction_precomputer = CompactionPrecomputer()
         self.context_epochs = DeepSpaceContextEpochStore()
@@ -130,11 +130,11 @@ class DeepSpaceChatService(
         self.sandbox_mode = SandboxModeService(db)
         self.workspace_selection = WorkspaceSelectionService(db)
         # Initialize goal round driver
-        from app.deepspace.services.goal_driver import GoalRoundDriver
+        from app.deepspace.services.goals.goal_driver import GoalRoundDriver
 
         self.goal_driver = GoalRoundDriver(self, settings)
         # Initialize session title service
-        from app.deepspace.services.session_titles import SessionTitleService
+        from app.deepspace.services.sessions.session_titles import SessionTitleService
 
         self.session_title_service = SessionTitleService(
             settings=settings,
@@ -149,7 +149,9 @@ class DeepSpaceChatService(
             ),
         )
         # Initialize out-of-process subagent providers
-        from app.deepspace.services.subagent_providers import initialize_providers_from_settings
+        from app.deepspace.services.subagents.orchestration.subagent_providers import (
+            initialize_providers_from_settings,
+        )
 
         initialize_providers_from_settings(settings)
         self._tool_pipeline = DeepSpaceToolPipeline(

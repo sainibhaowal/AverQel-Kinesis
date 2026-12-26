@@ -12,7 +12,6 @@ from pathlib import Path
 from app.core.config import Settings
 from app.core.errors import ApiError
 from app.documents.services.pdf_render_service import PdfRenderService
-from app.ingestion.services.conversion_service import ConversionService
 from app.ingestion.services.extractors.audio_extractor import AudioTranscriptionExtractor
 from app.ingestion.services.extractors.base import (
     BaseExtractor,
@@ -36,8 +35,9 @@ from app.ingestion.services.extractors.text_extractors import (
     PlainTextExtractor,
 )
 from app.ingestion.services.extractors.xlsx_extractor import XlsxExtractor
-from app.ingestion.services.ocr_service import OcrService
-from app.ingestion.services.vision_service import VisionService
+from app.ingestion.services.processing.conversion_service import ConversionService
+from app.ingestion.services.processing.ocr_service import OcrService
+from app.ingestion.services.processing.vision_service import VisionService
 from app.system.services.metrics_service import UNSUPPORTED_FORMAT_FALLBACK_TOTAL
 
 logger = logging.getLogger(__name__)

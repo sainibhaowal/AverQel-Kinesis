@@ -12,7 +12,6 @@ from app.auth.dependencies import AuthContext, get_auth_context
 from app.core.config import get_settings
 from app.core.errors import ApiError
 from app.deepspace.api.host.deliverables import router as deliverables_router
-from app.deepspace.services.file_references import get_file_reference_service
 from app.deepspace.services.host import (
     AnonymousUserIdService,
     BrowseCapability,
@@ -31,8 +30,9 @@ from app.deepspace.services.host import (
     create_plugin_inventory_service,
     create_product_telemetry_service,
 )
-from app.deepspace.services.slash_commands import get_slash_command_registry
-from app.deepspace.services.workspace_root import workspace_root_for
+from app.deepspace.services.plugins.slash_commands import get_slash_command_registry
+from app.deepspace.services.workspace.core.workspace_root import workspace_root_for
+from app.deepspace.services.workspace.files.file_references import get_file_reference_service
 from app.platform.database.session import get_db
 
 router = APIRouter(
@@ -421,7 +421,7 @@ async def execute_slash_command(
 
     from app.core.config import get_settings
     from app.deepspace.repositories.chat import DeepSpaceChatRepository
-    from app.deepspace.services.slash_commands import SlashCommandContext
+    from app.deepspace.services.plugins.slash_commands import SlashCommandContext
 
     try:
         conv_uuid = uuid.UUID(conversation_id)

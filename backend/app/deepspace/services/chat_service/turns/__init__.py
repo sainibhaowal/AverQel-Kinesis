@@ -21,7 +21,7 @@ from app.deepspace.services.chat_service.utils import (
     _TurnState,
     sse,
 )
-from app.providers.services.base import ProviderRequestError
+from app.providers.services.core.base import ProviderRequestError
 
 logger = logging.getLogger(__name__)
 

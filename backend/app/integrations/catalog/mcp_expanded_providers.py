@@ -782,7 +782,7 @@ def _load_live_composio_providers() -> tuple[tuple[ExpandedMCPProvider, ...], bo
     empty result as "Composio publishes nothing".
     """
     from app.core.config import get_settings
-    from app.integrations.services.composio_service import composio_client_or_none
+    from app.integrations.services.connectors.composio_service import composio_client_or_none
 
     client = composio_client_or_none(get_settings())
     if client is None:

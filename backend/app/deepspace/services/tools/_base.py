@@ -24,8 +24,8 @@ from sqlalchemy.orm import Session
 
 from app.auth.dependencies import AuthContext
 from app.core.config import Settings
-from app.deepspace.services.tool_registry import ToolArguments
-from app.deepspace.services.tool_result_store import ToolResultStore
+from app.deepspace.services.permissions.tool_registry import ToolArguments
+from app.deepspace.services.permissions.tool_result_store import ToolResultStore
 
 #: The execution mode a tool declares to the policy layer.
 ToolMode = Literal["read", "write", "interactive"]

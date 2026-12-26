@@ -13,7 +13,7 @@ from sqlalchemy import select, text
 from app.core.config import get_settings
 from app.integrations.models.connector import Connector, ConnectorStatus
 from app.integrations.models.integration import Integration
-from app.integrations.services.connector_orchestrator import ConnectorOrchestrator
+from app.integrations.services.connectors.connector_orchestrator import ConnectorOrchestrator
 from app.platform.database.session import get_session_factory
 from app.platform.worker.celery_app import celery_app
 from app.system.services.metrics_service import (

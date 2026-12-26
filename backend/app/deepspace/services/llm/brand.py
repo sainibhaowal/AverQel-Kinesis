@@ -9,7 +9,7 @@ if TYPE_CHECKING:
     ModelModality = NewType("ModelModality", str)
     ProviderRoute = NewType("ProviderRoute", str)
 
-from app.deepspace.utils.brand import branded
+from app.deepspace.utils.platform.brand import branded
 
 # Create branded types using the branded() function
 ProviderRequestId = branded("ProviderRequestId", str)  # type: ignore[misc]

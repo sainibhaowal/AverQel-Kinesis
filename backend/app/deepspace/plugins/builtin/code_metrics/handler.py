@@ -46,7 +46,7 @@ def _workspace_root(context: Any) -> Path:
     settings = getattr(context, "settings", None)
     auth = getattr(context, "auth", None)
     if settings is not None and auth is not None:
-        from app.deepspace.services.workspace_root import workspace_root_for
+        from app.deepspace.services.workspace.core.workspace_root import workspace_root_for
 
         return Path(workspace_root_for(settings, auth.tenant_id, auth.user_id))
     return Path.cwd()

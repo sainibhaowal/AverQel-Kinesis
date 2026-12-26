@@ -116,7 +116,7 @@ them. When the desktop uses its embedded manifest, Office commands may be
 resolved from the host `PATH`; an explicitly configured manifest stays
 restricted to its declared executables. The dependency report identifies the
 source for each Office command. The Python script
-`backend/scripts/write_runtime_manifest.py` remains available for separately
+`backend/scripts/runtime/generate_runtime_manifest.py` remains available for separately
 assembled Python runtimes. `copy_runtime_payload()`
 copies only manifest-declared packages and executables into a new destination,
 records SHA-256 hashes, and verifies the copied payload. All declared paths

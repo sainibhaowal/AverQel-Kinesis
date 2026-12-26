@@ -14,15 +14,15 @@ from app.deepspace.services.chat_service.utils import (
     _TurnState,
     sse,
 )
-from app.deepspace.services.reasoning_privacy import (
+from app.deepspace.services.context.guards.reasoning_privacy import (
     REASONING_REDACTION_VERSION,
 )
-from app.deepspace.services.session_events import (
+from app.deepspace.services.sessions.session_events import (
     ASSISTANT_MESSAGE,
     TURN_END,
 )
 from app.providers.services import ChatGenerateRequest
-from app.query.services.visual_blocks import normalize_visual_markdown
+from app.query.services.synthesis.visual_blocks import normalize_visual_markdown
 
 logger = logging.getLogger(__name__)
 
@@ -35,7 +35,9 @@ class _TurnSettleMixin:
         """Phase 4 of a turn: answer, citations, memory and background indexing."""
         if state.aborted:
             try:
-                from app.deepspace.services.execution_claims import ExecutionClaimService
+                from app.deepspace.services.context.execution.execution_claims import (
+                    ExecutionClaimService,
+                )
 
                 ExecutionClaimService().release_claim(
                     tenant_id=state.auth.tenant_id,
@@ -649,7 +651,9 @@ class _TurnSettleMixin:
             payload={"status": "completed", "turn": state.turn_number},
         )
         try:
-            from app.deepspace.services.execution_claims import ExecutionClaimService
+            from app.deepspace.services.context.execution.execution_claims import (
+                ExecutionClaimService,
+            )
 
             claim_status = (
                 "stopped_by_user"

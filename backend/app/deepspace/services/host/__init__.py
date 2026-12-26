@@ -61,7 +61,7 @@ from app.deepspace.services.host.web_server import (
     is_wildcard_host,
     normalize_bind_address,
 )
-from app.deepspace.services.workspace_changes import WorkspaceChangesService
+from app.deepspace.services.workspace.core.workspace_changes import WorkspaceChangesService
 
 __all__ = [
     # Web Server

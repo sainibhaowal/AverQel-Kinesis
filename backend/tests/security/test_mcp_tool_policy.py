@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from tests.integration import test_mcp_phase5_policy as phase5_tests
+from tests.integration.integrations import test_mcp_phase5_policy as phase5_tests
 
 
 def test_tool_policy_is_deny_first_and_requires_approval_for_risk(db_session, seed_user) -> None:

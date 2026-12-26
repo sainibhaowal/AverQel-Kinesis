@@ -242,7 +242,7 @@ def init_local_system() -> None:
     # Allow skipping MCP catalog sync for faster local startup (e.g., CI or dev).
     if os.environ.get("AKS_SKIP_MCP_CATALOG_SYNC", "").strip().lower() not in {"1", "true", "yes"}:
         try:
-            from scripts.seed_mcp_catalog import seed_mcp_catalog
+            from scripts.database.seed_reviewed_mcp_catalog import seed_mcp_catalog
 
             mcp_res = seed_mcp_catalog()
             print(f"✓ Local MCP catalog verified ({mcp_res.get('total', 0)} connectors)")

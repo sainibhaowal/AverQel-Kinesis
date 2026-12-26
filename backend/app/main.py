@@ -19,40 +19,41 @@ from app.core.http_proxy import (
 )
 from app.core.logging import configure_logging
 from app.core.middleware import RequestContextMiddleware
-from app.deepspace.api import acp as deepspace_acp
-from app.deepspace.api import artifacts as deepspace_artifacts
-from app.deepspace.api import browser as deepspace_browser
-from app.deepspace.api import chats as deepspace_chats
-from app.deepspace.api import client_storage, codex_runtime
-from app.deepspace.api import documents as deepspace_documents
-from app.deepspace.api import export as deepspace_export
 from app.deepspace.api import host as deepspace_host
-from app.deepspace.api import library as deepspace_library
-from app.deepspace.api import media as deepspace_media
-from app.deepspace.api import model_selection as deepspace_model_selection
-from app.deepspace.api import pairing as deepspace_pairing
-from app.deepspace.api import plugins as deepspace_plugins
-from app.deepspace.api import sandbox as deepspace_sandbox
-from app.deepspace.api import schedules as deepspace_schedules
-from app.deepspace.api import session_export as deepspace_session_export
-from app.deepspace.api import session_feedback as deepspace_session_feedback
-from app.deepspace.api import session_query as deepspace_session_query
-from app.deepspace.api import ssh_hosts as deepspace_ssh_hosts
-from app.deepspace.api import voice as deepspace_voice
-from app.deepspace.api import web_search as deepspace_web_search
-from app.deepspace.api import webhooks as deepspace_webhooks
-from app.deepspace.api import workspace as deepspace_workspace
-from app.deepspace.api import worktrees as deepspace_worktrees
-from app.deepspace.services.plugin_hmr import get_plugin_hmr_service
-from app.deepspace.typert.api import router as deepspace_typert
-from app.deepspace.typert.api import stream_router as deepspace_typert_streams
-from app.deepspace.typert.service import get_typert_service
+from app.deepspace.api.integrations import browser as deepspace_browser
+from app.deepspace.api.integrations import plugins as deepspace_plugins
+from app.deepspace.api.integrations import voice as deepspace_voice
+from app.deepspace.api.integrations import web_search as deepspace_web_search
+from app.deepspace.api.integrations import webhooks as deepspace_webhooks
+from app.deepspace.api.runtime import acp as deepspace_acp
+from app.deepspace.api.runtime import codex_runtime
+from app.deepspace.api.runtime import model_selection as deepspace_model_selection
+from app.deepspace.api.runtime import pairing as deepspace_pairing
+from app.deepspace.api.runtime import sandbox as deepspace_sandbox
+from app.deepspace.api.runtime import schedules as deepspace_schedules
+from app.deepspace.api.runtime import ssh_hosts as deepspace_ssh_hosts
+from app.deepspace.api.sessions import chats as deepspace_chats
+from app.deepspace.api.sessions import export as deepspace_export
+from app.deepspace.api.sessions import session_export as deepspace_session_export
+from app.deepspace.api.sessions import session_feedback as deepspace_session_feedback
+from app.deepspace.api.sessions import session_query as deepspace_session_query
+from app.deepspace.api.workspace import artifacts as deepspace_artifacts
+from app.deepspace.api.workspace import client_storage
+from app.deepspace.api.workspace import documents as deepspace_documents
+from app.deepspace.api.workspace import library as deepspace_library
+from app.deepspace.api.workspace import media as deepspace_media
+from app.deepspace.api.workspace import routes as deepspace_workspace
+from app.deepspace.api.workspace import worktrees as deepspace_worktrees
+from app.deepspace.services.plugins.plugin_hmr import get_plugin_hmr_service
+from app.deepspace.typert.transport.api import router as deepspace_typert
+from app.deepspace.typert.transport.api import stream_router as deepspace_typert_streams
+from app.deepspace.typert.transport.service import get_typert_service
 from app.documents.api import collection_notifications, documents, organization
 from app.documents.models.collection import DocumentCollection
 from app.integrations.api import integrations, mcp
 from app.platform.database.session import get_db, get_engine
 from app.providers.api import providers
-from app.providers.services.searxng_runtime import SearXNGRuntime
+from app.providers.services.runtimes.searxng_runtime import SearXNGRuntime
 from app.query.api import chats, intelligence, queries
 from app.realtime.api import router as realtime_router
 from app.system.api import (
@@ -195,7 +196,7 @@ def create_app() -> FastAPI:
     def start_native_containment() -> None:
         """Register native process containment and host-exit finalization."""
         try:
-            from app.deepspace.services.native_containment import get_containment_manager
+            from app.deepspace.services.sandbox.native_containment import get_containment_manager
 
             mgr = get_containment_manager()
             app.state.deepspace_containment = mgr
@@ -208,11 +209,11 @@ def create_app() -> FastAPI:
         runtime = None
         try:
             from app.core.averqel_home import get_averqel_home
-            from app.deepspace.services.storage_runtime import DeepSpaceStorageRuntime
-            from app.deepspace.services.terminal_preferences import (
+            from app.deepspace.services.remote.terminal_preferences import (
                 TERMINAL_PREFERENCES_DOMAIN,
                 TerminalPreferencesStore,
             )
+            from app.deepspace.services.storage.storage_runtime import DeepSpaceStorageRuntime
 
             runtime = DeepSpaceStorageRuntime(get_averqel_home())
             preferences_domain = await runtime.storage.domain.open(TERMINAL_PREFERENCES_DOMAIN)
@@ -268,7 +269,7 @@ def create_app() -> FastAPI:
     def start_subagent_providers() -> None:
         """Initialize configured external providers for durable child runs."""
         try:
-            from app.deepspace.services.subagent_providers import (
+            from app.deepspace.services.subagents.orchestration.subagent_providers import (
                 initialize_providers_from_settings,
                 list_providers,
             )
@@ -296,7 +297,7 @@ def create_app() -> FastAPI:
     async def start_session_telemetry() -> None:
         """Initialize content-free session reporters and bind sync DB callbacks."""
         try:
-            from app.deepspace.services.session_telemetry import init_session_telemetry
+            from app.deepspace.services.sessions.session_telemetry import init_session_telemetry
 
             telemetry = init_session_telemetry(settings)
             telemetry.bind_loop(asyncio.get_running_loop())
@@ -314,7 +315,7 @@ def create_app() -> FastAPI:
 
     async def stop_deepspace_ssh_rpc() -> None:
         """Close leased remote filesystem helpers before the event loop exits."""
-        from app.deepspace.services.ssh_rpc import ssh_rpc_pool
+        from app.deepspace.services.remote.ssh_rpc import ssh_rpc_pool
 
         await ssh_rpc_pool().close_all()
 

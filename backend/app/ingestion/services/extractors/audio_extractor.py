@@ -4,14 +4,14 @@ from pathlib import Path
 
 from app.core.config import Settings
 from app.core.errors import ApiError
-from app.ingestion.services.audio_transcription import (
-    AudioTranscriptionError,
-    transcribe_audio_bytes,
-)
 from app.ingestion.services.extractors.base import (
     BaseExtractor,
     ExtractionRequest,
     ExtractionResult,
+)
+from app.ingestion.services.processing.audio_transcription import (
+    AudioTranscriptionError,
+    transcribe_audio_bytes,
 )
 
 AUDIO_EXTENSIONS = frozenset(

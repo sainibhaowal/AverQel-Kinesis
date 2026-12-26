@@ -10,7 +10,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from app.core.config import get_settings
 from app.core.errors import ApiError
-from app.deepspace.api.chats import (
+from app.deepspace.api.sessions.chats import (
     _authenticate_websocket_auth_context,
     _require_websocket_permissions,
 )

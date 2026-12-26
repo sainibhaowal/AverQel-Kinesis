@@ -16,29 +16,31 @@ from app.deepspace.services.chat_service.utils import (
     _pkg_attr,
     _relabel_citations,
 )
-from app.deepspace.services.conversation_retrieval import ConversationRetrievalService
-from app.deepspace.services.mcp_bridge import DeepSpaceMCPTool
-from app.deepspace.services.mcp_tool_broker import (
-    MCP_GET_RESULT,
-    MCP_GET_TOOL_SCHEMA,
-    MCP_SEARCH_TOOLS,
+from app.deepspace.services.context.conversation.conversation_retrieval import (
+    ConversationRetrievalService,
 )
-from app.deepspace.services.sandbox_executor import SandboxExecutorError, execute_sandbox
-from app.deepspace.services.session_events import (
-    TODO_WRITE,
-)
-from app.deepspace.services.task_loop import (
+from app.deepspace.services.context.execution.task_loop import (
     normalize_harness_todos,
     summarize_tasks,
     todo_counts,
 )
-from app.deepspace.services.todo_localization import (
+from app.deepspace.services.goals.todo_localization import (
     request_locale,
     todo_summary,
 )
+from app.deepspace.services.mcp.mcp_bridge import DeepSpaceMCPTool
+from app.deepspace.services.mcp.mcp_tool_broker import (
+    MCP_GET_RESULT,
+    MCP_GET_TOOL_SCHEMA,
+    MCP_SEARCH_TOOLS,
+)
+from app.deepspace.services.sandbox.sandbox_executor import SandboxExecutorError, execute_sandbox
+from app.deepspace.services.sessions.session_events import (
+    TODO_WRITE,
+)
 from app.documents.repositories.chunks import RetrievedChunkRow
-from app.ingestion.services.embedding_service import EmbeddingService
-from app.query.services.reranker_service import RerankerService
+from app.ingestion.services.pipeline.embedding_service import EmbeddingService
+from app.query.services.retrieval.reranker_service import RerankerService
 
 logger = logging.getLogger(__name__)
 

@@ -23,7 +23,9 @@ from app.local_vector.onnx_runtime import (
     install_local_onnx_model,
     is_onnx_model_dir_ready,
 )
-from app.providers.services.builtin_local_models import local_model_inference_unsupported_reason
+from app.providers.services.capabilities.builtin_local_models import (
+    local_model_inference_unsupported_reason,
+)
 from app.system.services.metrics_service import (
     EMBEDDING_PROVIDER_FAILURES_TOTAL,
     EMBEDDING_PROVIDER_LATENCY_SECONDS,
@@ -346,7 +348,7 @@ class LocalEmbeddingService:
         reason: str,
     ) -> list[list[float]]:
         """Generate deterministic normalized vectors when local ML weights are unavailable."""
-        from app.ingestion.services.embedding_service import EmbeddingService
+        from app.ingestion.services.pipeline.embedding_service import EmbeddingService
 
         fallback_svc = EmbeddingService(self.settings, db=self.db)
         vectors = [fallback_svc._deterministic_vector(text) for text in texts]
@@ -383,7 +385,7 @@ class LocalEmbeddingService:
             "local-deterministic",
         }
         if self.db is not None and tenant_id is not None:
-            from app.providers.services.selection_service import ProviderSelectionService
+            from app.providers.services.core.selection_service import ProviderSelectionService
 
             selection = ProviderSelectionService(self.db, self.settings).resolve_embeddings(
                 tenant_id=tenant_id,
@@ -394,7 +396,7 @@ class LocalEmbeddingService:
             use_provider_service = use_provider_service or bool(selection.candidates)
 
         if use_provider_service:
-            from app.ingestion.services.embedding_service import EmbeddingService
+            from app.ingestion.services.pipeline.embedding_service import EmbeddingService
 
             service = EmbeddingService(self.settings, db=self.db)
             result = service.embed_many_with_metadata(

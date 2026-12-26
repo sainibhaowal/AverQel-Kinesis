@@ -6,7 +6,7 @@ from typing import Any
 
 from app.core.config import Settings
 from app.local_vector.onnx_runtime import OnnxEmbeddingModel, OnnxRerankerModel
-from app.providers.services.builtin_local_models import (
+from app.providers.services.capabilities.builtin_local_models import (
     get_builtin_embedding_path,
     get_builtin_reranker_path,
     local_model_inference_unsupported_reason,

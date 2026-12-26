@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 
-from app.integrations.services.mcp_catalog_service import MCPCatalogService
+from app.integrations.services.mcp.mcp_catalog_service import MCPCatalogService
 from app.platform.database.session import SessionLocal
 from app.platform.worker.celery_app import celery_app
 

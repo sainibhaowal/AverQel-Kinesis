@@ -18,8 +18,8 @@ from app.core.config import Settings, get_settings
 from app.core.errors import ApiError
 from app.documents.repositories.documents import DocumentsRepository
 from app.platform.database.session import get_db, managed_db_session, set_db_tenant_context
-from app.providers.services.reasoning_capabilities import reasoning_capabilities
-from app.providers.services.selection_service import ProviderSelectionService
+from app.providers.services.capabilities.reasoning_capabilities import reasoning_capabilities
+from app.providers.services.core.selection_service import ProviderSelectionService
 from app.query.schemas.queries import (
     ChatCapabilitiesResponse,
     CitationFeedbackRequest,
@@ -35,14 +35,14 @@ from app.query.schemas.queries import (
     QueryRequest,
     QueryResponse,
 )
-from app.query.services.answer_service import AnswerService, StreamEvent
-from app.query.services.dataset_indexing import (
+from app.query.services.agent.query_service import QueryService
+from app.query.services.indexing.dataset_indexing import (
     QueryDatasetIndexService,
     is_tabular_document,
     read_dataset_rows,
     serialize_dataset_index,
 )
-from app.query.services.query_service import QueryService
+from app.query.services.synthesis.answer_service import AnswerService, StreamEvent
 from app.query.workers.dataset_indexing import index_grounded_query_dataset
 from app.system.services.audit_service import AuditService
 from app.system.services.quality_service import QualityService
@@ -795,7 +795,7 @@ async def transcribe_query_voice(
     settings: Settings = Depends(get_settings),
 ) -> dict[str, Any]:
     """Transcribe dictated audio for the Query composer using shared STT."""
-    from app.ingestion.services.audio_transcription import (
+    from app.ingestion.services.processing.audio_transcription import (
         AudioTranscriptionError,
         transcribe_audio_bytes,
     )

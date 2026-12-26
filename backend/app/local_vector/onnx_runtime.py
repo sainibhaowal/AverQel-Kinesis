@@ -18,7 +18,7 @@ from app.core.averqel_home import (
     averqel_ocr_models_path,
     averqel_rerankers_path,
 )
-from app.providers.services.builtin_local_models import (
+from app.providers.services.capabilities.builtin_local_models import (
     BUILTIN_EMBEDDING_CONTEXT_WINDOW,
     BUILTIN_EMBEDDING_DIMENSION,
     BUILTIN_EMBEDDING_MODEL_ID,
@@ -428,7 +428,7 @@ def install_local_ocr_model(settings: Any | None = None) -> dict[str, Any]:
         return get_local_onnx_runtime_status()
 
     from app.core.config import get_settings
-    from app.ingestion.services.ocr_service import _OCR_MODEL_SETUP_LOCK, OcrService
+    from app.ingestion.services.processing.ocr_service import _OCR_MODEL_SETUP_LOCK, OcrService
 
     settings = settings or get_settings()
     with _INSTALL_LOCK:

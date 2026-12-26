@@ -105,6 +105,118 @@ for** section names those boundaries and the checks that provide evidence.
 | 79 | [One-Time Server Pairing & `machine:~/path` Routing](79-deepspace-pairing-and-remote-machines.md) | Single-use 300s pairing codes, paired remote machine registry (`deepspace pair` / `deepspace machine`), `machine_list` tool, and transparent `<machine>:~/path` file/shell routing. |
 | 80 | [Ephemeral `/btw` Side-Question Mode](80-ephemeral-btw-side-questions.md) | Floating `/btw` side-question panel, selection/button/slash triggers, and read-only ephemeral endpoints for DeepSpace, Query, TUI, and Mini CLI. |
 
+## Documentation tree (logical grouping)
+
+All chapter files remain in a flat numbered directory so existing cross-references and links stay intact. For navigation and future maintenance, the 79 chapters group into the following engineering domains:
+
+```text
+backend/docs/deepspace/
+├── README.md                                  # Master index, reading paths, and tree
+│
+├── [1. Core Architecture & Agentic Loop]
+│   ├── 01-what-deepspace-is.md
+│   ├── 02-the-agentic-loop.md
+│   ├── 03-parallel-execution.md
+│   ├── 21-presets-and-agent-modes.md
+│   ├── 25-glossary.md
+│   ├── 35-conversation-fork.md
+│   ├── 40-goal-driven-conversations.md
+│   ├── 45-tool-errors-and-model-recovery.md
+│   ├── 75-loop-guards.md
+│   └── 80-ephemeral-btw-side-questions.md
+│
+├── [2. Delegation, Teams & Background Workflows]
+│   ├── 04-delegation-and-subagents.md
+│   ├── 05-teammates-and-swarm.md
+│   ├── 06-background-work.md
+│   ├── 38-workflow-orchestration.md
+│   ├── 63-workflow-ptc-runtime.md
+│   └── 67-subagent-external-backends.md
+│
+├── [3. Models, Reasoning & Provider Metrics]
+│   ├── 08-model-selection.md
+│   ├── 71-reasoning-capability-discovery.md
+│   └── 74-provider-health-request-metrics.md
+│
+├── [4. Native Tools, Hooks & Capabilities]
+│   ├── 09-the-tool-catalogue.md
+│   ├── 10-dynamic-tool-discovery.md
+│   ├── 11-deepspace-native-tool-surface.md
+│   ├── 12-hooks.md
+│   ├── 31-slash-commands.md
+│   ├── 32-permission-presets.md
+│   ├── 39-native-utilities.md
+│   ├── 50-lazy-optional-imports.md
+│   └── 53-python-capability-generation.md
+│
+├── [5. Skills, Extensions, Plugins & MCP]
+│   ├── 17-extensions-and-plugins.md
+│   ├── 18-mcp-and-connectors.md
+│   ├── 30-plugin-hmr.md
+│   ├── 33-bundled-skills.md
+│   ├── 54-skill-catalog-and-injection.md
+│   ├── 55-skill-scope-and-delegation.md
+│   ├── 56-skill-authoring-and-validation.md
+│   ├── 57-remote-skill-catalog.md
+│   ├── 58-runtime-skill-provider.md
+│   ├── 59-skill-telemetry.md
+│   └── 60-skill-asset-bundles.md
+│
+├── [6. Sandbox, Containment, Terminals & SSH]
+│   ├── 13-the-sandbox.md
+│   ├── 14-terminals-and-remote-runtime.md
+│   ├── 51-native-subprocess-terminal-telemetry.md
+│   ├── 64-terminal-session-lifecycle.md
+│   ├── 66-subprocess-scope.md
+│   ├── 69-ssh-helper-runtime.md
+│   └── 79-deepspace-pairing-and-remote-machines.md
+│
+├── [7. Workspaces, Storage & Artifacts]
+│   ├── 15-workspaces-and-files.md
+│   ├── 41-deliverables-changed-files.md
+│   ├── 46-native-file-drag.md
+│   ├── 47-home-and-agent-paths.md
+│   ├── 52-storage-domains.md
+│   ├── 61-workspace-dependencies.md
+│   ├── 62-workspace-registry-internals.md
+│   ├── 68-storage-domain-api.md
+│   └── 70-spill-policy.md
+│
+├── [8. Browser, Web Search, Media, Voice & Desktop OS]
+│   ├── 16-the-in-app-browser.md
+│   ├── 26-browser-automation.md
+│   ├── 27-computer-use.md
+│   ├── 42-local-searxng.md
+│   ├── 72-formatter-mcp-events-worktree-voice.md
+│   ├── 73-media-patch-pty-figma-renderers.md
+│   └── 78-desktop-os-tools-and-shell-integration.md
+│
+├── [9. Sessions, Telemetry & Runtime Observability]
+│   ├── 07-the-session-log-and-trajectory.md
+│   ├── 28-session-telemetry.md
+│   ├── 29-runtime-invariants.md
+│   ├── 34-session-format-migration.md
+│   ├── 36-session-feedback.md
+│   └── 65-otel-span-attributes.md
+│
+├── [10. Security, Environment, Config & Operations]
+│   ├── 20-security-and-encryption.md
+│   ├── 22-configuration-reference.md
+│   ├── 24-operations-and-troubleshooting.md
+│   ├── 48-launch-environment.md
+│   └── 49-outbound-http-proxy.md
+│
+├── [11. UI, Terminal TUI & Headless CLI]
+│   ├── 19-the-composer-and-start-screen.md
+│   ├── 37-headless-profile.md
+│   ├── 76-rich-ui-charts-and-knowledge-graph.md
+│   └── 77-deepspace-terminal-tui.md
+│
+└── [12. Testing & Manual Verification]
+    ├── 43-manual-e2e-test-playbook.md
+    └── 44-manual-e2e-run-ledger.md
+```
+
 ## Where to start
 
 - **New to DeepSpace** - chapters 01, 02, 19.

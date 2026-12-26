@@ -1,32 +1,32 @@
 """DeepSpace-owned persistence models."""
 
-from .agent_memory_preferences import AgentMemoryPreferences
-from .agent_runtime import DeepSpaceRunEvent
-from .agent_team import TeamMember, TeamMessage, TeamTask
-from .artifact_job import DeepSpaceArtifactJob
-from .conversation import Conversation
-from .conversation_context_summary import DeepSpaceConversationContextSummary
-from .conversation_retrieval_chunk import DeepSpaceConversationRetrievalChunk
-from .custom_preset import DeepSpaceCustomPreset
-from .goal import DeepSpaceGoal
-from .library_upload import DeepSpaceLibraryUpload
-from .media_artifact import DeepSpaceMediaArtifact
-from .message import Message
-from .message_version import MessageVersion
-from .preset_enablement import DeepSpacePresetEnablement
-from .queue_control import DeepSpaceQueueControl
-from .queued_turn import DeepSpaceQueuedTurn
-from .request_metric import DeepSpaceRequestMetric
-from .research import DeepSpaceResearchRun, DeepSpaceResearchSource
-from .schedule import DeepSpaceSchedule
-from .schedule_run import DeepSpaceScheduleRun
-from .session_title import DeepSpaceSessionTitle
-from .ssh_host import DeepSpaceSshHost
-from .workflow_job import DeepSpaceWorkflowJob, DeepSpaceWorkflowJobEvent
-from .workspace_file import DeepSpaceWorkspaceFile
-from .workspace_file_version import DeepSpaceWorkspaceFileVersion
-from .workspace_folder import DeepSpaceWorkspaceFolder
-from .workspace_registry import (
+from .automation.custom_preset import DeepSpaceCustomPreset
+from .automation.preset_enablement import DeepSpacePresetEnablement
+from .automation.schedule import DeepSpaceSchedule
+from .automation.schedule_run import DeepSpaceScheduleRun
+from .automation.ssh_host import DeepSpaceSshHost
+from .automation.workflow_job import DeepSpaceWorkflowJob, DeepSpaceWorkflowJobEvent
+from .conversations.conversation import Conversation
+from .conversations.conversation_context_summary import DeepSpaceConversationContextSummary
+from .conversations.conversation_retrieval_chunk import DeepSpaceConversationRetrievalChunk
+from .conversations.message import Message
+from .conversations.message_version import MessageVersion
+from .conversations.queue_control import DeepSpaceQueueControl
+from .conversations.queued_turn import DeepSpaceQueuedTurn
+from .conversations.session_title import DeepSpaceSessionTitle
+from .memory.agent_memory_preferences import AgentMemoryPreferences
+from .memory.agent_runtime import DeepSpaceRunEvent
+from .memory.request_metric import DeepSpaceRequestMetric
+from .planning.agent_team import TeamMember, TeamMessage, TeamTask
+from .planning.goal import DeepSpaceGoal
+from .planning.research import DeepSpaceResearchRun, DeepSpaceResearchSource
+from .workspace.artifact_job import DeepSpaceArtifactJob
+from .workspace.library_upload import DeepSpaceLibraryUpload
+from .workspace.media_artifact import DeepSpaceMediaArtifact
+from .workspace.workspace_file import DeepSpaceWorkspaceFile
+from .workspace.workspace_file_version import DeepSpaceWorkspaceFileVersion
+from .workspace.workspace_folder import DeepSpaceWorkspaceFolder
+from .workspace.workspace_registry import (
     WorkspaceDeletedLog,
     WorkspaceOrder,
     WorkspaceRegistry,

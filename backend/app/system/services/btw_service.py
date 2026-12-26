@@ -18,9 +18,9 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.config import Settings
-from app.providers.services.registry import ProviderRegistry
-from app.providers.services.selection_service import ProviderSelectionService
-from app.providers.services.types import ChatGenerateRequest
+from app.providers.services.core.registry import ProviderRegistry
+from app.providers.services.core.selection_service import ProviderSelectionService
+from app.providers.services.core.types import ChatGenerateRequest
 
 __all__ = [
     "BtwHistoryTurn",

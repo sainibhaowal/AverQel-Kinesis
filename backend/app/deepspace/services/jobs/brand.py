@@ -9,7 +9,7 @@ if TYPE_CHECKING:
     JobKind = NewType("JobKind", str)
     JobChannel = NewType("JobChannel", str)
 
-from app.deepspace.utils.brand import branded
+from app.deepspace.utils.platform.brand import branded
 
 # Create branded types using the branded() function
 JobId = branded("JobId", str)  # type: ignore[misc]

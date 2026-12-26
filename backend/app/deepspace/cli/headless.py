@@ -19,7 +19,7 @@ from app.core.config import Settings, get_settings
 from app.deepspace.cli.client import _parse_sse_frames
 from app.deepspace.repositories.chat import DeepSpaceChatRepository
 from app.deepspace.services.chat_service import DeepSpaceChatService
-from app.deepspace.services.model_selection import ModelSelectionService
+from app.deepspace.services.integrations.providers.model_selection import ModelSelectionService
 from app.platform.database.session import get_session_factory, set_db_tenant_context
 
 logger = logging.getLogger(__name__)

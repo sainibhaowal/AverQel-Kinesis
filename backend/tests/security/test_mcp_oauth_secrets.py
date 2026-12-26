@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from tests.integration import test_mcp_provider_oauth as provider_oauth_tests
+from tests.integration.integrations import test_mcp_provider_oauth as provider_oauth_tests
 
 
 def test_oauth_tokens_never_enter_server_config_or_events(

@@ -10,8 +10,11 @@ from urllib.parse import parse_qs, urlparse
 import httpx
 from defusedxml.ElementTree import fromstring
 
-from app.integrations.services.connector_service import ConnectorService
-from app.integrations.services.health_utils import build_health_report, classify_health_status
+from app.integrations.services.connectors.connector_service import ConnectorService
+from app.integrations.services.connectors.health_utils import (
+    build_health_report,
+    classify_health_status,
+)
 from app.integrations.services.web.web_connector import _validate_public_crawl_url
 
 _VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{6,20}$")

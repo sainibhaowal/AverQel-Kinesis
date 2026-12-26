@@ -10,8 +10,8 @@ from app.ingestion.services.extractors.base import (
     ExtractionRequest,
     ExtractionResult,
 )
-from app.ingestion.services.ocr_service import OcrService
-from app.ingestion.services.vision_service import VisionPageInput, VisionService
+from app.ingestion.services.processing.ocr_service import OcrService
+from app.ingestion.services.processing.vision_service import VisionPageInput, VisionService
 
 
 class LayoutVisionExtractor(BaseExtractor):

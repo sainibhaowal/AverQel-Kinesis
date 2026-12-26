@@ -13,17 +13,17 @@ from celery import Task
 from sqlalchemy import select, text
 
 from app.core.config import get_settings
-from app.deepspace.models.library_upload import DeepSpaceLibraryUpload
-from app.deepspace.services.dataset_derivatives import (
+from app.deepspace.models.workspace.library_upload import DeepSpaceLibraryUpload
+from app.deepspace.services.workspace.artifacts.dataset_derivatives import (
     DatasetDerivativeService,
     safe_dataset_profile,
 )
-from app.deepspace.services.library_storage import (
+from app.deepspace.services.workspace.artifacts.library_storage import (
     LibraryStorageService,
     safe_archive_entries,
     safe_extraction_status,
 )
-from app.deepspace.services.library_uploads import (
+from app.deepspace.services.workspace.artifacts.library_uploads import (
     _bounded_extraction_payload,
     finalize_upload,
 )
@@ -74,7 +74,7 @@ def finalize_library_upload(self: Task, *, upload_id: str, tenant_id: str) -> st
             completed_file_id = upload.file_id
             db.commit()
             if completed_file_id is not None:
-                from app.deepspace.models.workspace_file import DeepSpaceWorkspaceFile
+                from app.deepspace.models.workspace.workspace_file import DeepSpaceWorkspaceFile
 
                 completed_file = db.execute(
                     select(DeepSpaceWorkspaceFile).where(
@@ -211,7 +211,7 @@ def _set_library_extraction_status(
     status: dict[str, Any],
 ) -> None:
     """Persist bounded extraction status to the file and its originating upload."""
-    from app.deepspace.models.workspace_file import DeepSpaceWorkspaceFile
+    from app.deepspace.models.workspace.workspace_file import DeepSpaceWorkspaceFile
 
     safe_status = safe_extraction_status(status)
     file = db.execute(
@@ -306,7 +306,7 @@ def extract_library_file(self: Task, *, file_id: str, tenant_id: str) -> str:
         with observe_worker_stage("deepspace_library_file_extract"):
             db.execute(text("SET ROLE aks_app"))
             set_db_tenant_context(db, parsed_tenant_id)
-            from app.deepspace.models.workspace_file import DeepSpaceWorkspaceFile
+            from app.deepspace.models.workspace.workspace_file import DeepSpaceWorkspaceFile
 
             file = db.execute(
                 select(DeepSpaceWorkspaceFile).where(
@@ -416,7 +416,7 @@ def profile_library_dataset(self: Task, *, file_id: str, tenant_id: str) -> str:
         with observe_worker_stage("deepspace_library_dataset_profile"):
             db.execute(text("SET ROLE aks_app"))
             set_db_tenant_context(db, parsed_tenant_id)
-            from app.deepspace.models.workspace_file import DeepSpaceWorkspaceFile
+            from app.deepspace.models.workspace.workspace_file import DeepSpaceWorkspaceFile
 
             file = db.execute(
                 select(DeepSpaceWorkspaceFile).where(
@@ -458,7 +458,7 @@ def profile_library_dataset(self: Task, *, file_id: str, tenant_id: str) -> str:
         increment_worker_dead_letter(stage="deepspace_library_dataset_profile")
         logger.exception("Library dataset profiling exhausted retries", extra={"file_id": file_id})
         try:
-            from app.deepspace.models.workspace_file import DeepSpaceWorkspaceFile
+            from app.deepspace.models.workspace.workspace_file import DeepSpaceWorkspaceFile
 
             file = db.execute(
                 select(DeepSpaceWorkspaceFile).where(
@@ -507,7 +507,7 @@ def profile_library_media(self: Task, *, file_id: str, tenant_id: str) -> str:
         with observe_worker_stage("deepspace_library_media_derivative"):
             db.execute(text("SET ROLE aks_app"))
             set_db_tenant_context(db, parsed_tenant_id)
-            from app.deepspace.models.workspace_file import DeepSpaceWorkspaceFile
+            from app.deepspace.models.workspace.workspace_file import DeepSpaceWorkspaceFile
 
             file = db.execute(
                 select(DeepSpaceWorkspaceFile).where(

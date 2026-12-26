@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-from app.deepspace.services.terminals import ManagedProcess, build_session_environment
+from app.deepspace.services.remote.terminals import ManagedProcess, build_session_environment
 
 
 @pytest.mark.unit_no_db

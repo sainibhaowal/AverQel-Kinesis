@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from tests.integration import test_mcp_phase4_api as phase4_tests
+from tests.integration.integrations import test_mcp_phase4_api as phase4_tests
 
 
 def test_mcp_server_and_scope_reads_are_tenant_isolated(client, db_session, seed_user) -> None:

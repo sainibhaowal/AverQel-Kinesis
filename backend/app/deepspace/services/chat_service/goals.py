@@ -309,7 +309,7 @@ class _GoalsMixin:
         if not getattr(self.settings, "deepspace_goal_driver_enabled", True):
             return
 
-        from app.deepspace.models.goal import DeepSpaceGoal
+        from app.deepspace.models.planning.goal import DeepSpaceGoal
 
         db = self.db
         if db is None:

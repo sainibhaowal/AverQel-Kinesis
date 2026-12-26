@@ -12,7 +12,7 @@ from collections.abc import Sequence
 from typing import Any
 
 from app.auth.dependencies import AuthContext
-from app.deepspace.models.workspace_file import DeepSpaceWorkspaceFile
+from app.deepspace.models.workspace.workspace_file import DeepSpaceWorkspaceFile
 from app.deepspace.services.chat_service.utils import (
     ATTACHMENT_VISION_MIME_TYPES,
     CONTEXT_AUTO_COMPACT_THRESHOLD,

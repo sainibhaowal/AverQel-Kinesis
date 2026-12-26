@@ -26,8 +26,11 @@ sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 from app.auth.dependencies import AuthContext
 from app.core.config import Settings
-from app.deepspace.services.tool_registry import ToolRegistry, build_native_tool_registry
-from app.deepspace.services.tool_result_store import ToolResultStore
+from app.deepspace.services.permissions.tool_registry import (
+    ToolRegistry,
+    build_native_tool_registry,
+)
+from app.deepspace.services.permissions.tool_result_store import ToolResultStore
 from app.deepspace.services.tools import (
     NATIVE_TOOL_ARGUMENT_MODELS,
     NATIVE_TOOL_DEFINITIONS,

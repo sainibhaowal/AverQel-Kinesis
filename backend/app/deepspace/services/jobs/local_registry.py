@@ -34,7 +34,7 @@ from app.deepspace.services.jobs.types import (
 )
 from app.deepspace.services.jobs.view import JobOutput
 from app.deepspace.services.util.scope import ScopedLayers, scope_of
-from app.deepspace.utils.brand import SessionId
+from app.deepspace.utils.platform.brand import SessionId
 
 DEFAULT_MAX_CONCURRENT_JOBS_PER_OWNER = 10
 DEFAULT_RETAIN_BYTES = 256 * 1024

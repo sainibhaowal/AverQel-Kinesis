@@ -30,9 +30,9 @@ from app.integrations.schemas.connectors import (
     SyncResult,
 )
 from app.integrations.services.builtin import ensure_builtin_integrations
-from app.integrations.services.connector_oauth_service import ConnectorOAuthService
-from app.integrations.services.connector_orchestrator import ConnectorOrchestrator
-from app.integrations.services.connector_secret_crypto import ConnectorSecretCrypto
+from app.integrations.services.connectors.connector_oauth_service import ConnectorOAuthService
+from app.integrations.services.connectors.connector_orchestrator import ConnectorOrchestrator
+from app.integrations.services.connectors.connector_secret_crypto import ConnectorSecretCrypto
 from app.platform.database.session import get_db
 from app.system.models.audit_log import AuditLog
 from app.system.services.storage_quota import StorageQuotaService
