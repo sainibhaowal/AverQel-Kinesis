@@ -18,7 +18,7 @@ from app.providers.repositories.provider_configs import ProviderConfigsRepositor
 from app.providers.repositories.provider_health_checks import (
     ProviderHealthChecksRepository,
 )
-from app.providers.services.selection_service import ProviderSelectionService
+from app.providers.services.core.selection_service import ProviderSelectionService
 from app.query.models.query import Query
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])

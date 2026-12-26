@@ -19,26 +19,26 @@ from app.deepspace.services.chat_service.utils import (
     _TurnState,
     sse,
 )
-from app.deepspace.services.extensions import (
-    resolve_alias,
-)
-from app.deepspace.services.host_access import (
-    tool_confirmation_warning,
-)
-from app.deepspace.services.loop_guard import (
+from app.deepspace.services.context.guards.loop_guard import (
     REPEATABLE_COORDINATION_READ_TOOLS,
 )
-from app.deepspace.services.mcp_tool_broker import (
+from app.deepspace.services.integrations.bridges.host_access import (
+    tool_confirmation_warning,
+)
+from app.deepspace.services.mcp.mcp_tool_broker import (
     MCP_BROKER_TOOL,
     MCP_CALL_TOOL,
     MCP_GET_RESULT,
     MCP_GET_TOOL_SCHEMA,
     MCP_SEARCH_TOOLS,
 )
-from app.deepspace.services.tool_registry import (
+from app.deepspace.services.permissions.tool_registry import (
     NativeToolValidationError,
 )
-from app.integrations.services.mcp_runtime import MCPToolPolicyDecision
+from app.deepspace.services.plugins.extensions import (
+    resolve_alias,
+)
+from app.integrations.services.mcp.mcp_runtime import MCPToolPolicyDecision
 
 logger = logging.getLogger(__name__)
 
@@ -108,7 +108,7 @@ def _plan_mode_command_violation(command: str) -> str | None:
     import re
     from pathlib import Path
 
-    from app.deepspace.services.tools.shell import read_only_violation
+    from app.deepspace.services.tools.runtime.shell import read_only_violation
 
     text = str(command or "").strip()
     if not text:

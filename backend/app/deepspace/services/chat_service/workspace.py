@@ -11,16 +11,16 @@ from app.auth.dependencies import AuthContext
 from app.deepspace.services.chat_service.utils import (
     _TurnState,
 )
-from app.deepspace.services.presets import (
+from app.deepspace.services.plugins.presets import (
     PresetResolution,
     strictest_sandbox_mode,
 )
-from app.deepspace.services.tools.workflow import WORKFLOW_SYSTEM_GUIDANCE
-from app.deepspace.services.workspace_root import (
+from app.deepspace.services.tools.execution.workflow import WORKFLOW_SYSTEM_GUIDANCE
+from app.deepspace.services.workspace.core.workspace_root import (
     WorkspaceUnavailableError,
     workspace_root_for,
 )
-from app.deepspace.services.workspace_snapshot import (
+from app.deepspace.services.workspace.core.workspace_snapshot import (
     collect_snapshot_files,
     collect_workspace_stat_entries,
     snapshot_store,
@@ -348,7 +348,9 @@ class _WorkspaceMixin:
             state.workspace_root = root
             user_msg = getattr(state, "user_message", None)
             if user_msg is not None and getattr(user_msg, "id", None) is not None:
-                from app.deepspace.services.turn_snapshots import TurnSnapshotService
+                from app.deepspace.services.context.conversation.turn_snapshots import (
+                    TurnSnapshotService,
+                )
 
                 TurnSnapshotService().capture_message_snapshot(
                     tenant_id=state.auth.tenant_id,

@@ -10,7 +10,7 @@ from collections.abc import AsyncIterator
 from dataclasses import replace
 from typing import Any, cast
 
-from app.deepspace.models.context_epoch import DeepSpaceContextEpoch
+from app.deepspace.models.conversations.context_epoch import DeepSpaceContextEpoch
 from app.deepspace.services.chat_service.utils import (
     DEEPSPACE_AGENT_POLICY,
     DEEPSPACE_COMPACT_POLICY,
@@ -23,26 +23,26 @@ from app.deepspace.services.chat_service.utils import (
     _TurnState,
     sse,
 )
-from app.deepspace.services.extensions import (
-    ExtensionSet,
-)
-from app.deepspace.services.mcp_tool_broker import (
-    MCP_BROKER_TOOL_NAMES,
-)
-from app.deepspace.services.plan_mode import (
-    PLAN_MODE_INSTRUCTION,
-)
-from app.deepspace.services.reasoning_privacy import (
+from app.deepspace.services.context.guards.reasoning_privacy import (
     redact_reasoning_text,
 )
-from app.deepspace.services.runtime_transitions import RuntimePhase, transition_checkpoint
-from app.deepspace.services.session_events import (
+from app.deepspace.services.goals.plan_mode import (
+    PLAN_MODE_INSTRUCTION,
+)
+from app.deepspace.services.mcp.mcp_tool_broker import (
+    MCP_BROKER_TOOL_NAMES,
+)
+from app.deepspace.services.permissions.xml_tool_calls import XmlToolCallStreamBuffer
+from app.deepspace.services.plugins.extensions import (
+    ExtensionSet,
+)
+from app.deepspace.services.runtime.runtime_transitions import RuntimePhase, transition_checkpoint
+from app.deepspace.services.sessions.session_events import (
     STEP_START,
 )
-from app.deepspace.services.xml_tool_calls import XmlToolCallStreamBuffer
 from app.providers.services import ChatGenerateRequest
-from app.providers.services.openai_codex_config import codex_supported_reasoning_efforts
-from app.providers.services.reasoning_capabilities import (
+from app.providers.services.adapters.openai_codex_config import codex_supported_reasoning_efforts
+from app.providers.services.capabilities.reasoning_capabilities import (
     is_deepseek_v4_model,
     merge_reasoning_capabilities,
     normalize_reasoning_effort_value,
@@ -50,8 +50,8 @@ from app.providers.services.reasoning_capabilities import (
     supports_required_tool_choice,
     uses_deepseek_reasoning_protocol,
 )
-from app.providers.services.tool_definitions import unique_tool_definitions
-from app.providers.services.usage_normalizer import normalize_chat_usage
+from app.providers.services.capabilities.tool_definitions import unique_tool_definitions
+from app.providers.services.capabilities.usage_normalizer import normalize_chat_usage
 from app.system.services.metrics_service import (
     DEEPSPACE_BUDGET_ALLOCATIONS_TOTAL,
     DEEPSPACE_CACHE_USAGE_TOTAL,
@@ -88,7 +88,9 @@ class _TurnRoundMixin:
             payload={"phase": "model"},
         )
         try:
-            from app.deepspace.services.execution_claims import ExecutionClaimService
+            from app.deepspace.services.context.execution.execution_claims import (
+                ExecutionClaimService,
+            )
 
             last_tool = state.round_tool_names[-1] if state.round_tool_names else None
             ExecutionClaimService().checkpoint_step(
@@ -1193,7 +1195,7 @@ class _TurnRoundMixin:
                 yield sse("subagent_activity", bg_activity)
         state.round_first_output_monotonic = state.round_output_tracking["first_monotonic"]
         if state.round_provider_usage.get("usage_source") == "provider":
-            from app.providers.services.models_catalog import (
+            from app.providers.services.capabilities.models_catalog import (
                 calculate_usage_cost_usd,
                 lookup_catalog_model,
             )

@@ -16,8 +16,8 @@ import httpx
 from bs4 import BeautifulSoup
 from bs4.element import NavigableString, Tag
 
-from app.integrations.services.connector_service import ConnectorService
-from app.integrations.services.health_utils import (
+from app.integrations.services.connectors.connector_service import ConnectorService
+from app.integrations.services.connectors.health_utils import (
     ConnectorHealthStatus,
     build_health_report,
     classify_health_status,

@@ -12,22 +12,22 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import get_settings
 from app.core.ids import generate_uuid7_with_fallback
-from app.deepspace.models.agent_memory import AgentMemory
-from app.deepspace.models.agent_runtime import (
+from app.deepspace.models.conversations.conversation import Conversation
+from app.deepspace.models.conversations.message import Message
+from app.deepspace.models.conversations.message_version import MessageVersion
+from app.deepspace.models.conversations.queued_turn import DeepSpaceQueuedTurn
+from app.deepspace.models.memory.agent_memory import AgentMemory
+from app.deepspace.models.memory.agent_runtime import (
     DeepSpaceAgentRun,
     DeepSpaceAgentStep,
     DeepSpaceRunEvent,
 )
-from app.deepspace.models.conversation import Conversation
-from app.deepspace.models.media_artifact import DeepSpaceMediaArtifact
-from app.deepspace.models.message import Message
-from app.deepspace.models.message_version import MessageVersion
-from app.deepspace.models.mission_snapshot import DeepSpaceMissionSnapshot
-from app.deepspace.models.queued_turn import DeepSpaceQueuedTurn
-from app.deepspace.models.workspace_file import DeepSpaceWorkspaceFile
-from app.deepspace.models.workspace_file_version import DeepSpaceWorkspaceFileVersion
-from app.deepspace.models.workspace_folder import DeepSpaceWorkspaceFolder
-from app.deepspace.services.context_cache import DeepSpaceContextCache
+from app.deepspace.models.planning.mission_snapshot import DeepSpaceMissionSnapshot
+from app.deepspace.models.workspace.media_artifact import DeepSpaceMediaArtifact
+from app.deepspace.models.workspace.workspace_file import DeepSpaceWorkspaceFile
+from app.deepspace.models.workspace.workspace_file_version import DeepSpaceWorkspaceFileVersion
+from app.deepspace.models.workspace.workspace_folder import DeepSpaceWorkspaceFolder
+from app.deepspace.services.context.window.context_cache import DeepSpaceContextCache
 from app.system.models.storage_cleanup import StorageCleanupJob
 from app.system.models.storage_lifecycle import StorageLifecycleItem
 from app.system.services.storage_lifecycle import StorageLifecycleService
@@ -119,7 +119,7 @@ class DeepSpaceChatRepository:
         if fork_turn is not None and fork_turn < 0:
             raise ValueError("Fork turn must be zero or greater.")
 
-        from app.deepspace.models.session_event import DeepSpaceSessionEvent
+        from app.deepspace.models.conversations.session_event import DeepSpaceSessionEvent
 
         source_messages = list(
             self.db.execute(

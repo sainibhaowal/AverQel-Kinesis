@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { DocsCards, DocsSection, DocsShell } from "../_components/DocsShell";
 
 export default function PrivacySecurityPage() {
@@ -77,9 +78,9 @@ export default function PrivacySecurityPage() {
           mode can be opened by the API for authorized members. Do not treat Qel Connect chat as
           zero-knowledge or server-blind end-to-end encryption. Qel Connect documents are processed
           server-side. See the{" "}
-          <a className="text-primary underline" href="/documentation/collections-sharing">
+          <Link className="text-primary underline" href="/documentation/collections-sharing">
             Qel Connect guide
-          </a>{" "}
+          </Link>{" "}
           for details.
         </p>
       </DocsSection>

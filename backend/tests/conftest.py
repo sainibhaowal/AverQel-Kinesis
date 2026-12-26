@@ -125,7 +125,7 @@ from app.auth.models.user_role import UserRole  # noqa: E402
 from app.auth.security import hash_password  # noqa: E402
 from app.core.config import Settings, get_settings  # noqa: E402
 from app.core.ids import generate_uuid7_with_fallback  # noqa: E402
-from app.ingestion.services.embedding_service import EmbeddingService  # noqa: E402
+from app.ingestion.services.pipeline.embedding_service import EmbeddingService  # noqa: E402
 from app.main import create_app  # noqa: E402
 from app.platform.database.session import (  # noqa: E402
     get_engine,
@@ -133,7 +133,7 @@ from app.platform.database.session import (  # noqa: E402
     reset_db_state,
     set_db_tenant_context,
 )
-from app.query.services.answer_service import AnswerService  # noqa: E402
+from app.query.services.synthesis.answer_service import AnswerService  # noqa: E402
 from app.system.services.rate_limit_service import (  # noqa: E402
     RateLimitService,
     _get_redis_client,
@@ -427,7 +427,7 @@ def isolate_conversation_execution_gate_for_database_free_tests(
     if request.node.path.name == "test_deepspace_conversation_execution_limiter.py":
         return
 
-    from app.deepspace.services import conversation_execution_limiter
+    from app.deepspace.services.context.execution import conversation_execution_limiter
 
     monkeypatch.setattr(
         conversation_execution_limiter, "_acquire_read_slot", lambda *_args, **_kw: True

@@ -11,10 +11,10 @@ from sqlalchemy import select, text
 
 from app.auth.dependencies import AuthContext
 from app.core.config import get_settings
-from app.deepspace.models.workflow_job import DeepSpaceWorkflowJob
+from app.deepspace.models.automation.workflow_job import DeepSpaceWorkflowJob
 from app.deepspace.services.chat_service import DeepSpaceChatService
-from app.deepspace.services.workflow_engine import WorkflowEngine
-from app.deepspace.services.workflow_jobs import WorkflowJobStore
+from app.deepspace.services.workflows.orchestration.workflow_engine import WorkflowEngine
+from app.deepspace.services.workflows.orchestration.workflow_jobs import WorkflowJobStore
 from app.platform.database.session import get_session_factory, set_db_tenant_context
 from app.platform.worker.celery_app import celery_app
 

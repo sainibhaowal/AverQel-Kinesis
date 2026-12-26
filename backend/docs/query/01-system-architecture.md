@@ -19,7 +19,7 @@ scope, or confusing the streamed UI with the synchronous compatibility API.
 | Component | Owner | Responsibility |
 |---|---|---|
 | Query interface | `frontend/app/dashboard/query/` | Composer, stream hook, thread reducer, answer rendering, citations, and investigation timeline. |
-| Query user guide | `frontend/app/documentation/grounded-query/` | User-facing behavior, controls, retrieval modes, and known boundaries. |
+| Query user guide | hosted `/docs/grounded-query` | User-facing behavior, controls, retrieval modes, and known boundaries. |
 | Query HTTP surface | `backend/app/query/api/` | Authenticated query, stream, attachment, dataset, chat, capability, and feedback routes. |
 | Orchestrator | `backend/app/query/services/query_service.py` | Scope resolution, provider selection, planning/tool execution, retrieval coordination, synthesis, and persistence. |
 | Tool contract | `backend/app/query/services/rag_tools.py` | Model-visible read-only schemas and per-round tool-selection guidance. |

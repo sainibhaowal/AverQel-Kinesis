@@ -11,7 +11,7 @@ from pydantic import Field
 from app.deepspace.services.jobs.brand import JobId
 from app.deepspace.services.jobs.registry import JobRegistry
 from app.deepspace.services.jobs.view import JobView
-from app.deepspace.services.tool_registry import ToolArguments
+from app.deepspace.services.permissions.tool_registry import ToolArguments
 from app.deepspace.services.tools._base import (
     ToolContext,
     define_native_tool,

@@ -13,7 +13,7 @@ from pathlib import Path
 # Add backend to path
 sys.path.insert(0, str(Path(__file__).parent.parent.parent.parent))
 
-from app.deepspace.services.tool_registry import build_native_tool_registry
+from app.deepspace.services.permissions.tool_registry import build_native_tool_registry
 from app.deepspace.services.tools import (
     NATIVE_TOOL_ARGUMENT_MODELS,
     NATIVE_TOOL_DEADLINES,

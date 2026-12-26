@@ -25,63 +25,63 @@ from app.deepspace.services.tools._base import (
     object_property,
     tool_definition,
 )
-from app.deepspace.services.tools.analyze import ANALYZE_TOOLS
-from app.deepspace.services.tools.ask_user import ASK_USER_QUESTION_TOOL
-from app.deepspace.services.tools.browser_automation import BROWSER_AUTOMATION_TOOLS
-from app.deepspace.services.tools.compact import COMPACT_TOOLS
-from app.deepspace.services.tools.computer_use import COMPUTER_USE_TOOLS
-from app.deepspace.services.tools.delegation import DELEGATION_TOOLS
-from app.deepspace.services.tools.dependencies import DEPENDENCY_TOOLS
-from app.deepspace.services.tools.desktop_os import DESKTOP_OS_TOOLS
-from app.deepspace.services.tools.diff import DIFF_TOOLS
-from app.deepspace.services.tools.discover import DISCOVER_TOOLS
-from app.deepspace.services.tools.extension import EXTENSION_TOOLS
-from app.deepspace.services.tools.fs import FS_TOOLS
-from app.deepspace.services.tools.fs_search import FS_SEARCH_TOOLS
-from app.deepspace.services.tools.goal import GOAL_TOOLS
-from app.deepspace.services.tools.hook import HOOK_TOOLS
-from app.deepspace.services.tools.image import READ_IMAGE_TOOLS
-from app.deepspace.services.tools.inspect import INSPECT_TOOLS
-from app.deepspace.services.tools.instructions import INSTRUCTIONS_TOOLS
-from app.deepspace.services.tools.job_output import JOB_OUTPUT_TOOLS
-from app.deepspace.services.tools.jobs import JOBS_TOOLS
-from app.deepspace.services.tools.lsp import LSP_TOOLS
-from app.deepspace.services.tools.machine import MACHINE_TOOLS
-from app.deepspace.services.tools.manage import MANAGE_TOOLS
-from app.deepspace.services.tools.mcp_resource import MCP_RESOURCE_TOOLS
-from app.deepspace.services.tools.media_gen import MEDIA_GEN_TOOLS
-from app.deepspace.services.tools.office import OFFICE_TOOLS
-from app.deepspace.services.tools.patch import PATCH_TOOLS
-from app.deepspace.services.tools.plan import PLAN_TOOLS
-from app.deepspace.services.tools.present import PRESENT_TOOLS
-from app.deepspace.services.tools.ptc import RUN_CODE_TOOLS
-from app.deepspace.services.tools.ralph import RALPH_TOOLS
-from app.deepspace.services.tools.references import REFERENCE_TOOLS
-from app.deepspace.services.tools.runtime_discover import RUNTIME_DISCOVER_TOOLS
-from app.deepspace.services.tools.sandbox import SANDBOX_TOOLS
-from app.deepspace.services.tools.schedule import SCHEDULE_TOOLS
-from app.deepspace.services.tools.session_query import SESSION_QUERY_TOOLS
-from app.deepspace.services.tools.shell import SHELL_TOOLS
-from app.deepspace.services.tools.skill import SKILL_TOOLS
-from app.deepspace.services.tools.spill import SPILL_TOOLS
-from app.deepspace.services.tools.ssh import SSH_STREAM_TOOLS, SSH_TOOLS
-from app.deepspace.services.tools.ssh_fs import SSH_FS_TOOLS
-from app.deepspace.services.tools.ssh_terminal import SSH_TERMINAL_TOOLS
-from app.deepspace.services.tools.team import TEAM_TOOLS
-from app.deepspace.services.tools.terminal import (
+from app.deepspace.services.tools.coordination.ask_user import ASK_USER_QUESTION_TOOL
+from app.deepspace.services.tools.coordination.compact import COMPACT_TOOLS
+from app.deepspace.services.tools.coordination.delegation import DELEGATION_TOOLS
+from app.deepspace.services.tools.coordination.goal import GOAL_TOOLS
+from app.deepspace.services.tools.coordination.plan import PLAN_TOOLS
+from app.deepspace.services.tools.coordination.ralph import RALPH_TOOLS
+from app.deepspace.services.tools.coordination.team import TEAM_TOOLS
+from app.deepspace.services.tools.coordination.todo import TODO_TOOLS
+from app.deepspace.services.tools.discovery.discover import DISCOVER_TOOLS
+from app.deepspace.services.tools.discovery.extension import EXTENSION_TOOLS
+from app.deepspace.services.tools.discovery.hook import HOOK_TOOLS
+from app.deepspace.services.tools.discovery.instructions import INSTRUCTIONS_TOOLS
+from app.deepspace.services.tools.discovery.mcp_resource import MCP_RESOURCE_TOOLS
+from app.deepspace.services.tools.discovery.references import REFERENCE_TOOLS
+from app.deepspace.services.tools.discovery.runtime_discover import RUNTIME_DISCOVER_TOOLS
+from app.deepspace.services.tools.discovery.session_query import SESSION_QUERY_TOOLS
+from app.deepspace.services.tools.discovery.skill import SKILL_TOOLS
+from app.deepspace.services.tools.discovery.spill import SPILL_TOOLS
+
+# Replaced legacy universal handlers with the registered unified tools below.
+from app.deepspace.services.tools.discovery.unified import UNIFIED_TOOLS
+from app.deepspace.services.tools.execution.job_output import JOB_OUTPUT_TOOLS
+from app.deepspace.services.tools.execution.jobs import JOBS_TOOLS
+from app.deepspace.services.tools.execution.manage import MANAGE_TOOLS
+from app.deepspace.services.tools.execution.ptc import RUN_CODE_TOOLS
+from app.deepspace.services.tools.execution.schedule import SCHEDULE_TOOLS
+from app.deepspace.services.tools.execution.workflow import WORKFLOW_TOOLS
+from app.deepspace.services.tools.fs.analyze import ANALYZE_TOOLS
+from app.deepspace.services.tools.fs.dependencies import DEPENDENCY_TOOLS
+from app.deepspace.services.tools.fs.diff import DIFF_TOOLS
+from app.deepspace.services.tools.fs.fs_search import FS_SEARCH_TOOLS
+from app.deepspace.services.tools.fs.inspect import INSPECT_TOOLS
+from app.deepspace.services.tools.fs.lsp import LSP_TOOLS
+from app.deepspace.services.tools.fs.operations import FS_TOOLS
+from app.deepspace.services.tools.fs.patch import PATCH_TOOLS
+from app.deepspace.services.tools.fs.type_graph import TYPE_GRAPH_TOOLS
+from app.deepspace.services.tools.fs.worktree import WORKTREE_TOOLS
+from app.deepspace.services.tools.media.image import READ_IMAGE_TOOLS
+from app.deepspace.services.tools.media.media_gen import MEDIA_GEN_TOOLS
+from app.deepspace.services.tools.media.office import OFFICE_TOOLS
+from app.deepspace.services.tools.media.present import PRESENT_TOOLS
+from app.deepspace.services.tools.runtime.machine import MACHINE_TOOLS
+from app.deepspace.services.tools.runtime.sandbox import SANDBOX_TOOLS
+from app.deepspace.services.tools.runtime.shell import SHELL_TOOLS
+from app.deepspace.services.tools.runtime.ssh import SSH_STREAM_TOOLS, SSH_TOOLS
+from app.deepspace.services.tools.runtime.ssh_fs import SSH_FS_TOOLS
+from app.deepspace.services.tools.runtime.ssh_terminal import SSH_TERMINAL_TOOLS
+from app.deepspace.services.tools.runtime.terminal import (
     TERMINAL_JOB_TOOLS,
     TERMINAL_SIGNAL_TOOLS,
     TERMINAL_TOOLS,
     USER_TERMINAL_TOOLS,
 )
-from app.deepspace.services.tools.todo import TODO_TOOLS
-from app.deepspace.services.tools.type_graph import TYPE_GRAPH_TOOLS
-
-# Replaced legacy universal handlers with the registered unified tools below.
-from app.deepspace.services.tools.unified import UNIFIED_TOOLS
-from app.deepspace.services.tools.web import URL_READ_TOOL
-from app.deepspace.services.tools.workflow import WORKFLOW_TOOLS
-from app.deepspace.services.tools.worktree import WORKTREE_TOOLS
+from app.deepspace.services.tools.web_os.browser_automation import BROWSER_AUTOMATION_TOOLS
+from app.deepspace.services.tools.web_os.computer_use import COMPUTER_USE_TOOLS
+from app.deepspace.services.tools.web_os.desktop_os import DESKTOP_OS_TOOLS
+from app.deepspace.services.tools.web_os.web import URL_READ_TOOL
 
 
 def _plugin_tool_specs() -> list[NativeToolSpec]:
@@ -93,7 +93,7 @@ def _plugin_tool_specs() -> list[NativeToolSpec]:
     Returns:
         The specs.
     """
-    from app.deepspace.services.plugins import plugin_registry, plugin_tool_specs
+    from app.deepspace.services.plugins.core import plugin_registry, plugin_tool_specs
 
     try:
         manifests = plugin_registry().refresh()
@@ -259,7 +259,7 @@ def _runtime_capability_reason(name: str, settings: Any) -> str | None:
     if name == "sandbox_execute":
         if str(getattr(settings, "deepspace_sandbox_url", "") or "").strip():
             return None
-        from app.deepspace.services.sandbox_backend import sandbox_status
+        from app.deepspace.services.sandbox.sandbox_backend import sandbox_status
 
         status = sandbox_status(settings)
         if not status["available"] or status["enforcement"] != "full":
@@ -271,13 +271,13 @@ def _runtime_capability_reason(name: str, settings: Any) -> str | None:
                 return "Local Linux execution requires util-linux prlimit for process, memory, CPU, and file-size limits."
         return None
     if name.startswith("browser_"):
-        from app.deepspace.services.tools.browser_automation import (
+        from app.deepspace.services.tools.web_os.browser_automation import (
             browser_automation_unavailable_reason,
         )
 
         return browser_automation_unavailable_reason(settings)
     if name.startswith("computer_"):
-        from app.deepspace.services.tools.computer_use import computer_use_unavailable_reason
+        from app.deepspace.services.tools.web_os.computer_use import computer_use_unavailable_reason
 
         return computer_use_unavailable_reason(settings, name)
     return None

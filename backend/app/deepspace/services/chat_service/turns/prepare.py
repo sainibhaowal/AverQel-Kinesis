@@ -14,7 +14,7 @@ from typing import Any, cast
 
 from sqlalchemy import select
 
-from app.deepspace.models.workspace_file import DeepSpaceWorkspaceFile
+from app.deepspace.models.workspace.workspace_file import DeepSpaceWorkspaceFile
 from app.deepspace.services.chat_service.utils import (
     _PRIVATE_PROVIDER_CONTINUATIONS_KEY,
     CLARIFICATION_TOOL_NAMES,
@@ -27,49 +27,49 @@ from app.deepspace.services.chat_service.utils import (
     _TurnState,
     sse,
 )
-from app.deepspace.services.compaction_pipeline import (
-    compact_request,
-    compact_request_full,
-)
-from app.deepspace.services.deployment_persona import deployment_persona_section
-from app.deepspace.services.extensions import (
-    ExtensionSet,
-    alias_definition,
-    extensions_for,
-)
-from app.deepspace.services.goal_system_prompt import (
-    blocked_threshold_from_settings,
-    goal_system_prompt,
-)
-from app.deepspace.services.library_storage import safe_extraction_status
-from app.deepspace.services.loop_guard import (
+from app.deepspace.services.context.execution.run_events import cancellation_key
+from app.deepspace.services.context.guards.loop_guard import (
     LoopGuardLimits,
     loop_guard_registry,
 )
-from app.deepspace.services.mcp_connection_intent import (
+from app.deepspace.services.context.window.compaction_pipeline import (
+    compact_request,
+    compact_request_full,
+)
+from app.deepspace.services.context.window.deployment_persona import deployment_persona_section
+from app.deepspace.services.context.window.time_context import (
+    parse_browser_time_zone,
+)
+from app.deepspace.services.goals.goal_system_prompt import (
+    blocked_threshold_from_settings,
+    goal_system_prompt,
+)
+from app.deepspace.services.mcp.mcp_connection_intent import (
     has_matching_connected_mcp,
     is_explicit_mcp_action_request,
     missing_stdio_mcp_options,
 )
-from app.deepspace.services.plugins import (
+from app.deepspace.services.permissions.tool_requirements import (
+    excludes_mcp_for_prompt,
+    requires_tool_execution,
+)
+from app.deepspace.services.plugins.core import (
     plugin_guidance,
     plugin_registry,
 )
-from app.deepspace.services.run_events import cancellation_key
-from app.deepspace.services.session_events import (
+from app.deepspace.services.plugins.extensions import (
+    ExtensionSet,
+    alias_definition,
+    extensions_for,
+)
+from app.deepspace.services.sessions.session_events import (
     TURN_START,
-)
-from app.deepspace.services.time_context import (
-    parse_browser_time_zone,
-)
-from app.deepspace.services.tool_requirements import (
-    excludes_mcp_for_prompt,
-    requires_tool_execution,
 )
 from app.deepspace.services.tools import (
     unavailable_tool_names,
 )
-from app.deepspace.services.workspace_instructions import (
+from app.deepspace.services.workspace.artifacts.library_storage import safe_extraction_status
+from app.deepspace.services.workspace.core.workspace_instructions import (
     prepare_instruction_message,
     prepare_skill_catalog_message,
 )
@@ -860,7 +860,9 @@ class _TurnPrepareMixin:
                 and getattr(state.user_message, "id", None) is not None
             ):
                 try:
-                    from app.deepspace.services.turn_snapshots import TurnSnapshotService
+                    from app.deepspace.services.context.conversation.turn_snapshots import (
+                        TurnSnapshotService,
+                    )
 
                     TurnSnapshotService().capture_message_snapshot(
                         tenant_id=state.auth.tenant_id,
@@ -891,7 +893,9 @@ class _TurnPrepareMixin:
                 raise RuntimeError("DeepSpace could not create the assistant message.")
             state.assistant_message = cast(Any, state.assistant_message)
             try:
-                from app.deepspace.services.execution_claims import ExecutionClaimService
+                from app.deepspace.services.context.execution.execution_claims import (
+                    ExecutionClaimService,
+                )
 
                 ExecutionClaimService().claim_turn(
                     tenant_id=state.auth.tenant_id,
@@ -1462,7 +1466,7 @@ class _TurnPrepareMixin:
         # thinks, and whether it may call the tools from a program.
         if state.preset and self.db is not None and state.conversation_id is not None:
             try:
-                from app.deepspace.services.presets import PresetStateService
+                from app.deepspace.services.plugins.presets import PresetStateService
 
                 PresetStateService(self.db).set_preset(
                     tenant_id=state.auth.tenant_id,

@@ -326,7 +326,7 @@ the user are part of the lookup, not a check that happens afterwards.
   and [Outbound HTTP proxy policy](48-outbound-http-proxy.md).
 - The default `jwt_secret` and `refresh_token_hash_secret` are placeholders
   that begin with `change-me`. A production start refuses to run with them,
-  and `scripts/validate_prod_env.sh` rejects any value containing
+  and `backend/scripts/security/validate_production_environment.sh` rejects any value containing
   `change-me` or shorter than 32 characters.
 - `refresh_cookie_secure` is `true` by default, and production requires it.
   A browser does not keep a Secure cookie over plain HTTP, so a local

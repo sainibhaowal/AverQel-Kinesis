@@ -8,8 +8,8 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select
 
 from app.auth.rbac import resolve_permissions
-from app.deepspace.models.schedule import DeepSpaceSchedule
-from app.deepspace.models.schedule_run import DeepSpaceScheduleRun
+from app.deepspace.models.automation.schedule import DeepSpaceSchedule
+from app.deepspace.models.automation.schedule_run import DeepSpaceScheduleRun
 from app.deepspace.workers.tasks import run_deepspace_task
 from app.platform.database.session import get_session_factory
 from app.platform.worker.celery_app import celery_app

@@ -11,26 +11,26 @@ from pathlib import Path
 from typing import Any
 
 from app.auth.dependencies import AuthContext
-from app.deepspace.models.request_metric import DeepSpaceRequestMetric
+from app.deepspace.models.memory.request_metric import DeepSpaceRequestMetric
 from app.deepspace.services.chat_service.utils import (
     _pkg_attr,
     _TurnState,
     sse,
 )
-from app.deepspace.services.deliverables import record_turn_changes
-from app.deepspace.services.hook_gate import (
+from app.deepspace.services.permissions.hook_gate import (
     HookParticipant,
     hook_audit_recorder,
 )
-from app.deepspace.services.hooks import hook_registry
-from app.deepspace.services.runtime_invariants import (
+from app.deepspace.services.permissions.hooks import hook_registry
+from app.deepspace.services.runtime.runtime_invariants import (
     InvariantContext,
 )
-from app.deepspace.services.session_events import (
+from app.deepspace.services.sessions.session_events import (
     SessionEventStore,
 )
-from app.deepspace.services.session_telemetry import SpanHandle
-from app.deepspace.services.workspace_snapshot import (
+from app.deepspace.services.sessions.session_telemetry import SpanHandle
+from app.deepspace.services.workspace.artifacts.deliverables import record_turn_changes
+from app.deepspace.services.workspace.core.workspace_snapshot import (
     changed_file_entries,
     collect_snapshot_files,
     collect_workspace_stat_entries,
@@ -461,7 +461,9 @@ class _EventsMixin:
             )
             assistant_msg = getattr(state, "assistant_message", None)
             if assistant_msg is not None and getattr(assistant_msg, "id", None) is not None:
-                from app.deepspace.services.turn_snapshots import TurnSnapshotService
+                from app.deepspace.services.context.conversation.turn_snapshots import (
+                    TurnSnapshotService,
+                )
 
                 TurnSnapshotService().capture_message_snapshot(
                     tenant_id=state.auth.tenant_id,
@@ -487,8 +489,8 @@ class _EventsMixin:
         try:
             from sqlalchemy import select
 
-            from app.deepspace.models.message import Message
-            from app.deepspace.models.session_title import DeepSpaceSessionTitle
+            from app.deepspace.models.conversations.message import Message
+            from app.deepspace.models.conversations.session_title import DeepSpaceSessionTitle
 
             db = self.db
             if db is None:
@@ -555,7 +557,7 @@ class _EventsMixin:
                     )
                     db.add(new_record)
 
-                from app.deepspace.models.conversation import Conversation
+                from app.deepspace.models.conversations.conversation import Conversation
 
                 conversation = db.get(Conversation, state.conversation_id)
                 if conversation is not None:

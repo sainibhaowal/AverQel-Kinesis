@@ -19,7 +19,7 @@ from app.core.console_output import configure_console_output
 configure_console_output()
 
 if __name__ == "__main__" and sys.argv[1:] == ["--verify-runtime-manifest"]:
-    from app.deepspace.services.runtime_manifest import (
+    from app.deepspace.services.runtime.runtime_manifest import (
         RuntimeManifestError,
         verify_frozen_runtime_manifest,
     )
@@ -198,7 +198,7 @@ def _seed_user_default_conversation() -> None:
     """
     import uuid
 
-    from app.deepspace.models.conversation import Conversation
+    from app.deepspace.models.conversations.conversation import Conversation
     from app.platform.database.session import managed_db_session
 
     user_default_conversation_id = uuid.UUID(int=0)
@@ -242,7 +242,7 @@ def init_local_system() -> None:
     # Allow skipping MCP catalog sync for faster local startup (e.g., CI or dev).
     if os.environ.get("AKS_SKIP_MCP_CATALOG_SYNC", "").strip().lower() not in {"1", "true", "yes"}:
         try:
-            from scripts.seed_mcp_catalog import seed_mcp_catalog
+            from scripts.database.seed_reviewed_mcp_catalog import seed_mcp_catalog
 
             mcp_res = seed_mcp_catalog()
             print(f"✓ Local MCP catalog verified ({mcp_res.get('total', 0)} connectors)")

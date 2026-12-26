@@ -16,7 +16,7 @@ def isolate_lazy_import_cache():
 @pytest.fixture
 def require_usable_bubblewrap():
     """Skip OS-cage execution tests when this runner forbids namespaces."""
-    from app.deepspace.services.sandbox_backend import BwrapBackend
+    from app.deepspace.services.sandbox.sandbox_backend import BwrapBackend
 
     if not BwrapBackend().available():
         pytest.skip("this isolated test runner cannot create bubblewrap namespaces")

@@ -29,48 +29,14 @@ supplies an authenticated context, invokes them through the protocol.
 
 from __future__ import annotations
 
-from app.deepspace.typert.bridge import (
-    NATIVE_TOOL_NAMESPACE,
-    NATIVE_TOOL_PACKAGE,
-    PLUGIN_PACKAGE,
-    WireTool,
-    contribution_from_native_specs,
-    contribution_from_plugin_manifests,
-    contribution_from_wire_tools,
-    wire_tools_from_native_specs,
-    wire_tools_from_plugin_manifests,
-)
-from app.deepspace.typert.codecs import (
-    BinaryCodec,
-    CallableCodec,
-    Codec,
-    CodecMode,
-    JsonCodec,
-    ModelCodec,
-    SrcJsonCodec,
-    codec_for,
-)
-from app.deepspace.typert.codegen import (
-    ArtifactGuardError,
-    GeneratedArtifact,
-    assert_artifact_fresh,
-    check_artifact_freshness,
-    check_artifacts,
-    render_artifact_tree,
-    render_client_source,
-    render_package_manifest,
-    render_schema_artifacts,
-    render_type_model,
-    write_artifacts,
-)
-from app.deepspace.typert.decorators import (
+from app.deepspace.typert.registry.decorators import (
     RemoteBinding,
     TypertRemoteService,
     bind_remote,
     remote,
     remote_scope,
 )
-from app.deepspace.typert.descriptors import (
+from app.deepspace.typert.registry.descriptors import (
     ParameterSource,
     ReceiverKind,
     RemoteContribution,
@@ -81,30 +47,7 @@ from app.deepspace.typert.descriptors import (
     RemoteReceiver,
     descriptor_for_method,
 )
-from app.deepspace.typert.errors import (
-    RemoteError,
-    RemoteErrorDetails,
-    RemoteResult,
-    is_remote_error,
-    known_error_codes,
-    register_error_code,
-    remote_error_of,
-)
-from app.deepspace.typert.invocation import (
-    CancellationToken,
-    RemoteInvocation,
-    current_invocation,
-    current_principal,
-    invocation_scope,
-)
-from app.deepspace.typert.json_value import (
-    UNSET,
-    is_json_value,
-    is_uplink_item,
-    snapshot_json_value,
-    snapshot_uplink_item,
-)
-from app.deepspace.typert.loader import (
+from app.deepspace.typert.registry.loader import (
     TYPERT_ATTRIBUTE,
     TYPERT_ENTRY_POINT_GROUP,
     TYPERT_MANIFEST_FILE,
@@ -114,28 +57,13 @@ from app.deepspace.typert.loader import (
     TypertLoaderError,
     validate_typert_manifest,
 )
-from app.deepspace.typert.owned import (
+from app.deepspace.typert.registry.owned import (
     OwnedValue,
     is_owned_value,
     owned_value,
     unwrap_owned,
 )
-from app.deepspace.typert.principal import Principal, PrincipalKind, principal_of
-from app.deepspace.typert.reflection import (
-    TypertDocTag,
-    TypertDocumentation,
-    TypertEvent,
-    TypertEventModel,
-    TypertMemberModel,
-    TypertObjectModel,
-    TypertPackageModel,
-    TypertServiceModel,
-    build_package_model,
-    documentation_from_mapping,
-    package_models_as_dict,
-    parse_documentation,
-)
-from app.deepspace.typert.registry import (
+from app.deepspace.typert.registry.store import (
     CLIENT_CONTEXT_CHANGE,
     HOST_CONTEXT_CHANGE,
     LOCAL_CHANGE,
@@ -166,8 +94,24 @@ from app.deepspace.typert.registry import (
     typert_package_key,
     validate_invocation,
 )
-from app.deepspace.typert.remote import RemoteTypertStream, TypertRemoteClient
-from app.deepspace.typert.resources import (
+from app.deepspace.typert.runtime.errors import (
+    RemoteError,
+    RemoteErrorDetails,
+    RemoteResult,
+    is_remote_error,
+    known_error_codes,
+    register_error_code,
+    remote_error_of,
+)
+from app.deepspace.typert.runtime.invocation import (
+    CancellationToken,
+    RemoteInvocation,
+    current_invocation,
+    current_principal,
+    invocation_scope,
+)
+from app.deepspace.typert.runtime.principal import Principal, PrincipalKind, principal_of
+from app.deepspace.typert.runtime.resources import (
     GLOBAL,
     GlobalResource,
     ResourceAccess,
@@ -180,14 +124,19 @@ from app.deepspace.typert.resources import (
     resources_as_dict,
     uuid_resource,
 )
-from app.deepspace.typert.schema import (
-    SchemaRegistry,
-    TypertSchemaFactory,
-    aggregate_json_schema,
-    json_schema_for,
-    project_tool_schema,
+from app.deepspace.typert.transport.bridge import (
+    NATIVE_TOOL_NAMESPACE,
+    NATIVE_TOOL_PACKAGE,
+    PLUGIN_PACKAGE,
+    WireTool,
+    contribution_from_native_specs,
+    contribution_from_plugin_manifests,
+    contribution_from_wire_tools,
+    wire_tools_from_native_specs,
+    wire_tools_from_plugin_manifests,
 )
-from app.deepspace.typert.service import (
+from app.deepspace.typert.transport.remote import RemoteTypertStream, TypertRemoteClient
+from app.deepspace.typert.transport.service import (
     TODO_ENDPOINT,
     TODO_PACKAGE,
     TypertChangeHub,
@@ -196,7 +145,58 @@ from app.deepspace.typert.service import (
     get_typert_service,
     reset_typert_service,
 )
-from app.deepspace.typert.streams import RemoteStream, RemoteStreamHandle
+from app.deepspace.typert.transport.streams import RemoteStream, RemoteStreamHandle
+from app.deepspace.typert.typing.codecs import (
+    BinaryCodec,
+    CallableCodec,
+    Codec,
+    CodecMode,
+    JsonCodec,
+    ModelCodec,
+    SrcJsonCodec,
+    codec_for,
+)
+from app.deepspace.typert.typing.codegen import (
+    ArtifactGuardError,
+    GeneratedArtifact,
+    assert_artifact_fresh,
+    check_artifact_freshness,
+    check_artifacts,
+    render_artifact_tree,
+    render_client_source,
+    render_package_manifest,
+    render_schema_artifacts,
+    render_type_model,
+    write_artifacts,
+)
+from app.deepspace.typert.typing.json_value import (
+    UNSET,
+    is_json_value,
+    is_uplink_item,
+    snapshot_json_value,
+    snapshot_uplink_item,
+)
+from app.deepspace.typert.typing.reflection import (
+    TypertDocTag,
+    TypertDocumentation,
+    TypertEvent,
+    TypertEventModel,
+    TypertMemberModel,
+    TypertObjectModel,
+    TypertPackageModel,
+    TypertServiceModel,
+    build_package_model,
+    documentation_from_mapping,
+    package_models_as_dict,
+    parse_documentation,
+)
+from app.deepspace.typert.typing.schema import (
+    SchemaRegistry,
+    TypertSchemaFactory,
+    aggregate_json_schema,
+    json_schema_for,
+    project_tool_schema,
+)
 
 __all__ = [
     "ArtifactGuardError",

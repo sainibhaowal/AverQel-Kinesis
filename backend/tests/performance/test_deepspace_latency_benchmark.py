@@ -12,7 +12,7 @@ def test_deepspace_latency_benchmark_dry_run_is_safe() -> None:
     completed = subprocess.run(
         [
             sys.executable,
-            "scripts/benchmark_deepspace_latency.py",
+            "scripts/benchmarks/deepspace_latency.py",
             "--token",
             "test-token",
             "--tenant-id",
@@ -33,7 +33,7 @@ def test_deepspace_latency_benchmark_dry_run_does_not_enable_streaming() -> None
     completed = subprocess.run(
         [
             sys.executable,
-            "scripts/benchmark_deepspace_latency.py",
+            "scripts/benchmarks/deepspace_latency.py",
             "--token",
             "test-token",
             "--tenant-id",

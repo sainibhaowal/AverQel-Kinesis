@@ -14,7 +14,7 @@ from app.deepspace.services.jobs.types import (
     JobSpec,
     JobView,
 )
-from app.deepspace.utils.brand import SessionId
+from app.deepspace.utils.platform.brand import SessionId
 
 
 class JobRegistry(ABC):

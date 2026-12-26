@@ -17,26 +17,30 @@ from app.auth.models.tenant import Tenant
 from app.auth.models.user_role import UserRole
 from app.auth.roles import canonicalize_role_names
 from app.core.config import get_settings
-from app.deepspace.models.agent_activity import AgentActivity
-from app.deepspace.models.agent_memory import AgentMemory
-from app.deepspace.models.agent_memory_preferences import AgentMemoryPreferences
-from app.deepspace.models.agent_runtime import (
+from app.deepspace.models.conversations.conversation import Conversation
+from app.deepspace.models.conversations.conversation_context_summary import (
+    DeepSpaceConversationContextSummary,
+)
+from app.deepspace.models.conversations.message import Message as DeepSpaceMessage
+from app.deepspace.models.conversations.message_version import (
+    MessageVersion as DeepSpaceMessageVersion,
+)
+from app.deepspace.models.conversations.queued_turn import DeepSpaceQueuedTurn
+from app.deepspace.models.memory.agent_activity import AgentActivity
+from app.deepspace.models.memory.agent_memory import AgentMemory
+from app.deepspace.models.memory.agent_memory_preferences import AgentMemoryPreferences
+from app.deepspace.models.memory.agent_runtime import (
     DeepSpaceAgentRun,
     DeepSpaceAgentStep,
     DeepSpaceRunEvent,
 )
-from app.deepspace.models.agent_todo import AgentTodo
-from app.deepspace.models.conversation import Conversation
-from app.deepspace.models.conversation_context_summary import DeepSpaceConversationContextSummary
-from app.deepspace.models.library_upload import DeepSpaceLibraryUpload
-from app.deepspace.models.media_artifact import DeepSpaceMediaArtifact
-from app.deepspace.models.message import Message as DeepSpaceMessage
-from app.deepspace.models.message_version import MessageVersion as DeepSpaceMessageVersion
-from app.deepspace.models.mission_snapshot import DeepSpaceMissionSnapshot
-from app.deepspace.models.queued_turn import DeepSpaceQueuedTurn
-from app.deepspace.models.request_metric import DeepSpaceRequestMetric
-from app.deepspace.models.workspace_file import DeepSpaceWorkspaceFile
-from app.deepspace.models.workspace_folder import DeepSpaceWorkspaceFolder
+from app.deepspace.models.memory.request_metric import DeepSpaceRequestMetric
+from app.deepspace.models.planning.agent_todo import AgentTodo
+from app.deepspace.models.planning.mission_snapshot import DeepSpaceMissionSnapshot
+from app.deepspace.models.workspace.library_upload import DeepSpaceLibraryUpload
+from app.deepspace.models.workspace.media_artifact import DeepSpaceMediaArtifact
+from app.deepspace.models.workspace.workspace_file import DeepSpaceWorkspaceFile
+from app.deepspace.models.workspace.workspace_folder import DeepSpaceWorkspaceFolder
 from app.documents.models.chunk_embedding import ChunkEmbedding
 from app.documents.models.collection import CollectionChatMessage, DocumentCollection
 from app.documents.models.document import Document

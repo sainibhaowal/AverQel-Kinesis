@@ -7,8 +7,8 @@ from typing import Any
 
 import yaml
 
-from app.integrations.services.connector_service import ConnectorService
-from app.integrations.services.health_utils import build_health_report
+from app.integrations.services.connectors.connector_service import ConnectorService
+from app.integrations.services.connectors.health_utils import build_health_report
 
 _WIKILINK_RE = re.compile(r"\[\[([^\]|]+)(?:\|([^\]]+))?\]\]")
 _FRONTMATTER_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n", re.DOTALL)

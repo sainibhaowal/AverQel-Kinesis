@@ -16,8 +16,72 @@ compatible with Python 3.11+.
 
 from __future__ import annotations
 
+# Chunked List
+from app.deepspace.utils.data.chunked_list import (
+    CHUNK_CAPACITY,
+    ChunkedList,
+    ChunkedListSchema,
+    append_chunked_list,
+    chunked_list_get,
+    chunked_list_is_empty,
+    chunked_list_len,
+    chunked_list_schema,
+    from_list,
+    iterate_chunked_list,
+    prepend_chunked_list,
+    to_list,
+    validate_chunked_list,
+)
+
+# Deque
+from app.deepspace.utils.data.deque import (
+    MIN_CAPACITY,
+    Deque,
+    DequeWithMaxlen,
+)
+
+# Output Retention
+from app.deepspace.utils.data.output_retention import (
+    ItemRetainer,
+    ItemRetentionStrategy,
+    Omitted,
+    OmittedExact,
+    OmittedNone,
+    OmittedUnknown,
+    PushDecision,
+    RetainedItems,
+    RetainedText,
+    RetentionNotice,
+    TextRetainer,
+    TextRetentionStrategy,
+    TextRetentionStrategyHead,
+    TextRetentionStrategyHeadTail,
+    TextRetentionStrategyTail,
+    create_item_retainer,
+    create_text_retainer_head,
+    create_text_retainer_head_tail,
+    create_text_retainer_tail,
+    describe_omitted,
+    format_retention_notice,
+    truncate_without_splitting_surrogate_pair,
+)
+
+# Values
+from app.deepspace.utils.data.values import (
+    JsonValue,
+    LengthReadOptions,
+    PartialArguments,
+    WeakMapWithValues,
+    assert_never,
+    deep_equal_json,
+    deep_freeze,
+    is_json_value,
+    parse_partial_json,
+    snapshot_json_value,
+)
+
 # Atomic Write
-from app.deepspace.utils.atomic_write import (
+from app.deepspace.utils.fs.atomic_write import (
     DEFAULT_LOCK_WAIT_MS,
     FileLock,
     atomic_write_json,
@@ -27,8 +91,54 @@ from app.deepspace.utils.atomic_write import (
     write_json_atomic,
 )
 
+# Project Manifest
+from app.deepspace.utils.fs.project_manifest import (
+    DEEPSECTION_KEY,
+    MANIFEST_VERSION,
+    DeepSpaceBundleManifest,
+    DeepSpaceClientManifest,
+    DeepSpaceEnginesManifest,
+    DeepSpaceManifest,
+    DeepSpacePackageManifest,
+    DeepSpaceProfileManifest,
+    LocalizedText,
+    ManifestValidationError,
+    PluginLocalizedMeta,
+    load_manifest,
+    load_manifest_from_file,
+    resolve_localized,
+    validate_manifest,
+)
+
+# Workspace Path
+from app.deepspace.utils.fs.workspace_path import (
+    QUARANTINE_DIRNAME,
+    QUARANTINE_PREFIX,
+    REGISTRY_FILENAME,
+    REGISTRY_LOCK_FILENAME,
+    REGISTRY_VERSION,
+    WORKSPACE_MARKER_FILENAME,
+    FileAddress,
+    WorkspaceUnavailableError,
+    abbreviate_home_path,
+    absolute_file_address,
+    account_workspace_root,
+    file_address_for,
+    file_media_url,
+    is_workspace_id,
+    named_workspaces_root,
+    normalize_path,
+    parse_file_address,
+    path_parts_of,
+    relativize_to_cwd,
+    resolve_workspace_path,
+    session_file_address,
+    workspace_root_for,
+    workspace_title_of,
+)
+
 # Branded Types
-from app.deepspace.utils.brand import (
+from app.deepspace.utils.platform.brand import (
     AgentId,
     AttachmentId,
     Branded,
@@ -85,25 +195,8 @@ from app.deepspace.utils.brand import (
     unbrand,
 )
 
-# Chunked List
-from app.deepspace.utils.chunked_list import (
-    CHUNK_CAPACITY,
-    ChunkedList,
-    ChunkedListSchema,
-    append_chunked_list,
-    chunked_list_get,
-    chunked_list_is_empty,
-    chunked_list_len,
-    chunked_list_schema,
-    from_list,
-    iterate_chunked_list,
-    prepend_chunked_list,
-    to_list,
-    validate_chunked_list,
-)
-
 # Code Language
-from app.deepspace.utils.code_language import (
+from app.deepspace.utils.platform.code_language import (
     CODE_HIGHLIGHT_EXTENSIONS,
     COMMON_CONFIG_EXTENSIONS,
     COMMON_MARKUP_EXTENSIONS,
@@ -121,7 +214,7 @@ from app.deepspace.utils.code_language import (
 )
 
 # Crypto
-from app.deepspace.utils.crypto import (
+from app.deepspace.utils.platform.crypto import (
     UUIDv4,
     base64_to_bytes,
     base64url_to_bytes,
@@ -139,15 +232,8 @@ from app.deepspace.utils.crypto import (
     uuid_to_base64,
 )
 
-# Deque
-from app.deepspace.utils.deque import (
-    MIN_CAPACITY,
-    Deque,
-    DequeWithMaxlen,
-)
-
 # Native Command
-from app.deepspace.utils.native_command import (
+from app.deepspace.utils.platform.native_command import (
     DesktopEntryFields,
     NativeCommandError,
     NativeCommandResult,
@@ -174,7 +260,7 @@ from app.deepspace.utils.native_command import (
 )
 
 # Official Bundles
-from app.deepspace.utils.official_bundles import (
+from app.deepspace.utils.plugins.official_bundles import (
     DEFAULT_PROFILE_BUNDLES,
     EXPERIMENTAL_BUNDLES,
     EXTENSION_BUNDLES,
@@ -211,34 +297,8 @@ from app.deepspace.utils.official_bundles import (
     resolve_profile_bundles,
 )
 
-# Output Retention
-from app.deepspace.utils.output_retention import (
-    ItemRetainer,
-    ItemRetentionStrategy,
-    Omitted,
-    OmittedExact,
-    OmittedNone,
-    OmittedUnknown,
-    PushDecision,
-    RetainedItems,
-    RetainedText,
-    RetentionNotice,
-    TextRetainer,
-    TextRetentionStrategy,
-    TextRetentionStrategyHead,
-    TextRetentionStrategyHeadTail,
-    TextRetentionStrategyTail,
-    create_item_retainer,
-    create_text_retainer_head,
-    create_text_retainer_head_tail,
-    create_text_retainer_tail,
-    describe_omitted,
-    format_retention_notice,
-    truncate_without_splitting_surrogate_pair,
-)
-
 # Plugin Detail
-from app.deepspace.utils.plugin_detail import (
+from app.deepspace.utils.plugins.plugin_detail import (
     NPM_FILE_SOURCES,
     README_NAMES,
     DetailFailure,
@@ -267,7 +327,7 @@ from app.deepspace.utils.plugin_detail import (
 )
 
 # Plugin Market Index
-from app.deepspace.utils.plugin_market_index import (
+from app.deepspace.utils.plugins.plugin_market_index import (
     BASE64_PATTERN,
     COMMIT_PATTERN,
     DATA_ICON_PATTERN,
@@ -293,27 +353,8 @@ from app.deepspace.utils.plugin_market_index import (
     parse_market_index,
 )
 
-# Project Manifest
-from app.deepspace.utils.project_manifest import (
-    DEEPSECTION_KEY,
-    MANIFEST_VERSION,
-    DeepSpaceBundleManifest,
-    DeepSpaceClientManifest,
-    DeepSpaceEnginesManifest,
-    DeepSpaceManifest,
-    DeepSpacePackageManifest,
-    DeepSpaceProfileManifest,
-    LocalizedText,
-    ManifestValidationError,
-    PluginLocalizedMeta,
-    load_manifest,
-    load_manifest_from_file,
-    resolve_localized,
-    validate_manifest,
-)
-
 # Time
-from app.deepspace.utils.time import (
+from app.deepspace.utils.time.clock import (
     CRON_SEARCH_HORIZON_YEARS,
     MAX_FOUR_DIGIT_YEAR_MS,
     MIN_FOUR_DIGIT_YEAR_MS,
@@ -356,7 +397,7 @@ from app.deepspace.utils.time import (
 )
 
 # Timeout
-from app.deepspace.utils.timeout import (
+from app.deepspace.utils.time.timeout import (
     MAX_TIMER_DELAY_MS,
     Deadline,
     IdleWatchdog,
@@ -369,47 +410,6 @@ from app.deepspace.utils.timeout import (
     with_deadline,
     with_idle_watchdog,
     with_timeout,
-)
-
-# Values
-from app.deepspace.utils.values import (
-    JsonValue,
-    LengthReadOptions,
-    PartialArguments,
-    WeakMapWithValues,
-    assert_never,
-    deep_equal_json,
-    deep_freeze,
-    is_json_value,
-    parse_partial_json,
-    snapshot_json_value,
-)
-
-# Workspace Path
-from app.deepspace.utils.workspace_path import (
-    QUARANTINE_DIRNAME,
-    QUARANTINE_PREFIX,
-    REGISTRY_FILENAME,
-    REGISTRY_LOCK_FILENAME,
-    REGISTRY_VERSION,
-    WORKSPACE_MARKER_FILENAME,
-    FileAddress,
-    WorkspaceUnavailableError,
-    abbreviate_home_path,
-    absolute_file_address,
-    account_workspace_root,
-    file_address_for,
-    file_media_url,
-    is_workspace_id,
-    named_workspaces_root,
-    normalize_path,
-    parse_file_address,
-    path_parts_of,
-    relativize_to_cwd,
-    resolve_workspace_path,
-    session_file_address,
-    workspace_root_for,
-    workspace_title_of,
 )
 
 __all__ = [

@@ -25,9 +25,9 @@ from app.local_vector.models import (
     search_similar_chunks,
 )
 from app.local_vector.services import LocalEmbeddingService
-from app.query.services.query_classifier import QueryClassifier, QueryType
-from app.query.services.reranker_service import RerankerService
-from app.query.services.trace_service import TraceCollector
+from app.query.services.retrieval.query_classifier import QueryClassifier, QueryType
+from app.query.services.retrieval.reranker_service import RerankerService
+from app.query.services.synthesis.trace_service import TraceCollector
 from app.system.services.metrics_service import QUERY_PIPELINE_DURATION_SECONDS
 
 logger = logging.getLogger(__name__)
@@ -177,7 +177,7 @@ class LocalRetrievalService:
                     chunk_index=row.chunk_index,
                 )
             )
-        from app.query.services.retrieval_quality import cut_by_record
+        from app.query.services.retrieval.retrieval_quality import cut_by_record
 
         return cut_by_record(fused, top_k, record_of=lambda item: item.document_id)
 
@@ -582,7 +582,7 @@ class LocalRetrievalService:
                         reranker_failure_reason=rerank_result.metadata.failure_reason,
                     )
                 if rerank_result.metadata.failure_reason:
-                    from app.query.services.retrieval_quality import note_degraded_search
+                    from app.query.services.retrieval.retrieval_quality import note_degraded_search
 
                     note_degraded_search(f"reranker:{rerank_result.metadata.failure_reason}")
                 return expanded
@@ -652,7 +652,7 @@ class LocalRetrievalService:
                         reranker_failure_reason=rerank_result.metadata.failure_reason,
                     )
                 if rerank_result.metadata.failure_reason:
-                    from app.query.services.retrieval_quality import note_degraded_search
+                    from app.query.services.retrieval.retrieval_quality import note_degraded_search
 
                     note_degraded_search(f"reranker:{rerank_result.metadata.failure_reason}")
                 return expanded

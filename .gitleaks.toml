@@ -8,7 +8,7 @@
 #
 # Audited 2026-10-02: all 8 findings were
 # `tenant_id=auth.tenant_id, user_id=auth.user_id, include_quarantined=True`
-# in backend/app/documents/api/{documents,organization}.py. No secret material.
+# in backend/app/documents/api/{documents,organization}/. No secret material.
 
 [extend]
 useDefault = true
@@ -16,3 +16,7 @@ useDefault = true
 [[allowlists]]
 description = "Boolean query kwarg misread as a generic API key (no secret value)"
 regexes = ['''include_quarantined=True''']
+
+[[allowlists]]
+description = "Keyword argument passing conversation_id variable misread as a generic API key (no secret value)"
+regexes = ['''conversation_id=conversation_id''']

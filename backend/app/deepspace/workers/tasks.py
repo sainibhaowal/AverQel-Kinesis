@@ -13,17 +13,17 @@ from sqlalchemy import select, text
 
 from app.auth.dependencies import AuthContext
 from app.core.config import get_settings
-from app.deepspace.models.queued_turn import DeepSpaceQueuedTurn
-from app.deepspace.models.schedule_run import DeepSpaceScheduleRun
+from app.deepspace.models.automation.schedule_run import DeepSpaceScheduleRun
+from app.deepspace.models.conversations.queued_turn import DeepSpaceQueuedTurn
 from app.deepspace.services.chat_service import DeepSpaceChatService, sse
-from app.deepspace.services.run_events import (
+from app.deepspace.services.context.execution.run_events import (
     AsyncRunEventFanout,
     append_event,
     cancellation_key,
     latest_sequence,
 )
-from app.deepspace.services.runtime_store import DeepSpaceRuntimeStore
-from app.deepspace.services.turn_queue import DeepSpaceTurnQueueStore
+from app.deepspace.services.context.execution.turn_queue import DeepSpaceTurnQueueStore
+from app.deepspace.services.runtime.runtime_store import DeepSpaceRuntimeStore
 from app.platform.database.session import get_session_factory, set_db_tenant_context
 from app.platform.worker.celery_app import celery_app
 
@@ -40,7 +40,9 @@ def index_deepspace_conversation(*, tenant_id: str, user_id: str, conversation_i
         parsed_conversation_id = uuid.UUID(conversation_id)
         session.execute(text("SET ROLE aks_app"))
         set_db_tenant_context(session, parsed_tenant_id)
-        from app.deepspace.services.conversation_retrieval import ConversationRetrievalService
+        from app.deepspace.services.context.conversation.conversation_retrieval import (
+            ConversationRetrievalService,
+        )
 
         result = ConversationRetrievalService(session, get_settings()).index_conversation(
             tenant_id=parsed_tenant_id,

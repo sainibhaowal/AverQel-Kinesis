@@ -18,8 +18,8 @@ from docx import Document
 from openpyxl import Workbook, load_workbook
 
 from app.deepspace.services.tools._base import ToolContext
-from app.deepspace.services.tools.dependencies import workspace_dependencies
-from app.deepspace.services.tools.office import _office_process
+from app.deepspace.services.tools.fs.dependencies import workspace_dependencies
+from app.deepspace.services.tools.media.office import _office_process
 
 
 @pytest.mark.unit_no_db

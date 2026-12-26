@@ -29,9 +29,9 @@ from sqlalchemy import select
 from app.auth.dependencies import AuthContext
 from app.core.config import DEFAULT_DEEPSPACE_TOOL_TIMEOUT_SECONDS, Settings
 from app.deepspace.memory.memory_service import MemoryService
-from app.deepspace.models.context_epoch import DeepSpaceContextEpoch
-from app.deepspace.models.request_metric import DeepSpaceRequestMetric
-from app.deepspace.models.workspace_file import DeepSpaceWorkspaceFile
+from app.deepspace.models.conversations.context_epoch import DeepSpaceContextEpoch
+from app.deepspace.models.memory.request_metric import DeepSpaceRequestMetric
+from app.deepspace.models.workspace.workspace_file import DeepSpaceWorkspaceFile
 from app.deepspace.repositories.chat import DeepSpaceChatRepository
 from app.deepspace.repositories.context_summaries import DeepSpaceContextSummaryRepository
 from app.deepspace.repositories.request_metrics import DeepSpaceRequestMetricsRepository
@@ -102,57 +102,73 @@ from app.deepspace.services.chat_service.utils import (
     sse,
     summarize_tool_arguments,
 )
-from app.deepspace.services.compaction_pipeline import compact_request
-from app.deepspace.services.context_budget import AdaptiveContextBudget
-from app.deepspace.services.context_cache import DeepSpaceContextCache
-from app.deepspace.services.context_epoch import DeepSpaceContextEpochStore
-from app.deepspace.services.conversation_execution_limiter import (
+from app.deepspace.services.context.conversation.conversation_retrieval import (
+    ConversationRetrievalService,
+)
+from app.deepspace.services.context.execution.conversation_execution_limiter import (
     SharedExecutionLimitError,
     conversation_execution_gate,
     shared_conversation_execution_slot,
 )
-from app.deepspace.services.conversation_retrieval import ConversationRetrievalService
-from app.deepspace.services.deliverables import record_turn_changes
-from app.deepspace.services.deployment_persona import deployment_persona_section
-from app.deepspace.services.execution_batches import ExecutionBatch, plan_execution_batches
-from app.deepspace.services.extensions import (
-    ExtensionSet,
-    alias_definition,
-    extensions_for,
-    resolve_alias,
+from app.deepspace.services.context.execution.execution_batches import (
+    ExecutionBatch,
+    plan_execution_batches,
 )
-from app.deepspace.services.goal_system_prompt import (
-    blocked_threshold_from_settings,
-    goal_system_prompt,
+from app.deepspace.services.context.execution.run_events import cancellation_key
+from app.deepspace.services.context.execution.task_loop import (
+    DeepSpaceTaskLoopStore,
+    normalize_harness_todos,
+    summarize_tasks,
+    todo_counts,
 )
-from app.deepspace.services.hook_gate import (
-    APPROVED_CALL,
-    HookParticipant,
-    call_signature,
-    hook_audit_recorder,
-)
-from app.deepspace.services.hooks import hook_registry
-from app.deepspace.services.host_access import (
-    is_known_read_only_command,
-    tool_confirmation_warning,
-    tool_requires_human_confirmation,
-)
-from app.deepspace.services.library_storage import safe_extraction_status
-from app.deepspace.services.loop_guard import (
+from app.deepspace.services.context.guards.loop_guard import (
     COORDINATION_PROGRESS_READ_TOOLS,
     REPEATABLE_COORDINATION_READ_TOOLS,
     LoopGuardLimits,
     guard_result,
     loop_guard_registry,
 )
-from app.deepspace.services.mcp_bridge import DeepSpaceMCPBridge, DeepSpaceMCPTool
-from app.deepspace.services.mcp_connection_intent import (
+from app.deepspace.services.context.guards.reasoning_privacy import (
+    REASONING_REDACTION_VERSION,
+    redact_reasoning_text,
+)
+from app.deepspace.services.context.guards.repeat_tool_reminder import repeat_tool_reminder_registry
+from app.deepspace.services.context.window.compaction_pipeline import compact_request
+from app.deepspace.services.context.window.context_budget import AdaptiveContextBudget
+from app.deepspace.services.context.window.context_cache import DeepSpaceContextCache
+from app.deepspace.services.context.window.context_epoch import DeepSpaceContextEpochStore
+from app.deepspace.services.context.window.deployment_persona import deployment_persona_section
+from app.deepspace.services.context.window.time_context import (
+    TimeContextService,
+    parse_browser_time_zone,
+)
+from app.deepspace.services.goals.goal_system_prompt import (
+    blocked_threshold_from_settings,
+    goal_system_prompt,
+)
+from app.deepspace.services.goals.plan_mode import (
+    PLAN_MODE_INSTRUCTION,
+    PlanModeService,
+)
+from app.deepspace.services.goals.todo_localization import (
+    request_locale,
+    todo_summary,
+)
+from app.deepspace.services.integrations.bridges.host_access import (
+    is_known_read_only_command,
+    tool_confirmation_warning,
+    tool_requires_human_confirmation,
+)
+from app.deepspace.services.integrations.providers.model_selection import ModelSelectionService
+from app.deepspace.services.integrations.providers.provider_circuit import DeepSpaceProviderCircuit
+from app.deepspace.services.mcp.mcp_bridge import DeepSpaceMCPBridge, DeepSpaceMCPTool
+from app.deepspace.services.mcp.mcp_connection_intent import (
     has_matching_connected_mcp,
     is_explicit_mcp_action_request,
     missing_stdio_mcp_options,
 )
-from app.deepspace.services.mcp_result_store import MCPResultStore
-from app.deepspace.services.mcp_tool_broker import (
+from app.deepspace.services.mcp.mcp_result_store import MCPResultStore
+from app.deepspace.services.mcp.mcp_tool_broker import (
     MCP_BROKER_TOOL,
     MCP_BROKER_TOOL_NAMES,
     MCP_CALL_TOOL,
@@ -161,46 +177,58 @@ from app.deepspace.services.mcp_tool_broker import (
     MCP_SEARCH_TOOLS,
     MCPToolBroker,
 )
-from app.deepspace.services.media_artifacts import DeepSpaceMediaArtifactService
-from app.deepspace.services.model_selection import ModelSelectionService
-from app.deepspace.services.native_tool_broker import (
+from app.deepspace.services.permissions.hook_gate import (
+    APPROVED_CALL,
+    HookParticipant,
+    call_signature,
+    hook_audit_recorder,
+)
+from app.deepspace.services.permissions.hooks import hook_registry
+from app.deepspace.services.permissions.native_tool_broker import (
     NativeToolBroker,
 )
-from app.deepspace.services.permission_presets import AutoReviewEngine
-from app.deepspace.services.plan_mode import (
-    PLAN_MODE_INSTRUCTION,
-    PlanModeService,
+from app.deepspace.services.permissions.permission_presets import AutoReviewEngine
+from app.deepspace.services.permissions.tool_pipeline import DeepSpaceToolPipeline
+from app.deepspace.services.permissions.tool_registry import (
+    NativeToolValidationError,
+    ToolRegistry,
+    build_native_tool_registry,
 )
-from app.deepspace.services.plugins import (
+from app.deepspace.services.permissions.tool_requirements import (
+    excludes_mcp_for_prompt,
+    requires_connected_service_action,
+    requires_tool_execution,
+)
+from app.deepspace.services.permissions.tool_result_store import ToolResultStore
+from app.deepspace.services.plugins.core import (
     PluginStateService,
     conversation_plugin_scope,
     plugin_guidance,
     plugin_registry,
 )
-from app.deepspace.services.presets import (
+from app.deepspace.services.plugins.extensions import (
+    ExtensionSet,
+    alias_definition,
+    extensions_for,
+    resolve_alias,
+)
+from app.deepspace.services.plugins.presets import (
     PresetResolution,
     all_tool_names,
     effective_preset_resolution,
     resolve_preset,
     strictest_sandbox_mode,
 )
-from app.deepspace.services.provider_circuit import DeepSpaceProviderCircuit
-from app.deepspace.services.reasoning_privacy import (
-    REASONING_REDACTION_VERSION,
-    redact_reasoning_text,
-)
-from app.deepspace.services.repeat_tool_reminder import repeat_tool_reminder_registry
-from app.deepspace.services.run_events import cancellation_key
-from app.deepspace.services.runtime_invariants import (
+from app.deepspace.services.runtime.runtime_invariants import (
     InvariantContext,
     get_invariant_registry,
 )
-from app.deepspace.services.runtime_policy import DeepSpaceToolPolicy
-from app.deepspace.services.runtime_store import DeepSpaceRuntimeStore
-from app.deepspace.services.runtime_transitions import RuntimePhase, transition_checkpoint
-from app.deepspace.services.sandbox_executor import SandboxExecutorError, execute_sandbox
-from app.deepspace.services.sandbox_mode import SandboxModeService
-from app.deepspace.services.session_events import (
+from app.deepspace.services.runtime.runtime_policy import DeepSpaceToolPolicy
+from app.deepspace.services.runtime.runtime_store import DeepSpaceRuntimeStore
+from app.deepspace.services.runtime.runtime_transitions import RuntimePhase, transition_checkpoint
+from app.deepspace.services.sandbox.sandbox_executor import SandboxExecutorError, execute_sandbox
+from app.deepspace.services.sandbox.sandbox_mode import SandboxModeService
+from app.deepspace.services.sessions.session_events import (
     ASSISTANT_MESSAGE,
     STEP_END,
     STEP_START,
@@ -211,36 +239,8 @@ from app.deepspace.services.session_events import (
     TURN_START,
     SessionEventStore,
 )
-from app.deepspace.services.session_telemetry import SpanHandle, get_session_telemetry
-from app.deepspace.services.spill_policy import take_recovered_images
-from app.deepspace.services.spill_store import SpillRef, SpillStoreError, spill_result
-from app.deepspace.services.subagent_runner import CHILD_TURN_TOOL_NAMES
-from app.deepspace.services.task_loop import (
-    DeepSpaceTaskLoopStore,
-    normalize_harness_todos,
-    summarize_tasks,
-    todo_counts,
-)
-from app.deepspace.services.time_context import (
-    TimeContextService,
-    parse_browser_time_zone,
-)
-from app.deepspace.services.todo_localization import (
-    request_locale,
-    todo_summary,
-)
-from app.deepspace.services.tool_pipeline import DeepSpaceToolPipeline
-from app.deepspace.services.tool_registry import (
-    NativeToolValidationError,
-    ToolRegistry,
-    build_native_tool_registry,
-)
-from app.deepspace.services.tool_requirements import (
-    excludes_mcp_for_prompt,
-    requires_connected_service_action,
-    requires_tool_execution,
-)
-from app.deepspace.services.tool_result_store import ToolResultStore
+from app.deepspace.services.sessions.session_telemetry import SpanHandle, get_session_telemetry
+from app.deepspace.services.subagents.orchestration.subagent_runner import CHILD_TURN_TOOL_NAMES
 from app.deepspace.services.tools import (
     NATIVE_TOOL_DEADLINES,
     NATIVE_TOOL_DEFINITIONS,
@@ -248,32 +248,36 @@ from app.deepspace.services.tools import (
     dispatch_native_tool,
     unavailable_tool_names,
 )
-from app.deepspace.services.tools.workflow import WORKFLOW_SYSTEM_GUIDANCE
-from app.deepspace.services.workspace_instructions import (
+from app.deepspace.services.tools.execution.workflow import WORKFLOW_SYSTEM_GUIDANCE
+from app.deepspace.services.workspace.artifacts.deliverables import record_turn_changes
+from app.deepspace.services.workspace.artifacts.library_storage import safe_extraction_status
+from app.deepspace.services.workspace.artifacts.media_artifacts import DeepSpaceMediaArtifactService
+from app.deepspace.services.workspace.core.workspace_instructions import (
     prepare_instruction_message,
     prepare_skill_catalog_message,
 )
-from app.deepspace.services.workspace_root import (
+from app.deepspace.services.workspace.core.workspace_root import (
     WorkspaceUnavailableError,
     workspace_root_for,
 )
-from app.deepspace.services.workspace_snapshot import (
+from app.deepspace.services.workspace.core.workspace_snapshot import (
     collect_snapshot_files,
     snapshot_store,
 )
-from app.deepspace.services.workspaces import WorkspaceSelectionService
-from app.documents.repositories.chunks import RetrievedChunkRow
-from app.ingestion.services.embedding_service import EmbeddingService
-from app.integrations.services.mcp_runtime import MCPToolPolicyDecision
-from app.providers.services import ChatGenerateRequest, ProviderRegistry
-from app.providers.services.base import ProviderRequestError
-from app.providers.services.image_inputs import SUPPORTED_IMAGE_MIME_TYPES
-from app.providers.services.openai_codex_config import codex_supported_reasoning_efforts
-from app.providers.services.provider_secret_crypto import (
-    ProviderSecretCrypto,
-    ProviderSecretCryptoError,
+from app.deepspace.services.workspace.core.workspaces import WorkspaceSelectionService
+from app.deepspace.services.workspace.spill.spill_policy import take_recovered_images
+from app.deepspace.services.workspace.spill.spill_store import (
+    SpillRef,
+    SpillStoreError,
+    spill_result,
 )
-from app.providers.services.reasoning_capabilities import (
+from app.documents.repositories.chunks import RetrievedChunkRow
+from app.ingestion.services.pipeline.embedding_service import EmbeddingService
+from app.integrations.services.mcp.mcp_runtime import MCPToolPolicyDecision
+from app.providers.services import ChatGenerateRequest, ProviderRegistry
+from app.providers.services.adapters.openai_codex_config import codex_supported_reasoning_efforts
+from app.providers.services.capabilities.image_inputs import SUPPORTED_IMAGE_MIME_TYPES
+from app.providers.services.capabilities.reasoning_capabilities import (
     is_deepseek_v4_model,
     merge_reasoning_capabilities,
     normalize_reasoning_effort_value,
@@ -281,12 +285,17 @@ from app.providers.services.reasoning_capabilities import (
     supports_required_tool_choice,
     uses_deepseek_reasoning_protocol,
 )
-from app.providers.services.selection_service import ProviderSelectionService
-from app.providers.services.tool_definitions import unique_tool_definitions
-from app.providers.services.types import WebSearchRequest, WebSearchResponse
-from app.providers.services.usage_normalizer import normalize_chat_usage
-from app.query.services.reranker_service import RerankerService
-from app.query.services.visual_blocks import normalize_visual_markdown
+from app.providers.services.capabilities.tool_definitions import unique_tool_definitions
+from app.providers.services.capabilities.usage_normalizer import normalize_chat_usage
+from app.providers.services.core.base import ProviderRequestError
+from app.providers.services.core.selection_service import ProviderSelectionService
+from app.providers.services.core.types import WebSearchRequest, WebSearchResponse
+from app.providers.services.management.provider_secret_crypto import (
+    ProviderSecretCrypto,
+    ProviderSecretCryptoError,
+)
+from app.query.services.retrieval.reranker_service import RerankerService
+from app.query.services.synthesis.visual_blocks import normalize_visual_markdown
 from app.realtime.event_bus import publish_event_sync
 from app.system.services.cache_service import get_redis_client
 from app.system.services.metrics_service import (

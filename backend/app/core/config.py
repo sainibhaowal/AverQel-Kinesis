@@ -1326,7 +1326,7 @@ class Settings(BaseSettings):
     query_top_k_max: int = 25
     query_cache_ttl_seconds: int = 300
     query_no_result_answer_text: str = "No relevant information found for the requested query."
-    benchmark_week3_query_script_path: str = "scripts/benchmark_week3_queries.py"
+    benchmark_week3_query_script_path: str = "scripts/benchmarks/query_throughput.py"
 
     rate_limit_queries_per_user_per_minute: int = 60
     rate_limit_global_per_ip_per_5_minutes: int = 10000

@@ -16,8 +16,8 @@ from app.ingestion.services.extractors.base import (
 from app.ingestion.services.extractors.layout_vision_extractor import (
     LayoutVisionExtractor,
 )
-from app.ingestion.services.ocr_service import OcrPageResult, OcrService
-from app.ingestion.services.parser_service import sanitize_document_text
+from app.ingestion.services.pipeline.parser_service import sanitize_document_text
+from app.ingestion.services.processing.ocr_service import OcrPageResult, OcrService
 
 
 class PdfExtractor(BaseExtractor):

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from tests.integration import test_mcp_phase4_api as phase4_tests
+from tests.integration.integrations import test_mcp_phase4_api as phase4_tests
 
 
 def test_cross_user_server_and_conversation_access_is_rejected(

@@ -352,7 +352,7 @@ The DeepSpace command line reads the same API the interface uses, so it answers 
   failing provider shows up as a failed turn, not as an unhealthy service.
 - The local stack has no separate worker, so a long background job competes
   with the API for the same process.
-- `scripts/start_scheduler.sh` starts `python -m app.deepspace.workers.daemon`
+- `backend/scripts/runtime/start_task_scheduler.sh` starts `python -m app.deepspace.workers.daemon`
   when `AKS_DEEPSPACE_PROACTIVE_DAEMON_ENABLED` is `true`, and the daemon
   runs the same timed work the beat process runs. It holds an exclusive
   lock, so a second daemon refuses to start instead of sending the work

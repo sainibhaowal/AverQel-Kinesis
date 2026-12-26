@@ -11,8 +11,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import AuthContext, get_auth_context
-from app.deepspace.models.session_event import DeepSpaceSessionEvent
-from app.deepspace.services.deliverables import deliverable_store
+from app.deepspace.models.conversations.session_event import DeepSpaceSessionEvent
+from app.deepspace.services.workspace.artifacts.deliverables import deliverable_store
 from app.platform.database.session import get_db
 
 router = APIRouter(tags=["deliverables"])

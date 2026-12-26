@@ -46,7 +46,7 @@ contributed schema. Run it from
 any working directory with:
 
 ```bash
-python backend/scripts/deepspace_typert_codegen.py --output /path/to/generated
+python backend/scripts/deepspace/generate_typert_artifacts.py --output /path/to/generated
 ```
 
 Use `--package PACKAGE` one or more times to restrict generation, and
@@ -59,7 +59,7 @@ To verify that an existing artifact tree matches the live registry without
 writing files:
 
 ```bash
-python backend/scripts/deepspace_typert_codegen.py --output /path/to/generated --check
+python backend/scripts/deepspace/generate_typert_artifacts.py --output /path/to/generated --check
 ```
 
 The program exits with status 1 and lists missing or changed artifact paths if

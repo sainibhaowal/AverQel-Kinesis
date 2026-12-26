@@ -173,16 +173,34 @@ uses canonical Documents Hub chunk and embedding records; other configurations u
 preserves planner order in its streamed events and results. Provider assignments can route
 embeddings or reranking through their selected provider implementations.
 
+## Documentation tree
+
+Chapters remain in a flat numbered directory so existing cross-references stay stable. Logically, they group as follows:
+
+```text
+backend/docs/query/
+├── README.md                              # Manual index, diagrams, and source map
+├── 01-system-architecture.md              # Architecture & component boundaries
+├── 02-request-lifecycle.md                # Streamed/sync turn lifecycle & SSE
+├── 03-retrieval-and-grounding.md          # Hybrid retrieval, BM25, vector, RRF, reranking
+├── 04-tools-and-agent-routing.md          # Read-only RAG tools & planner routing
+├── 05-documents-and-datasets.md           # Documents Hub hand-off & CSV/TSV datasets
+├── 06-api-and-conversations.md            # Routes, history, message versions
+├── 07-security-persistence-operations.md  # Tenant isolation, persistence, observability
+├── 08-testing-and-extension.md            # Testing & extending Query
+└── 09-benchmarking.md                     # Local retrieval & Documents Hub benchmarks
+```
+
 ## Source map
 
 - Backend routes: `backend/app/query/api/queries.py`, `chats.py`, `intelligence.py`.
-- Main orchestrator and deterministic tool executor: `backend/app/query/services/query_service.py`.
-- Tool schemas and tool-selection guide: `backend/app/query/services/rag_tools.py`.
-- Retrieval modes and reranking: `backend/app/query/services/retrieval_service.py`,
-  `sqlite_retrieval.py`, `edge_vector_index.py`, `sqlite_vector_index.py`, and
-  `reranker_service.py`.
-- Query table indexing and task: `backend/app/query/services/dataset_indexing.py` and
+- Main orchestrator and deterministic tool executor: `backend/app/query/services/agent/query_service.py`.
+- Tool schemas and tool-selection guide: `backend/app/query/services/agent/rag_tools.py`.
+- Retrieval modes and reranking: `backend/app/query/services/retrieval/retrieval_service.py`,
+  `retrieval/sqlite_retrieval.py`, `indexing/edge_vector_index.py`, `indexing/sqlite_vector_index.py`, and
+  `retrieval/reranker_service.py`.
+- Query table indexing and task: `backend/app/query/services/indexing/dataset_indexing.py` and
   `backend/app/query/workers/dataset_indexing.py`.
 - Frontend route, streaming hook, event protocol, and answer/timeline components:
   `frontend/app/dashboard/query/`.
-- User-facing guide: `frontend/app/documentation/grounded-query/page.tsx`.
+- User-facing guide: the hosted `/docs/grounded-query` page.

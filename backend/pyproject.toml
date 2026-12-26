@@ -8,6 +8,7 @@ select = ["E", "F", "I", "B", "UP", "N"]
 ignore = ["E501"]
 
 [tool.ruff.lint.per-file-ignores]
+"**/__init__.py" = ["F401"]
 "tests/tool_calling/run_nightly.py" = ["E402"]
 "tests/tool_calling/run_recorder.py" = ["E402"]
 "tests/tool_calling/run_replay.py" = ["E402"]
@@ -15,10 +16,23 @@ ignore = ["E501"]
 [tool.ruff.lint.flake8-bugbear]
 extend-immutable-calls = [
     "dataclasses.field",
+    "fastapi.Body",
+    "fastapi.Cookie",
     "fastapi.Depends",
-    "fastapi.params.Depends",
+    "fastapi.File",
+    "fastapi.Form",
+    "fastapi.Header",
+    "fastapi.Path",
     "fastapi.Query",
+    "fastapi.params.Depends",
     "fastapi.params.Query",
+    "Body",
+    "Cookie",
+    "Depends",
+    "File",
+    "Form",
+    "Header",
+    "Query",
 ]
 
 [tool.black]
@@ -67,20 +81,22 @@ ignore_errors = true
 
 [[tool.mypy.overrides]]
 module = [
-    "app.providers.services.lmstudio_provider",
+    "app.providers.services.adapters.lmstudio_provider",
     "app.platform.worker.celery_app",
     "app.ingestion.workers.tasks",
     "app.system.workers.tasks_maintenance",
     "app.system.services.storage_service",
     "app.system.services.cache_service",
     "app.system.services.rate_limit_service",
-    "app.providers.services.provider_models_service",
+    "app.providers.services.management.provider_models_service",
     "app.documents.services.pdf_render_service",
     "app.documents.services.deletion_service",
-    "app.ingestion.services.ingestion_service",
-    "app.ingestion.services.ocr_service",
+    "app.ingestion.services.pipeline.ingestion_service",
+    "app.ingestion.services.pipeline.ingestion_service.*",
+    "app.ingestion.services.processing.ocr_service",
     "app.ingestion.services.extractors.xlsx_extractor",
-    "app.query.services.answer_service",
+    "app.query.services.synthesis.answer_service",
+    "app.query.services.synthesis.answer_service.*",
     "app.providers.repositories.provider_secrets",
     "app.providers.repositories.provider_configs",
     "app.providers.repositories.provider_assignments",
@@ -94,6 +110,7 @@ module = [
     # objects and Celery's untyped task decorator. Ruff and runtime tests still
     # validate them; keep the strict mypy surface focused on typed contracts.
     "app.documents.api.organization",
+    "app.documents.api.organization.*",
     "app.documents.workers.tasks_classification",
     "app.documents.workers.tasks_webhooks",
     "app.system.api.storage",
@@ -105,21 +122,18 @@ ignore_errors = true
 module = [
     # These modules integrate dynamic SDKs, Redis payloads, or large mixed
     # endpoints. Keep them explicitly quarantined until their planned splits.
-    "app.deepspace.autonomy.controller",
-    "app.deepspace.execution.tool_contracts",
     "app.deepspace.integrations.client_proxy",
-    "app.deepspace.missions.mission_registry",
-    "app.deepspace.proactive.trigger_runner",
-    "app.deepspace.runtime.runtime_observability",
-    "app.deepspace.api.workspace",
-    "app.deepspace.api.client_storage",
-    "app.documents.api.collections",
+    "app.deepspace.api.workspace.routes",
+    "app.deepspace.api.workspace.routes.*",
+    "app.deepspace.api.workspace.client_storage",
     "app.documents.repositories.collections",
     "app.integrations.api.mcp",
+    "app.integrations.api.mcp.*",
     "app.integrations.repositories.mcp_events",
     "app.integrations.schemas.mcp",
-    "app.integrations.services.mcp_oauth_service",
-    "app.integrations.services.mcp_runtime",
+    "app.integrations.services.mcp.mcp_oauth_service",
+    "app.integrations.services.mcp.mcp_runtime",
+    "app.integrations.services.mcp.mcp_runtime.*",
     "app.integrations.workers.tasks_mcp",
     "app.integrations.workers.tasks_mcp_catalog",
     "app.query.api.chats",
@@ -132,18 +146,28 @@ module = [
     # DeepSpace typing is being hardened incrementally. Keep the dynamic
     # LLM/tooling modules quarantined, but do not hide typed registry/policy
     # modules behind a package-wide wildcard.
-    "app.deepspace.execution.agent_executor",
-    "app.deepspace.execution.agent_tools",
-    "app.deepspace.orchestration.deepspace_service",
     "app.deepspace.services.chat_service",
     "app.deepspace.services.chat_service.*",
-    "app.deepspace.services.tools.shell",
+    "app.deepspace.services.tools.runtime.shell",
     "app.deepspace.integrations.export_service",
     "app.deepspace.memory.memory_service",
-    "app.deepspace.planning.mission_planner",
+    "app.deepspace.memory.memory_service.*",
     "app.deepspace.models.*",
-    "app.deepspace.api.chats",
-    "app.deepspace.api.export",
+    "app.deepspace.api.sessions.chats",
+    "app.deepspace.api.sessions.chats.*",
+    "app.deepspace.api.sessions.export",
     "app.integrations.workers.tasks_connectors",
 ]
 ignore_errors = true
+
+[[tool.mypy.overrides]]
+module = [
+    # Cohesive mixin packages split from large single-file classes. Cross-mixin
+    # self.* calls resolve at runtime when composed in each package's __init__.py.
+    "app.query.services.agent.query_service.*",
+    "app.providers.services.adapters.openai_compatible.*",
+    "app.providers.services.management.provider_management_service.*",
+    "app.deepspace.services.subagents.orchestration.agent_team.*",
+    "app.integrations.services.connectors.connector_orchestrator.*",
+]
+disable_error_code = ["attr-defined", "no-any-return", "unused-ignore"]

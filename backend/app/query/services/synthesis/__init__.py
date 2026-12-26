@@ -1,0 +1,1 @@
+"""Query synthesis services subpackage."""

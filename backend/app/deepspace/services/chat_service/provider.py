@@ -28,28 +28,28 @@ from app.deepspace.services.chat_service.utils import (
     _TimedProviderItem,
     _TurnState,
 )
-from app.deepspace.services.mcp_bridge import DeepSpaceMCPTool
-from app.deepspace.services.mcp_tool_broker import (
+from app.deepspace.services.integrations.providers.model_selection import ModelSelectionService
+from app.deepspace.services.mcp.mcp_bridge import DeepSpaceMCPTool
+from app.deepspace.services.mcp.mcp_tool_broker import (
     MCP_BROKER_TOOL_NAMES,
 )
-from app.deepspace.services.model_selection import ModelSelectionService
-from app.deepspace.services.plugins import (
+from app.deepspace.services.plugins.core import (
     PluginStateService,
     conversation_plugin_scope,
 )
-from app.deepspace.services.presets import (
+from app.deepspace.services.plugins.presets import (
     PresetResolution,
     all_tool_names,
     effective_preset_resolution,
     resolve_preset,
 )
-from app.providers.services.base import ProviderRequestError
-from app.providers.services.provider_secret_crypto import (
+from app.providers.services.capabilities.reasoning_capabilities import (
+    uses_deepseek_reasoning_protocol,
+)
+from app.providers.services.core.base import ProviderRequestError
+from app.providers.services.management.provider_secret_crypto import (
     ProviderSecretCrypto,
     ProviderSecretCryptoError,
-)
-from app.providers.services.reasoning_capabilities import (
-    uses_deepseek_reasoning_protocol,
 )
 from app.system.services.storage_quota import StorageQuotaService, ensure_capacity_if_supported
 
