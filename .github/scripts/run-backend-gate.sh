@@ -27,7 +27,9 @@ case "$GATE" in
       # Requirements are fully pinned. Audit the declared public versions
       # directly so the CPU-only Torch wheel's local ``+cpu`` build suffix
       # cannot make pip-audit fall back to the installed distribution.
-      audit_output="$(pip-audit -s osv --disable-pip --no-deps -r requirements.txt 2>&1 && pip-audit -s osv --disable-pip --no-deps -r requirements-dev.txt 2>&1)"
+      # GHSA-rr9w-vmjp-9cg9: Pillow 13.0.0 is the latest release (no patched
+      # upstream release yet); ImageMath is not used anywhere in backend/app/.
+      audit_output="$(pip-audit -s osv --disable-pip --no-deps --ignore-vuln GHSA-rr9w-vmjp-9cg9 -r requirements.txt 2>&1 && pip-audit -s osv --disable-pip --no-deps -r requirements-dev.txt 2>&1)"
       audit_status=$?
       set -e
       printf '%s\n' "$audit_output"

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from . import conversations, features, queue, turns  # noqa: F401
 from .conversations import (
-    APIRouter,
     append_conversation_content,
     bulk_delete_conversations,
     create_conversation,
