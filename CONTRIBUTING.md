@@ -83,7 +83,8 @@ The pre-push hook checks each outgoing commit in a temporary Git worktree. It
 runs the pre-commit checks, database-free backend tests, backend static and
 dependency checks, frontend checks and build, Electron tests, and Actionlint.
 GitHub `CI Passed` also covers browser E2E and native runtime checks. See
-[testing guidance](backend/docs/platform/03-testing.md).
+[testing guidance](backend/docs/platform/03-testing.md) and
+[frontend engineering docs](frontend/docs/README.md).
 
 ## Pull requests and releases
 

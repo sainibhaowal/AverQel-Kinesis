@@ -140,7 +140,7 @@ External backends run one-shot children only. **In-process** returns a child id 
 | Tool catalogue | `backend/docs/deepspace/09-the-tool-catalogue.md` |
 | Delegation chapter | `backend/docs/deepspace/04-delegation-and-subagents.md` |
 | Presets & tool allowlists | `backend/docs/deepspace/22-configuration-reference.md` |
-| In-app help | `frontend/app/documentation/deepspace/page.tsx` (Agent Team section) |
+| Hosted user help | `/docs/deepspace` (Agent Team section) |
 
 ---
 

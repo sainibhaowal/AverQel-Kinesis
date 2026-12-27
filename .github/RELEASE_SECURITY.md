@@ -52,13 +52,14 @@ not parsed.
 
 ## Prepare, review, and publish
 
-1. Merge Conventional Commit changes to `main`. On every push, the
-   **release-please** workflow automatically opens or updates a release PR
-   (for example `chore(main): release 1.1.0`) containing the new
-   `version/CHANGELOG.md` section, the `version/version.txt` bump, and a
-   generated `version/vX.Y.Z.md` copy of that section (added to the same PR
-   by `.github/scripts/release-version-file.py`). It does not build
-   packages.
+1. Merge Conventional Commit changes to `main` (CI runs only on pull requests
+   targeting `main`, never on pushes or Release Please PRs). When you are
+   ready to cut a release, manually run **Actions → release-please**
+   (`release-please.yml`); it opens or updates a release PR (for example
+   `chore(main): release 1.1.0`) containing the new `version/CHANGELOG.md`
+   section, the `version/version.txt` bump, and a generated
+   `version/vX.Y.Z.md` copy of that section (added to the same PR by
+   `.github/scripts/release-version-file.py`). It does not build packages.
 2. Review the generated changelog section and merge the PR under the normal
    branch rules (review and the required **CI Passed** check, which passes by
    the Release Please exemption above). The merge itself — with no further

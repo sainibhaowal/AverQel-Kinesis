@@ -178,7 +178,7 @@ Checks:
 | Tool catalogue | `backend/docs/deepspace/09-the-tool-catalogue.md` |
 | Skill registry internals | `backend/app/deepspace/services/skill_registry.py` |
 | Skill validation | `backend/app/deepspace/services/skill_validation.py` |
-| In-app help | `frontend/app/documentation/deepspace/page.tsx` (Skills section) |
+| Hosted user help | `/docs/deepspace` (Skills section) |
 
 ---
 

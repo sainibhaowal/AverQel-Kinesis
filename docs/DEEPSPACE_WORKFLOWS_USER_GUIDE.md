@@ -224,7 +224,7 @@ If you get *"JavaScript PTC runtime is disabled"*, enable `deepspace_ptc_node_en
 | Workspace & file routes | `backend/docs/deepspace/15-workspaces-and-files.md` |
 | Configuration reference | `backend/docs/deepspace/22-configuration-reference.md` |
 | Manual acceptance checks | `backend/docs/deepspace/42-manual-e2e-test-playbook.md` (case S05) |
-| In-app help | `frontend/app/documentation/deepspace/page.tsx` (Workflows section) |
+| Hosted user help | `/docs/deepspace` (Workflows section) |
 
 ---
 

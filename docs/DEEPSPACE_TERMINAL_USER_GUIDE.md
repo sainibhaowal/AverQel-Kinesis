@@ -140,7 +140,7 @@ DeepSpace persists terminal session metadata (`session_id`, `shell`, `cwd`, `pid
 | Terminal API routes | `backend/docs/deepspace/11-deepspace-native-tool-surface.md` |
 | Sandbox modes | `backend/docs/deepspace/22-configuration-reference.md` |
 | Workspace paths | `backend/docs/deepspace/15-workspaces-and-files.md` |
-| In-app help | `frontend/app/documentation/deepspace/page.tsx` (Terminals section) |
+| Hosted user help | `/docs/deepspace` (Terminals section) |
 
 ---
 

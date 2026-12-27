@@ -173,7 +173,7 @@ When you use `subagent` with certain providers, the child runs as a managed subp
 | Sandbox modes | `backend/docs/deepspace/22-configuration-reference.md` |
 | Workspace paths | `backend/docs/deepspace/15-workspaces-and-files.md` |
 | Subprocess stdio API | `backend/app/deepspace/services/subprocess_stdio.py` |
-| In-app help | `frontend/app/documentation/deepspace/page.tsx` (Terminals section) |
+| Hosted user help | `/docs/deepspace` (Terminals section) |
 
 ---
 
