@@ -54,7 +54,7 @@ export function DeepSpaceSkillReference({
   const [selectedIndex, setSelectedIndex] = useState(0);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  const token = tokenFor(query, selectionStart);
+  const token = useMemo(() => tokenFor(query, selectionStart), [query, selectionStart]);
   const shouldShow = Boolean(conversationId && token && token.text !== dismissedToken);
 
   useEffect(() => {
@@ -103,43 +103,54 @@ export function DeepSpaceSkillReference({
     [onSelect, query, token],
   );
 
+  const selectedIndexRef = useRef(activeIndex);
+  const latestRef = useRef({ filtered, choose, tokenText: token?.text ?? null });
+
+  useEffect(() => {
+    selectedIndexRef.current = activeIndex;
+    latestRef.current = { filtered, choose, tokenText: token?.text ?? null };
+  }, [activeIndex, choose, filtered, token?.text]);
+
   useEffect(() => {
     if (!shouldShow) return;
     function onPointerDown(event: MouseEvent) {
       if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
-        setDismissedToken(token?.text ?? null);
+        setDismissedToken(latestRef.current.tokenText);
       }
     }
     document.addEventListener("mousedown", onPointerDown);
     return () => document.removeEventListener("mousedown", onPointerDown);
-  }, [shouldShow, token?.text]);
+  }, [shouldShow]);
 
   useEffect(() => {
     if (!shouldShow) return;
     function onKeyDown(event: KeyboardEvent) {
       if (event.isComposing) return;
+      const { filtered: items, choose: selectSkill, tokenText } = latestRef.current;
       if (event.key === "ArrowDown" || event.key === "ArrowUp") {
         event.preventDefault();
         event.stopPropagation();
-        setSelectedIndex((index) =>
+        if (items.length === 0) return;
+        const nextIndex =
           event.key === "ArrowDown"
-            ? Math.min(index + 1, filtered.length - 1)
-            : Math.max(index - 1, 0),
-        );
+            ? Math.min(selectedIndexRef.current + 1, items.length - 1)
+            : Math.max(selectedIndexRef.current - 1, 0);
+        selectedIndexRef.current = nextIndex;
+        setSelectedIndex(nextIndex);
       } else if ((event.key === "Enter" || event.key === "Tab") && !event.shiftKey) {
         event.preventDefault();
         event.stopPropagation();
-        const skill = filtered[activeIndex];
-        if (skill) choose(skill);
+        const skill = items[Math.min(selectedIndexRef.current, Math.max(items.length - 1, 0))];
+        if (skill) selectSkill(skill);
       } else if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
-        setDismissedToken(token?.text ?? null);
+        setDismissedToken(tokenText);
       }
     }
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);
-  }, [activeIndex, choose, filtered, shouldShow, token?.text]);
+  }, [shouldShow]);
 
   if (!shouldShow) return null;
 
