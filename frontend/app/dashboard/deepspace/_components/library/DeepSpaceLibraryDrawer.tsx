@@ -63,10 +63,6 @@ export default function DeepSpaceLibraryDrawer({
   onClose,
   onVisualArtifactChange,
 }: DeepSpaceLibraryDrawerProps) {
-  const [files, setFiles] = useState<LibraryFile[]>([]);
-  const [folders, setFolders] = useState<LibraryFolder[]>([]);
-  const [currentFolderId, setCurrentFolderId] = useState<string | null>(null);
-  const [folderStack, setFolderStack] = useState<string[]>([]);
   const {
     actionError,
     archiveSelection,
@@ -75,6 +71,7 @@ export default function DeepSpaceLibraryDrawer({
     clipboardMode,
     createFile,
     createFolder,
+    currentFolderId,
     deleteFile,
     deleteFolder,
     deleteFolderTarget,
@@ -89,10 +86,13 @@ export default function DeepSpaceLibraryDrawer({
     dropTargetFolderId,
     exportFile,
     exportSelectedFiles,
+    files,
     filesPanelRef,
     filesPanelWidth,
     finishNativeFileDrag,
     folderRenameValue,
+    folderStack,
+    folders,
     handleClipboardPaste,
     handleVisualArtifactChange,
     importFiles,
@@ -123,6 +123,7 @@ export default function DeepSpaceLibraryDrawer({
     setArchiveSelection,
     setClipboardFile,
     setClipboardMode,
+    setCurrentFolderId,
     setDeleteFolderTarget,
     setDeleteTarget,
     setDraft,
@@ -132,6 +133,7 @@ export default function DeepSpaceLibraryDrawer({
     setDropTargetFolderId,
     setFilesPanelWidth,
     setFolderRenameValue,
+    setFolderStack,
     setIsResizingFilesPanel,
     setNewFileName,
     setNewFolderName,
