@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import DeepSpaceQuestionCard, {
   parseQuestionContent,
-} from "@/app/dashboard/deepspace/_components/DeepSpaceQuestionCard";
+} from "@/app/dashboard/deepspace/_components/cards/DeepSpaceQuestionCard";
 import { findPendingUserQuestionPrompt } from "@/app/dashboard/deepspace/_lib/deepspace-thread";
 
 describe("DeepSpaceQuestionCard", () => {

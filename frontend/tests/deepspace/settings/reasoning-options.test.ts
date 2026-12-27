@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   normalizeReasoningEffortForModel,
   reasoningOptionsForModel,
-} from "@/app/dashboard/deepspace/_lib/reasoning-options";
+} from "@/app/dashboard/deepspace/_lib/streaming/reasoning-options";
 
 describe("model reasoning options", () => {
   it("uses the provider default as Auto and never invents a default effort", () => {

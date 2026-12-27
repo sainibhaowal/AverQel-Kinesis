@@ -1,6 +1,6 @@
 "use client";
 
-import { AverQelLoader } from "@/app/components/ui/AverQelLoading";
+import { AverQelLoader } from "@/app/components/ui/feedback/AverQelLoading";
 
 import {
   Check,
@@ -17,7 +17,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { fetchWithAuth } from "@/lib/api";
-import { averqelConfirm } from "@/app/components/ui/AverQelDialogHost";
+import { averqelConfirm } from "@/app/components/ui/overlays/AverQelDialogHost";
 import toast from "react-hot-toast";
 import ScheduleGuideSection, { type ScheduleUseCaseTemplate } from "./ScheduleGuideSection";
 import { DocumentsHubBackButton } from "./OrganizationGuideCard";

@@ -4,7 +4,7 @@ import {
   CSV_PREVIEW_MAX_COLUMNS,
   CSV_PREVIEW_MAX_ROWS,
   parseCsvPreview,
-} from "@/app/dashboard/deepspace/_components/DeepSpaceLibraryPreview";
+} from "@/app/dashboard/deepspace/_components/library/DeepSpaceLibraryPreview";
 
 describe("DeepSpace Library CSV preview", () => {
   it("bounds a million-row-style CSV before it reaches the DOM", () => {

@@ -1,0 +1,719 @@
+/* Global light-theme harmonization for utility classes used across dashboard pages. */
+html:not(.dark) [class*="text-blue-"],
+html:not(.dark) [class*="text-indigo-"],
+html:not(.dark) [class*="text-violet-"],
+html:not(.dark) [class*="text-purple-"] {
+  color: #0f766e !important;
+}
+
+html:not(.dark) [class*="bg-blue-"],
+html:not(.dark) [class*="bg-indigo-"],
+html:not(.dark) [class*="bg-violet-"],
+html:not(.dark) [class*="bg-purple-"] {
+  background-color: rgba(8, 145, 178, 0.12) !important;
+}
+
+html:not(.dark) [class*="border-blue-"],
+html:not(.dark) [class*="border-indigo-"],
+html:not(.dark) [class*="border-violet-"],
+html:not(.dark) [class*="border-purple-"] {
+  border-color: rgba(8, 145, 178, 0.28) !important;
+}
+
+html:not(.dark) [class*="from-blue-"],
+html:not(.dark) [class*="from-indigo-"],
+html:not(.dark) [class*="from-violet-"],
+html:not(.dark) [class*="from-purple-"] {
+  --tw-gradient-from: #0d9488 !important;
+}
+
+html:not(.dark) [class*="via-blue-"],
+html:not(.dark) [class*="via-indigo-"],
+html:not(.dark) [class*="via-violet-"],
+html:not(.dark) [class*="via-purple-"] {
+  --tw-gradient-via: #22d3ee !important;
+}
+
+html:not(.dark) [class*="to-blue-"],
+html:not(.dark) [class*="to-indigo-"],
+html:not(.dark) [class*="to-violet-"],
+html:not(.dark) [class*="to-purple-"] {
+  --tw-gradient-to: #0891b2 !important;
+}
+
+html:not(.dark) .text-emerald-200,
+html:not(.dark) .text-emerald-300 {
+  color: #0f766e !important;
+}
+
+html:not(.dark) .text-cyan-200,
+html:not(.dark) .text-cyan-300 {
+  color: #0e7490 !important;
+}
+
+html:not(.dark) .text-purple-300,
+html:not(.dark) .text-purple-400 {
+  color: #155e75 !important;
+}
+
+html:not(.dark) .bg-emerald-500\/10,
+html:not(.dark) .bg-emerald-500\/12,
+html:not(.dark) .bg-emerald-500\/\[0\.1\],
+html:not(.dark) .bg-emerald-400\/\[0\.12\] {
+  background-color: rgba(16, 185, 129, 0.14) !important;
+}
+
+html:not(.dark) .bg-cyan-500\/10,
+html:not(.dark) .bg-cyan-500\/\[0\.06\],
+html:not(.dark) .bg-cyan-500\/\[0\.1\] {
+  background-color: rgba(6, 182, 212, 0.13) !important;
+}
+
+html:not(.dark) .bg-purple-500\/10,
+html:not(.dark) .bg-purple-500\/\[0\.03\] {
+  background-color: rgba(8, 145, 178, 0.11) !important;
+}
+
+html:not(.dark) .border-emerald-500\/20,
+html:not(.dark) .border-emerald-500\/25,
+html:not(.dark) .border-emerald-400\/15,
+html:not(.dark) .border-emerald-400\/20,
+html:not(.dark) .border-emerald-400\/30 {
+  border-color: rgba(5, 150, 105, 0.28) !important;
+}
+
+html:not(.dark) .border-cyan-500\/15,
+html:not(.dark) .border-cyan-500\/20,
+html:not(.dark) .border-cyan-500\/25,
+html:not(.dark) .border-cyan-400\/18,
+html:not(.dark) .border-cyan-400\/25,
+html:not(.dark) .border-cyan-400\/40 {
+  border-color: rgba(8, 145, 178, 0.28) !important;
+}
+
+html:not(.dark) .border-purple-500\/20 {
+  border-color: rgba(8, 145, 178, 0.28) !important;
+}
+
+html:not(.dark) .from-purple-600,
+html:not(.dark) .to-purple-500,
+html:not(.dark) .hover\:from-purple-500:hover,
+html:not(.dark) .hover\:to-purple-400:hover,
+html:not(.dark) .bg-purple-600,
+html:not(.dark) .hover\:bg-purple-500:hover {
+  background-image: linear-gradient(135deg, #0f7d9d, #0e7490) !important;
+  background-color: #0e7490 !important;
+  color: #f8fafc !important;
+}
+
+/* Note: Modal/dialog scrims and overlays stay dark and translucent in both themes
+ * so the underlying workspace remains recognizable without turning into a solid white board. */
+
+html:not(.dark) .border-white\/8,
+html:not(.dark) .border-white\/10,
+html:not(.dark) .border-white\/20 {
+  border-color: rgba(100, 116, 139, 0.24) !important;
+}
+
+html:not(.dark) .text-white\/35,
+html:not(.dark) .text-white\/40 {
+  color: rgba(51, 65, 85, 0.66) !important;
+}
+
+/* AverQel tooltip: compact rounded-square workspace callout. */
+.ui-tooltip {
+  position: relative;
+}
+
+/* react-hot-toast uses this fixed element as a layout host. It must not draw
+ * a surface when it has no toast children. */
+[data-rht-toaster] {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  pointer-events: none !important;
+}
+
+[data-rht-toaster] > * {
+  pointer-events: auto;
+}
+
+/* A DeepSpace side panel must never leave a clipped shell on a narrow
+ * renderer. Keep its content usable when the chat flex row has no spare
+ * width, and let the panel cover the chat rather than collapse into a sliver. */
+.dark .deepspace-side-panel {
+  --background: #1b1b1b;
+  --card: #242424;
+  --muted: #303030;
+  --muted-foreground: #a3a3a3;
+  --border: rgba(255, 255, 255, 0.12);
+  --surface-0: #1b1b1b;
+  --surface-1: #252525;
+  --surface-2: #202020;
+  --surface-3: #303030;
+  --text-muted: #a3a3a3;
+  --border-subtle: rgba(255, 255, 255, 0.12);
+  --border-strong: rgba(255, 255, 255, 0.2);
+  color-scheme: dark;
+}
+
+.deepspace-workbench-tabbar [role="tablist"] {
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+
+.deepspace-workbench-tabbar [role="tablist"]::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes deepspace-workbench-surface-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.deepspace-workbench-surface {
+  animation: deepspace-workbench-surface-in 160ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deepspace-side-panel,
+  .deepspace-workbench-surface {
+    animation-duration: 1ms !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+@media (max-width: 40rem) {
+  .deepspace-side-panel {
+    position: fixed !important;
+    inset: var(--averqel-desktop-chrome-height, 0px) 0 0 0 !important;
+    z-index: 70;
+    width: 100vw !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    border-left-width: 0;
+    border-radius: 0.75rem;
+    contain: none;
+    isolation: isolate;
+    backface-visibility: visible;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+
+  .deepspace-side-panel > div {
+    position: relative;
+    z-index: 1;
+  }
+
+  .deepspace-side-panel > [aria-label="Resize panel"] {
+    display: none;
+  }
+
+  .dashboard-mobile-sidebar {
+    top: calc(var(--averqel-desktop-chrome-height, 0px) + 0.5rem) !important;
+    right: 0.5rem !important;
+    bottom: 0.5rem !important;
+    height: auto !important;
+  }
+}
+
+.ui-tooltip[data-tooltip]:not([data-tooltip=""])::before {
+  content: attr(data-tooltip);
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 8px);
+  transform: translateX(-50%);
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--tooltip-border);
+  background: var(--tooltip-bg);
+  color: var(--tooltip-fg);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  white-space: normal;
+  width: max-content;
+  max-width: min(28rem, calc(100vw - 24px));
+  box-shadow: var(--tooltip-shadow);
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    opacity 140ms ease,
+    transform 140ms ease;
+  z-index: 9999;
+}
+
+.ui-tooltip-top[data-tooltip]:not([data-tooltip=""])::before {
+  top: auto;
+  bottom: calc(100% + 8px);
+}
+
+.ui-tooltip-end[data-tooltip]:not([data-tooltip=""])::before {
+  left: auto;
+  right: 0;
+  transform: none;
+  text-align: left;
+}
+
+.ui-tooltip-start[data-tooltip]:not([data-tooltip=""])::before {
+  left: 0;
+  right: auto;
+  transform: none;
+  text-align: left;
+}
+
+.averqel-tooltip-surface,
+[role="tooltip"],
+.workspace-icon-tooltip,
+.deepspace-message-tooltip {
+  border: 1px solid var(--tooltip-border) !important;
+  border-radius: 12px !important;
+  background: var(--tooltip-bg) !important;
+  color: var(--tooltip-fg) !important;
+  box-shadow: var(--tooltip-shadow) !important;
+  overflow-wrap: anywhere;
+}
+
+[role="tooltip"]:empty,
+.averqel-tooltip-surface:empty,
+.workspace-icon-tooltip:empty {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+
+.ui-tooltip[data-tooltip]:not([data-tooltip=""]):hover::before,
+.ui-tooltip[data-tooltip]:not([data-tooltip=""]):focus-visible::before {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.ui-tooltip-end[data-tooltip]:not([data-tooltip=""]):hover::before,
+.ui-tooltip-end[data-tooltip]:not([data-tooltip=""]):focus-visible::before,
+.ui-tooltip-start[data-tooltip]:not([data-tooltip=""]):hover::before,
+.ui-tooltip-start[data-tooltip]:not([data-tooltip=""]):focus-visible::before {
+  transform: none;
+}
+
+/* Disabled old sweep system */
+.cursor-sweep,
+.sweep-btn {
+  position: relative;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    color 160ms ease,
+    transform 160ms ease;
+}
+
+.cursor-sweep::before,
+.cursor-sweep::after,
+.sweep-btn::before,
+.sweep-btn::after {
+  content: none !important;
+}
+
+/* Buttons */
+.ui-btn,
+.btn-primary,
+.btn-secondary,
+.btn-ghost,
+.btn-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 12px;
+  font-weight: 600;
+  border: 1px solid transparent;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    color 160ms ease,
+    transform 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.ui-btn:active,
+.btn-primary:active,
+.btn-secondary:active,
+.btn-ghost:active,
+.btn-danger:active {
+  transform: translateY(1px);
+}
+
+.btn-primary {
+  background: linear-gradient(180deg, #0f7d9d 0%, #0b5f79 52%, #0a4258 100%);
+  color: white;
+  border-color: color-mix(in srgb, var(--accent-cyan) 58%, #03131b);
+  box-shadow:
+    inset 0 1px 0 rgba(186, 230, 253, 0.28),
+    0 12px 26px rgba(8, 145, 178, 0.34);
+}
+
+.btn-primary:hover {
+  background: linear-gradient(180deg, #1392b6 0%, #0e708d 50%, #0a4d63 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(207, 250, 254, 0.34),
+    0 16px 30px rgba(8, 145, 178, 0.42);
+  transform: translateY(-1px);
+}
+
+.btn-secondary {
+  background: var(--surface-1);
+  color: var(--text-strong);
+  border-color: var(--border-strong);
+}
+
+.btn-secondary:hover {
+  background: var(--surface-2);
+  box-shadow: var(--elevation-1);
+  transform: translateY(-1px);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--text-body);
+  border-color: var(--border-subtle);
+}
+
+.btn-ghost:hover {
+  background: color-mix(in srgb, var(--surface-2) 75%, transparent);
+  color: var(--text-strong);
+  transform: translateY(-1px);
+}
+
+.btn-danger {
+  background: var(--status-danger);
+  color: #fff;
+  border-color: color-mix(in srgb, var(--status-danger) 76%, #000);
+}
+
+.btn-danger:hover {
+  background: color-mix(in srgb, var(--status-danger) 90%, white 10%);
+  box-shadow: 0 14px 28px color-mix(in srgb, var(--status-danger) 28%, transparent);
+  transform: translateY(-1px);
+}
+
+.ui-btn:disabled,
+.btn-primary:disabled,
+.btn-secondary:disabled,
+.btn-ghost:disabled,
+.btn-danger:disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+/* Inputs */
+.ui-input,
+input,
+textarea,
+select {
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--surface-0) 86%, transparent);
+  color: var(--text-strong);
+  appearance: none;
+  background-image: none;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    background-color 160ms ease;
+}
+
+/* Only native select controls receive a dropdown indicator. Text inputs,
+   search fields, and schedule names must never inherit a repeated chevron. */
+select {
+  padding-right: 2.25rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 20 20' fill='none' stroke='%2364758b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 7 5 5 5-5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.65rem center;
+  background-size: 0.9rem;
+}
+
+/* Organization controls use an explicit theme chevron so native select
+   indicators cannot collapse, double-paint, or clip inside compact toolbars. */
+.documents-theme-scope select.bg-none {
+  background-image: none;
+}
+
+.documents-theme-scope input[type="checkbox"] {
+  appearance: none;
+  width: 1rem;
+  height: 1rem;
+  flex: 0 0 auto;
+  border: 1px solid color-mix(in srgb, var(--primary) 42%, var(--border-subtle));
+  border-radius: 0.3rem;
+  background: color-mix(in srgb, var(--surface-0) 88%, transparent);
+  display: inline-grid;
+  place-content: center;
+  cursor: pointer;
+}
+
+.documents-theme-scope input[type="checkbox"]::before {
+  content: "";
+  width: 0.55rem;
+  height: 0.55rem;
+  transform: scale(0);
+  border-radius: 0.15rem;
+  background: hsl(var(--primary));
+  transition: transform 140ms ease;
+}
+
+.documents-theme-scope input[type="checkbox"]:checked::before {
+  transform: scale(1);
+}
+
+/* Textareas are free-form writing surfaces, not dropdowns. Keep the shared
+   input treatment from painting a repeated chevron across message composers. */
+textarea {
+  padding-right: 0;
+  background-image: none !important;
+  background-repeat: no-repeat;
+}
+
+/* Query trace surfaces use deliberate semantic accents in both themes. */
+.query-status-panel,
+.query-thinking-panel {
+  border-color: color-mix(in srgb, var(--primary) 22%, var(--border-subtle));
+  background: color-mix(in srgb, var(--surface-1) 92%, var(--primary) 8%);
+}
+
+.query-status-panel .query-status-chip,
+.query-status-panel .query-status-toggle,
+.query-status-panel .query-status-row,
+.query-thinking-panel .query-thinking-toggle,
+.query-thinking-panel .query-thinking-body {
+  border-color: color-mix(in srgb, var(--primary) 20%, var(--border-subtle));
+}
+
+.query-status-panel .query-status-chip,
+.query-status-panel .query-status-toggle {
+  background: color-mix(in srgb, var(--primary) 7%, var(--surface-1));
+}
+
+.query-status-panel .query-status-toggle {
+  border-radius: 0.5rem !important;
+}
+
+.query-status-panel > div:last-child {
+  scrollbar-color: color-mix(in srgb, var(--primary) 58%, transparent) transparent;
+  scrollbar-width: thin;
+}
+
+.query-status-panel > div:last-child::-webkit-scrollbar {
+  width: 7px;
+}
+
+.query-status-panel > div:last-child::-webkit-scrollbar-thumb {
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--primary) 58%, transparent);
+}
+
+html.dark .query-status-panel,
+html.dark .query-thinking-panel {
+  border-color: color-mix(in srgb, #22d3ee 22%, #26352f);
+  background: color-mix(in srgb, #0b1511 92%, #0e7490 8%);
+}
+
+html.dark .query-status-panel .query-status-chip,
+html.dark .query-status-panel .query-status-toggle,
+html.dark .query-status-panel .query-status-row,
+html.dark .query-thinking-panel .query-thinking-body {
+  border-color: rgba(34, 211, 238, 0.2);
+}
+
+.dark .ui-input,
+.dark input,
+.dark textarea,
+.dark select {
+  background: color-mix(in srgb, var(--surface-1) 90%, transparent);
+}
+
+.dark select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 20 20' fill='none' stroke='%2394a3b8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 7 5 5 5-5'/%3E%3C/svg%3E");
+}
+
+/* Keep one dropdown indicator per native select. Some browser/theme
+   combinations otherwise repeat the background chevron across the control. */
+select {
+  background-repeat: no-repeat !important;
+  background-position: right 0.65rem center !important;
+  background-size: 0.9rem !important;
+}
+
+.ui-input::placeholder,
+input::placeholder,
+textarea::placeholder {
+  color: var(--text-muted);
+}
+
+.ui-input:focus,
+input:focus,
+textarea:focus,
+select:focus {
+  outline: none;
+  border-color: color-mix(in srgb, var(--focus-ring) 75%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 22%, transparent);
+}
+
+.ui-input[data-error="true"],
+input[data-error="true"],
+textarea[data-error="true"] {
+  border-color: color-mix(in srgb, var(--status-danger) 70%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--status-danger) 20%, transparent);
+}
+
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+textarea:-webkit-autofill:hover,
+textarea:-webkit-autofill:focus,
+select:-webkit-autofill,
+select:-webkit-autofill:hover,
+select:-webkit-autofill:focus {
+  -webkit-text-fill-color: #0f172a !important;
+  caret-color: #0f172a !important;
+  box-shadow: 0 0 0 1000px color-mix(in srgb, var(--surface-0) 88%, transparent) inset !important;
+  border-color: var(--border-subtle) !important;
+  transition: background-color 9999s ease-out 0s;
+}
+
+.dark input:-webkit-autofill,
+.dark input:-webkit-autofill:hover,
+.dark input:-webkit-autofill:focus,
+.dark textarea:-webkit-autofill,
+.dark textarea:-webkit-autofill:hover,
+.dark textarea:-webkit-autofill:focus,
+.dark select:-webkit-autofill,
+.dark select:-webkit-autofill:hover,
+.dark select:-webkit-autofill:focus {
+  -webkit-text-fill-color: #ffffff !important;
+  caret-color: #ffffff !important;
+  box-shadow: 0 0 0 1000px color-mix(in srgb, var(--surface-1) 90%, transparent) inset !important;
+}
+
+/* Utility animations */
+.animate-float {
+  animation: float 6s ease-in-out infinite;
+}
+
+.animate-marquee {
+  animation: marquee 35s linear infinite;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+
+.animate-dash-flow {
+  stroke-dasharray: 8 12;
+  animation: dash-flow 1.5s linear infinite;
+}
+
+.section-separator {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--text-muted) 35%, transparent),
+    transparent
+  );
+  margin: 0 auto;
+  max-width: 70%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .transition-all {
+    transition-property:
+      opacity, transform, background-color, border-color, color, box-shadow !important;
+  }
+
+  .mesh-bg,
+  .dark .mesh-bg {
+    animation: none;
+    background-size: 100% 100%;
+  }
+
+  .backdrop-blur-sm,
+  .backdrop-blur,
+  .backdrop-blur-md,
+  .backdrop-blur-lg,
+  .backdrop-blur-xl,
+  .backdrop-blur-2xl,
+  .backdrop-blur-3xl {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
+
+  .theme-hero-overlay {
+    filter: none;
+  }
+
+  .theme-panel,
+  .theme-panel-muted,
+  .theme-panel-strong,
+  .theme-card,
+  .glass-card,
+  .card-default,
+  .card-elevated,
+  .card-accent,
+  .card-danger,
+  .matte-panel,
+  .settings-card,
+  .theme-hero {
+    backdrop-filter: none;
+  }
+
+  .theme-card:hover,
+  .glass-card:hover,
+  .card-default:hover,
+  .card-elevated:hover,
+  .card-accent:hover,
+  .card-danger:hover,
+  .matte-panel:hover,
+  .settings-card:hover,
+  .theme-panel-muted:hover {
+    transform: none;
+  }
+}
+
+/* Streaming Text Cursor */
+.is-streaming-text::after {
+  content: " ";
+  display: inline-block;
+  width: 0.5em;
+  height: 1.1em;
+  margin-left: 2px;
+  vertical-align: middle;
+  background-color: var(--accent-cyan);
+  animation: typewriter-cursor 0.8s step-end infinite;
+  border-radius: 1px;
+}
+
+.dark .is-streaming-text::after {
+  background-color: var(--primary);
+}

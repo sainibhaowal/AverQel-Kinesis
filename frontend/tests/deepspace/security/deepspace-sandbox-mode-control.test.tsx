@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import DeepSpaceComposer from "@/app/dashboard/deepspace/_components/DeepSpaceComposer";
+import DeepSpaceComposer from "@/app/dashboard/deepspace/_components/composer/DeepSpaceComposer";
 
 const fetchWithAuth = vi.hoisted(() => vi.fn());
 

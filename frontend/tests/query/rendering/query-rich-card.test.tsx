@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 
-import StructuredBlockRenderer from "@/app/dashboard/query/_components/StructuredBlockRenderer";
+import StructuredBlockRenderer from "@/app/dashboard/query/_components/blocks/StructuredBlockRenderer";
 
 it("renders structured information cards with safe actions", () => {
   render(

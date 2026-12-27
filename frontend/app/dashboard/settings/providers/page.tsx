@@ -1,8 +1,8 @@
 "use client";
 
-import { formatProviderDisplayName } from "@/app/components/providers/provider-visibility";
+import { formatProviderDisplayName } from "@/app/components/providers/display/provider-visibility";
 
-import { AverQelLoader } from "@/app/components/ui/AverQelLoading";
+import { AverQelLoader } from "@/app/components/ui/feedback/AverQelLoading";
 
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
@@ -31,24 +31,24 @@ import {
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import toast from "react-hot-toast";
 
-import ProviderDeleteDialog from "@/app/components/providers/ProviderDeleteDialog";
-import ProviderDisableDialog from "@/app/components/providers/ProviderDisableDialog";
-import ProviderForm from "@/app/components/providers/ProviderForm";
-import ProviderListTable from "@/app/components/providers/ProviderListTable";
-import ProviderHealthBadge from "@/app/components/providers/ProviderHealthBadge";
-import ProviderLogo from "@/app/components/providers/ProviderLogo";
+import ProviderDeleteDialog from "@/app/components/providers/dialogs/ProviderDeleteDialog";
+import ProviderDisableDialog from "@/app/components/providers/dialogs/ProviderDisableDialog";
+import ProviderForm from "@/app/components/providers/forms/ProviderForm";
+import ProviderListTable from "@/app/components/providers/display/ProviderListTable";
+import ProviderHealthBadge from "@/app/components/providers/display/ProviderHealthBadge";
+import ProviderLogo from "@/app/components/providers/display/ProviderLogo";
 import {
   providerHasConfiguredRuntime,
   providerMatchesInventoryTab,
-} from "@/app/components/providers/provider-visibility";
-import DashboardSectionHeader from "@/app/components/ui/DashboardSectionHeader";
+} from "@/app/components/providers/display/provider-visibility";
+import DashboardSectionHeader from "@/app/components/ui/navigation/DashboardSectionHeader";
 import type {
   ProviderCatalogEntry,
   ProviderConfig,
   CreateProviderInput,
   UpdateProviderInput,
   ProviderModel,
-} from "@/lib/providers-api";
+} from "@/lib/domain/providers-api";
 import {
   createProvider,
   deleteProvider,
@@ -60,14 +60,14 @@ import {
   refreshProviderModels,
   listProviderModels,
   pullProviderModel,
-} from "@/lib/providers-api";
+} from "@/lib/domain/providers-api";
 import {
   getComposioSettings,
   deleteComposioSettings,
   listMCPServers,
   deleteMCPServer,
   type MCPConnection,
-} from "@/lib/mcp-api";
+} from "@/lib/domain/mcp-api";
 import MCPInventoryList from "./_components/MCPInventoryList";
 import MCPSetupPanel from "./_components/MCPSetupPanel";
 import ComposioLogo from "@/app/components/icons/ComposioLogo";

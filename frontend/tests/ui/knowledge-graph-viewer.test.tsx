@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import KnowledgeGraphViewer, {
   type KnowledgeGraphEdge,
   type KnowledgeGraphNode,
-} from "@/app/components/ui/KnowledgeGraphViewer";
+} from "@/app/components/ui/data-display/KnowledgeGraphViewer";
 
 const SAMPLE_NODES: KnowledgeGraphNode[] = [
   {

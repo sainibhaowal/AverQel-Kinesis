@@ -1,9 +1,10 @@
+import { readExpandedGlobalCss } from "../../helpers/read-global-css";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { render } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
-import DeepSpaceWormhole from "@/app/components/ui/DeepSpaceWormhole";
+import DeepSpaceWormhole from "@/app/components/ui/brand/DeepSpaceWormhole";
 
 const SOURCE = "/AverQel Logo/deepspace-wormhole-aperture.svg";
 
@@ -45,7 +46,7 @@ it("uses only the supplied wormhole artwork for the response animation", () => {
 });
 
 it("keeps one rotating asset and removes the old dot indicator", () => {
-  const css = readFileSync(resolve(process.cwd(), "app/globals.css"), "utf8");
+  const css = readExpandedGlobalCss();
   const thread = readFileSync(
     resolve(process.cwd(), "app/dashboard/deepspace/_components/DeepSpaceThread.tsx"),
     "utf8",

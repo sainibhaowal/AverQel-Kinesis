@@ -6,9 +6,9 @@ import DeepSpaceSidePanel, {
   DeliverablesTab,
   TrajectoryTab,
   WorkflowsTab,
-} from "@/app/dashboard/deepspace/_components/DeepSpaceSidePanel";
-import { ModuleRegistryProvider } from "@/app/dashboard/deepspace/_lib/module-registry";
-import { BUILTIN_PANEL_MODULES } from "@/app/dashboard/deepspace/_lib/builtin-modules";
+} from "@/app/dashboard/deepspace/_components/panels/DeepSpaceSidePanel";
+import { ModuleRegistryProvider } from "@/app/dashboard/deepspace/_lib/modules/module-registry";
+import { BUILTIN_PANEL_MODULES } from "@/app/dashboard/deepspace/_lib/modules/builtin-modules";
 
 const fetchWithAuthMock = vi.fn();
 

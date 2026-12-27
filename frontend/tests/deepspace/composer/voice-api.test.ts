@@ -4,7 +4,7 @@ const fetchWithAuth = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/api", () => ({ fetchWithAuth }));
 
-import { getVoiceStatus, transcribeVoiceAudio } from "@/app/dashboard/deepspace/_lib/voice-api";
+import { getVoiceStatus, transcribeVoiceAudio } from "@/app/dashboard/deepspace/_lib/api/voice-api";
 
 describe("voice dictation API", () => {
   beforeEach(() => fetchWithAuth.mockReset());

@@ -1,7 +1,7 @@
 import {
   normalizeMarkdown,
   splitIncrementalMarkdownBlocks,
-} from "@/app/dashboard/deepspace/_lib/markdown";
+} from "@/app/dashboard/deepspace/_lib/modules/markdown";
 
 describe("DeepSpace markdown normalization", () => {
   it("handles a research answer with a wide table and sources without recursion", () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { AverQelLoader } from "@/app/components/ui/AverQelLoading";
+import { AverQelLoader } from "@/app/components/ui/feedback/AverQelLoading";
 
 import { useEffect, useRef, useState } from "react";
 import { AlertCircle, CheckCircle2, HardDrive, Upload, X } from "lucide-react";

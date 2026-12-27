@@ -21,7 +21,7 @@ vi.mock("@/app/context/AuthContext", () => ({
   useAuth: () => ({ user: { id: "user-1", tenant_id: "tenant-1" } }),
 }));
 
-vi.mock("@/lib/providers-api", () => ({
+vi.mock("@/lib/domain/providers-api", () => ({
   listProviders: vi.fn(async () => []),
   listProviderModels: vi.fn(async () => []),
   listAssignments: vi.fn(async () => []),
@@ -64,7 +64,7 @@ vi.mock("@/app/dashboard/query/_hooks/useQueryStream", () => ({
   }),
 }));
 
-vi.mock("@/app/dashboard/query/_components/QueryComposer", () => ({
+vi.mock("@/app/dashboard/query/_components/composer/QueryComposer", () => ({
   MAX_QUERY_ATTACHMENTS: 10,
   MAX_QUERY_QUEUE_ITEMS: 20,
   default: (props: {
@@ -120,7 +120,7 @@ vi.mock("@/app/dashboard/query/_components/QueryComposer", () => ({
   ),
 }));
 
-vi.mock("@/app/dashboard/query/_components/MessageThread", () => ({
+vi.mock("@/app/dashboard/query/_components/messages/MessageThread", () => ({
   default: (props: {
     localOnnxStatus?: { ocr?: { ready: boolean } } | null;
     onInstallOcr?: () => void;
@@ -132,8 +132,10 @@ vi.mock("@/app/dashboard/query/_components/MessageThread", () => ({
     ) : null,
 }));
 vi.mock("@/app/components/dashboard/ChatSidebar", () => ({ default: () => null }));
-vi.mock("@/app/dashboard/query/_components/PDFPreviewModal", () => ({ default: () => null }));
-vi.mock("@/app/components/ui/ConfirmationModal", () => ({ default: () => null }));
+vi.mock("@/app/dashboard/query/_components/panels/PDFPreviewModal", () => ({
+  default: () => null,
+}));
+vi.mock("@/app/components/ui/overlays/ConfirmationModal", () => ({ default: () => null }));
 
 import QueryPageClient from "@/app/dashboard/query/_components/QueryPageClient";
 import { clearQueryDraftFiles } from "@/app/dashboard/query/_lib/query-uploads";

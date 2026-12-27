@@ -1,7 +1,7 @@
 "use client";
 
-import { AverQelLoader } from "@/app/components/ui/AverQelLoading";
-import { formatProviderTypeLabel } from "@/app/components/providers/provider-visibility";
+import { AverQelLoader } from "@/app/components/ui/feedback/AverQelLoading";
+import { formatProviderTypeLabel } from "@/app/components/providers/display/provider-visibility";
 
 import {
   useState,

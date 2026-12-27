@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
 
-import AverQelWordmark from "@/app/components/ui/AverQelWordmark";
+import AverQelWordmark from "@/app/components/ui/brand/AverQelWordmark";
 
 it("renders AverQel with Kinesis on a second line", () => {
   render(<AverQelWordmark />);

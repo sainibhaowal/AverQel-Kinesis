@@ -34,10 +34,10 @@ vi.mock("@/app/context/ThemeContext", () => ({
 }));
 vi.mock("@/lib/api", () => ({ fetchWithAuth: mocks.fetchWithAuth }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: mocks.push }) }));
-vi.mock("@/app/components/ui/AverQelLogo", () => ({
+vi.mock("@/app/components/ui/brand/AverQelLogo", () => ({
   default: () => <span>AverQel Kinesis</span>,
 }));
-vi.mock("@/app/components/ui/DeepSpaceMark", () => ({
+vi.mock("@/app/components/ui/brand/DeepSpaceMark", () => ({
   default: () => <span>DeepSpace mark</span>,
 }));
 vi.mock("@/app/components/onboarding/QuickProviderSetup", () => ({

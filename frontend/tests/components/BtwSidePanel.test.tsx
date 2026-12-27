@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import BtwSidePanel from "@/app/components/ui/BtwSidePanel";
+import BtwSidePanel from "@/app/components/ui/navigation/BtwSidePanel";
 
 const fetchWithAuthMock = vi.fn();
 

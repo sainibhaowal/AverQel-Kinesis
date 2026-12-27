@@ -1,10 +1,10 @@
 "use client";
 
-import { AverQelLoader } from "@/app/components/ui/AverQelLoading";
+import { AverQelLoader } from "@/app/components/ui/feedback/AverQelLoading";
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Check, ImagePlus, Upload, UserRound } from "lucide-react";
-import { PROFILE_AVATAR_PRESETS } from "@/lib/profile-avatars";
+import { PROFILE_AVATAR_PRESETS } from "@/lib/domain/profile-avatars";
 
 export type ProfileIdentityDraft = {
   display_name: string | null;

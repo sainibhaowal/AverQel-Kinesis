@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import DeepSpaceVisualArtifactWorkspace, {
   isVisualArtifactDocument,
-} from "@/app/dashboard/deepspace/_components/DeepSpaceVisualArtifactWorkspace";
+} from "@/app/dashboard/deepspace/_components/library/DeepSpaceVisualArtifactWorkspace";
 
 describe("DeepSpace saved visual artifacts", () => {
   const block = {

@@ -1,6 +1,6 @@
 "use client";
 
-import { AverQelLoader } from "@/app/components/ui/AverQelLoading";
+import { AverQelLoader } from "@/app/components/ui/feedback/AverQelLoading";
 
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
@@ -13,12 +13,12 @@ import {
   startMCPServerOAuth,
   type MCPConnection,
   type MCPMarketplaceEntry,
-} from "@/lib/mcp-api";
+} from "@/lib/domain/mcp-api";
 
 import toast from "react-hot-toast";
-import MCPProviderDetails from "../../_components/MCPProviderDetails";
-import ComposioConnectWarningModal from "../../_components/ComposioConnectWarningModal";
-import { averqelConfirm } from "@/app/components/ui/AverQelDialogHost";
+import MCPProviderDetails from "../../_components/cards/MCPProviderDetails";
+import ComposioConnectWarningModal from "../../_components/modals/ComposioConnectWarningModal";
+import { averqelConfirm } from "@/app/components/ui/overlays/AverQelDialogHost";
 
 export default function MCPProviderPageClient() {
   const routeParams = useParams();

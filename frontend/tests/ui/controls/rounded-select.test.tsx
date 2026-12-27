@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import RoundedSelect from "@/app/components/ui/RoundedSelect";
+import RoundedSelect from "@/app/components/ui/navigation/RoundedSelect";
 
 const OPTIONS = [
   { value: "standard", label: "Standard (default)" },

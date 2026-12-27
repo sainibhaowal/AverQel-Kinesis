@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import DeepSpaceAgentTree, {
   buildAgentTree,
-} from "@/app/dashboard/deepspace/_components/DeepSpaceAgentTree";
-import DeepSpacePlanReviewCard from "@/app/dashboard/deepspace/_components/DeepSpacePlanReviewCard";
+} from "@/app/dashboard/deepspace/_components/workspace/DeepSpaceAgentTree";
+import DeepSpacePlanReviewCard from "@/app/dashboard/deepspace/_components/cards/DeepSpacePlanReviewCard";
 
 const fetchWithAuth = vi.hoisted(() => vi.fn());
 

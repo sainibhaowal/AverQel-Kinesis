@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 
-import StructuredBlockRenderer from "@/app/dashboard/query/_components/StructuredBlockRenderer";
-import GraphBlock from "@/app/dashboard/query/_components/GraphBlock";
+import StructuredBlockRenderer from "@/app/dashboard/query/_components/blocks/StructuredBlockRenderer";
+import GraphBlock from "@/app/dashboard/query/_components/blocks/GraphBlock";
 
 describe("graph block rendering", () => {
   it("renders a graph-json diagram block", async () => {

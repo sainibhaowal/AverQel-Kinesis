@@ -4,7 +4,7 @@ import {
   apiResponseError,
   fetchWithSingle503Retry,
   retryAfterDelayMs,
-} from "@/app/dashboard/deepspace/_lib/queue-api";
+} from "@/app/dashboard/deepspace/_lib/api/queue-api";
 
 describe("DeepSpace queue request recovery", () => {
   it("uses the server Retry-After delay and caps it to three seconds", () => {

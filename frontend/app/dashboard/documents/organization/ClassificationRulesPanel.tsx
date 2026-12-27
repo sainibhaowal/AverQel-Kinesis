@@ -1,6 +1,6 @@
 "use client";
 
-import { AverQelLoader } from "@/app/components/ui/AverQelLoading";
+import { AverQelLoader } from "@/app/components/ui/feedback/AverQelLoading";
 
 import Link from "next/link";
 import {
@@ -20,7 +20,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { fetchWithAuth } from "@/lib/api";
-import { averqelConfirm } from "@/app/components/ui/AverQelDialogHost";
+import { averqelConfirm } from "@/app/components/ui/overlays/AverQelDialogHost";
 import toast from "react-hot-toast";
 import OrganizationGuideCard, {
   DocumentsHubBackButton,

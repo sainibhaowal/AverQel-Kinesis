@@ -14,8 +14,9 @@ Follow the repository-root [`AGENTS.md`](../AGENTS.md) and
 [`AGENT_ENGINEERING_STANDARD.md`](../AGENT_ENGINEERING_STANDARD.md) for the
 plan-first workflow, security boundaries, tests, documentation review, and
 pre-push checks. For every frontend behavior change, add focused Vitest or
-Playwright coverage at the appropriate level and review the relevant in-app
-help under `app/documentation/`. Use the `production-change` skill before
+Playwright coverage at the appropriate level and review the relevant hosted
+help under `KineSIS_Web/web/app/docs/`; keep legacy routes in
+`app/documentation/` aligned with the public site. Use the `production-change` skill before
 implementation and `documentation-impact` after it. Keep the existing
 Next.js-specific rule above:
 read the installed framework guide under `node_modules/next/dist/docs/` before

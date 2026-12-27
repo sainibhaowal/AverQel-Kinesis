@@ -9,8 +9,8 @@ import {
   normalizeStreamTransportMessage,
 } from "@/lib/streaming/sseTransport";
 
-import { retryAfterDelayMs } from "../_lib/queue-api";
-import { parseSseFrames, type DeepSpaceStreamEvent } from "../_lib/deepspace-stream";
+import { retryAfterDelayMs } from "../_lib/api/queue-api";
+import { parseSseFrames, type DeepSpaceStreamEvent } from "../_lib/streaming/deepspace-stream";
 
 interface StartStreamArgs {
   endpoint?: string;

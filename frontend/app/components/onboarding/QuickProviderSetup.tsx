@@ -1,6 +1,6 @@
 "use client";
 
-import { AverQelLoader } from "@/app/components/ui/AverQelLoading";
+import { AverQelLoader } from "@/app/components/ui/feedback/AverQelLoading";
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
@@ -12,7 +12,7 @@ import {
   Laptop,
   Search,
 } from "lucide-react";
-import OpenAICodexLoginPanel from "@/app/components/providers/OpenAICodexLoginPanel";
+import OpenAICodexLoginPanel from "@/app/components/providers/codex/OpenAICodexLoginPanel";
 import {
   createProvider,
   fetchLocalCodexStatus,
@@ -20,7 +20,7 @@ import {
   previewProviderModels,
   type ProviderCatalogEntry,
   type ProviderModel,
-} from "@/lib/providers-api";
+} from "@/lib/domain/providers-api";
 
 type Props = {
   onConfigured: (name: string) => void;

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 
-import AssistantMessage from "@/app/dashboard/query/_components/AssistantMessage";
-import StatusHistoryPanel from "@/app/dashboard/query/_components/StatusHistoryPanel";
+import AssistantMessage from "@/app/dashboard/query/_components/messages/AssistantMessage";
+import StatusHistoryPanel from "@/app/dashboard/query/_components/panels/StatusHistoryPanel";
 import type { QueryThreadMessage } from "@/app/dashboard/query/_lib/stream-protocol";
 
 const baseMessage: QueryThreadMessage = {

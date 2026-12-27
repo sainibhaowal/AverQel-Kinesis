@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 
-import ProviderModelsPanel from "@/app/components/providers/ProviderModelsPanel";
+import ProviderModelsPanel from "@/app/components/providers/display/ProviderModelsPanel";
 
 const noop = () => {};
 

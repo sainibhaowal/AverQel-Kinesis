@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 
-import DeepSpaceMarkdownRenderer from "@/app/dashboard/deepspace/_components/DeepSpaceMarkdownRenderer";
+import DeepSpaceMarkdownRenderer from "@/app/dashboard/deepspace/_components/visuals/DeepSpaceMarkdownRenderer";
 
 it("renders ASCII process diagrams in a stable copyable diagram surface", async () => {
   const writeText = vi.fn().mockResolvedValue(undefined);

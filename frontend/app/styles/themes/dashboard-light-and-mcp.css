@@ -1,0 +1,1007 @@
+/* ─── Dashboard light-theme surfaces ───
+ * These page-scoped corrections keep legacy dark utility classes safe while
+ * preserving the existing dark dashboard visual system. */
+html:not(.dark) .mcp-theme-scope {
+  color: var(--text-body);
+}
+
+html:not(.dark) .mcp-theme-scope select {
+  background: rgba(255, 255, 255, 0.86) !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 20 20' fill='none' stroke='%23475569' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 7 5 5 5-5'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 0.65rem center !important;
+  background-size: 0.9rem !important;
+  color: var(--text-strong) !important;
+  border-color: rgba(13, 148, 136, 0.24) !important;
+}
+
+html:not(.dark)
+  .mcp-theme-scope
+  input:not([type="checkbox"]):not([type="radio"]):not([type="search"]):not(
+    [class*="bg-transparent"]
+  ):not([class*="border-0"]):not([class*="search-box-input"]):not(.search-box-input):not(
+    .provider-dropdown-search-input
+  ):not(.mcp-marketplace-search-input) {
+  background: rgba(255, 255, 255, 0.86) !important;
+  background-image: none !important;
+  color: var(--text-strong) !important;
+  border-color: rgba(13, 148, 136, 0.24) !important;
+}
+
+html:not(.dark) .mcp-theme-scope input::placeholder {
+  color: #64748b !important;
+}
+
+/* The marketplace search is one control: its wrapper owns the border and the
+   nested input stays transparent so global input styles cannot draw a second
+   rounded rectangle inside it. */
+.mcp-theme-scope .mcp-marketplace-search {
+  display: flex;
+  min-width: 0;
+  min-height: 2.5rem;
+  flex: 1 1 15rem;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--accent-cyan) 24%, var(--border-strong));
+  border-radius: 10px;
+  background: var(--surface-1);
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    background-color 160ms ease;
+}
+
+.mcp-theme-scope .mcp-marketplace-search:focus-within {
+  border-color: var(--accent-cyan);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent-cyan) 14%, transparent);
+}
+
+.mcp-theme-scope .mcp-marketplace-search-icon {
+  width: 0.9rem;
+  height: 0.9rem;
+  flex: none;
+  color: var(--text-muted);
+  transition: color 160ms ease;
+}
+
+.mcp-theme-scope .mcp-marketplace-search:focus-within .mcp-marketplace-search-icon {
+  color: var(--accent-cyan);
+}
+
+.mcp-theme-scope .mcp-marketplace-search-input {
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0 !important;
+  border-radius: 0 !important;
+  outline: none;
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  color: var(--text-strong) !important;
+  font-size: 0.875rem;
+}
+
+.mcp-theme-scope .mcp-marketplace-search-input:focus {
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+.mcp-theme-scope .mcp-marketplace-search-input::placeholder {
+  color: var(--text-muted) !important;
+  opacity: 1;
+}
+
+html:not(.dark) .mcp-theme-scope .mcp-marketplace-search {
+  border-color: rgba(15, 118, 110, 0.24);
+  background: #ffffff;
+}
+
+html:not(.dark)
+  .mcp-theme-scope
+  .mcp-marketplace-search-input:not([type="checkbox"]):not([type="radio"]) {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--text-strong) !important;
+}
+
+html:not(.dark) .mcp-theme-scope .mcp-marketplace-search-input::placeholder {
+  color: #64748b !important;
+}
+
+/* ==========================================================================
+   Universal Search Box Reset:
+   When an input is nested inside a search container (with search icon, border, etc.)
+   or marked with transparent/borderless styling, it must NEVER render an inner border,
+   inner capsule radius, inner background, or inner box-shadow/focus-ring.
+   The outer container is the single, unified search box.
+   ========================================================================== */
+.search-box-input,
+input.search-box-input,
+.provider-dropdown-search-input,
+input.provider-dropdown-search-input,
+.mcp-marketplace-search-input,
+input.mcp-marketplace-search-input,
+input[class*="bg-transparent"],
+input[class*="border-0"],
+input[class*="!border-0"],
+input[class*="!bg-transparent"],
+div:has(> svg) > input[class*="bg-transparent"],
+label:has(> svg) > input[class*="bg-transparent"],
+html:not(.dark) input.search-box-input,
+html:not(.dark) .mcp-theme-scope input.search-box-input,
+html:not(.dark) input.provider-dropdown-search-input,
+html:not(.dark) .mcp-theme-scope input.provider-dropdown-search-input,
+html:not(.dark) .mcp-theme-scope input.mcp-marketplace-search-input,
+html:not(.dark) .mcp-theme-scope input[class*="bg-transparent"],
+html:not(.dark) .mcp-theme-scope input[class*="border-0"],
+html:not(.dark) .mcp-theme-scope input[class*="!border-0"],
+html:not(.dark) .mcp-theme-scope div:has(> svg) > input[class*="bg-transparent"],
+html:not(.dark) .mcp-theme-scope label:has(> svg) > input[class*="bg-transparent"],
+.dark input.search-box-input,
+.dark input.provider-dropdown-search-input,
+.dark input[class*="bg-transparent"],
+.dark input[class*="!bg-transparent"] {
+  border: 0 !important;
+  border-width: 0 !important;
+  border-style: none !important;
+  border-color: transparent !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  outline: none !important;
+  outline-style: none !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+.search-box-input:focus,
+input.search-box-input:focus,
+.provider-dropdown-search-input:focus,
+input.provider-dropdown-search-input:focus,
+.mcp-marketplace-search-input:focus,
+input.mcp-marketplace-search-input:focus,
+input[class*="bg-transparent"]:focus,
+input[class*="border-0"]:focus,
+input[class*="!border-0"]:focus,
+input[class*="!bg-transparent"]:focus,
+div:has(> svg) > input[class*="bg-transparent"]:focus,
+label:has(> svg) > input[class*="bg-transparent"]:focus,
+html:not(.dark) input.search-box-input:focus,
+html:not(.dark) .mcp-theme-scope input.search-box-input:focus,
+html:not(.dark) input.provider-dropdown-search-input:focus,
+html:not(.dark) .mcp-theme-scope input.provider-dropdown-search-input:focus,
+html:not(.dark) .mcp-theme-scope input.mcp-marketplace-search-input:focus,
+html:not(.dark) .mcp-theme-scope input[class*="bg-transparent"]:focus,
+html:not(.dark) .mcp-theme-scope input[class*="border-0"]:focus,
+html:not(.dark) .mcp-theme-scope input[class*="!border-0"]:focus,
+html:not(.dark) .mcp-theme-scope div:has(> svg) > input[class*="bg-transparent"]:focus,
+html:not(.dark) .mcp-theme-scope label:has(> svg) > input[class*="bg-transparent"]:focus,
+.dark input.search-box-input:focus,
+.dark input.provider-dropdown-search-input:focus,
+.dark input[class*="bg-transparent"]:focus,
+.dark input[class*="!bg-transparent"]:focus {
+  border: 0 !important;
+  border-width: 0 !important;
+  border-style: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  outline-style: none !important;
+}
+
+/* Icon-bearing API keys are not search fields; keep their outlines visible. */
+.provider-api-key-input,
+.mcp-theme-scope .provider-api-key-input {
+  border: 1px solid #94a3b8 !important;
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+
+.provider-api-key-input:focus,
+.mcp-theme-scope .provider-api-key-input:focus {
+  border-color: #0891b2 !important;
+  box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.2) !important;
+}
+
+.dark .provider-api-key-input,
+.dark .mcp-theme-scope .provider-api-key-input {
+  border-color: #64748b !important;
+  background-color: #131b15 !important;
+  color: #f1f5f9 !important;
+}
+
+.dark .provider-api-key-input:focus,
+.dark .mcp-theme-scope .provider-api-key-input:focus {
+  border-color: #22d3ee !important;
+  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.22) !important;
+}
+
+html:not(.dark) .mcp-marketplace-actions button {
+  border-color: rgba(13, 148, 136, 0.22) !important;
+  color: #334155 !important;
+  background: rgba(255, 255, 255, 0.72) !important;
+}
+
+html:not(.dark) .mcp-marketplace-actions button[class*="bg-white/15"] {
+  background: linear-gradient(
+    135deg,
+    rgba(16, 185, 129, 0.16),
+    rgba(13, 148, 136, 0.12)
+  ) !important;
+  color: #0f766e !important;
+}
+
+html:not(.dark) .mcp-marketplace-card {
+  border-color: rgba(13, 148, 136, 0.22) !important;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(16, 185, 129, 0.08), transparent 38%),
+    linear-gradient(145deg, rgba(255, 255, 255, 0.98), rgba(240, 253, 250, 0.9)) !important;
+  box-shadow:
+    0 12px 28px rgba(15, 118, 110, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+}
+
+html:not(.dark) .mcp-marketplace-card > span:first-child {
+  opacity: 0.94 !important;
+  filter: blur(0.35px);
+  box-shadow: 0 0 14px var(--card-tint);
+}
+
+html:not(.dark) .mcp-marketplace-card > span:nth-child(2) {
+  inset: 2px !important;
+  border-radius: calc(1rem - 2px);
+  background:
+    radial-gradient(circle at 96% 0%, rgba(16, 185, 129, 0.06), transparent 30%),
+    linear-gradient(145deg, rgba(255, 255, 255, 0.98), rgba(248, 255, 254, 0.96)) !important;
+}
+
+/* MCP Category Segmented Slider: buttons are seamless, borderless items within one slider bar */
+.mcp-category-tab-btn,
+button.mcp-category-tab-btn,
+html:not(.dark) .mcp-theme-scope .mcp-category-tab-btn,
+html:not(.dark) .mcp-theme-scope button.mcp-category-tab-btn,
+.dark .mcp-theme-scope .mcp-category-tab-btn,
+.dark .mcp-theme-scope button.mcp-category-tab-btn {
+  border: 0 !important;
+  border-width: 0 !important;
+  border-style: none !important;
+  border-color: transparent !important;
+  background-color: transparent !important;
+  box-shadow: none !important;
+}
+
+/* MCP Logo: pure icon without heavy shell border or box background */
+.mcp-theme-scope .mcp-logo,
+html:not(.dark) .mcp-theme-scope .mcp-logo,
+html:not(.dark) .mcp-logo,
+.dark .mcp-theme-scope .mcp-logo,
+.mcp-logo {
+  border: none !important;
+  outline: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+
+.mcp-theme-scope .mcp-logo img,
+.mcp-logo img {
+  border: none !important;
+  outline: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.dark .mcp-theme-scope .mcp-logo[data-logo*="github"] img,
+.dark .mcp-theme-scope .mcp-logo[data-logo*="notion"] img,
+.dark .mcp-theme-scope .mcp-logo[data-logo*="git"] img,
+.dark .mcp-theme-scope .mcp-logo[data-logo*="sqlite"] img,
+.dark .mcp-theme-scope .mcp-logo[data-monochrome="true"] img,
+.dark .mcp-logo[data-logo*="github"] img,
+.dark .mcp-logo[data-logo*="notion"] img,
+.dark .mcp-logo[data-logo*="git"] img,
+.dark .mcp-logo[data-logo*="sqlite"] img,
+.dark .mcp-logo[data-monochrome="true"] img {
+  filter: brightness(0) invert(1) drop-shadow(0 0 1px rgba(255, 255, 255, 0.4)) !important;
+}
+
+html:not(.dark) .mcp-theme-scope [class*="text-emerald-100"],
+html:not(.dark) .mcp-theme-scope [class*="text-emerald-200"],
+html:not(.dark) .mcp-theme-scope [class*="text-emerald-300"] {
+  color: #0f766e !important;
+}
+
+html:not(.dark) .mcp-theme-scope [class~="text-red-200"],
+html:not(.dark) .mcp-theme-scope [class~="text-red-300"] {
+  color: #be123c !important;
+}
+
+html:not(.dark) .mcp-theme-scope [class~="border-white/5"],
+html:not(.dark) .mcp-theme-scope [class~="border-white/10"],
+html:not(.dark) .mcp-theme-scope [class~="border-white/15"],
+html:not(.dark) .mcp-theme-scope [class~="border-white/20"] {
+  border-color: rgba(100, 116, 139, 0.24) !important;
+}
+
+html:not(.dark) .mcp-installed-card {
+  border-color: rgba(226, 232, 240, 0.9) !important;
+  background: #ffffff !important;
+  box-shadow:
+    0 1px 3px 0 rgba(0, 0, 0, 0.05),
+    0 1px 2px -1px rgba(0, 0, 0, 0.05) !important;
+}
+
+html:not(.dark) .mcp-theme-scope [class*="text-white/45"],
+html:not(.dark) .mcp-theme-scope [class*="text-white/50"],
+html:not(.dark) .mcp-theme-scope [class*="text-white/55"],
+html:not(.dark) .mcp-theme-scope [class*="text-white/60"],
+html:not(.dark) .mcp-theme-scope [class*="text-white/65"],
+html:not(.dark) .mcp-theme-scope [class*="text-white/70"] {
+  color: var(--text-muted) !important;
+}
+
+html:not(.dark) .mcp-theme-scope [class*="text-white/75"],
+html:not(.dark) .mcp-theme-scope [class*="text-white/80"],
+html:not(.dark) .mcp-theme-scope [class*="text-white/90"],
+html:not(.dark) .mcp-theme-scope h2.text-white,
+html:not(.dark) .mcp-theme-scope h3.text-white {
+  color: var(--text-strong) !important;
+}
+
+html:not(.dark) .mcp-theme-scope .mcp-tool-toggle {
+  color: #475569 !important;
+  background: rgba(255, 255, 255, 0.72) !important;
+}
+
+html:not(.dark) .mcp-theme-scope .mcp-tool-toggle:hover {
+  color: #0e7490 !important;
+  background: rgba(14, 116, 144, 0.1) !important;
+}
+
+html:not(.dark) .mcp-theme-scope .mcp-tool-docs {
+  border-color: rgba(14, 116, 144, 0.18) !important;
+  background: rgba(226, 242, 243, 0.72) !important;
+  box-shadow: inset 0 1px 3px rgba(14, 116, 144, 0.06) !important;
+}
+
+html:not(.dark) .mcp-theme-scope .mcp-tool-docs-label {
+  color: #0e7490 !important;
+}
+
+.mcp-safe-events-list {
+  scrollbar-gutter: stable;
+}
+
+html:not(.dark) .mcp-theme-scope .mcp-safe-events-list {
+  scrollbar-color: rgba(14, 116, 144, 0.38) transparent;
+}
+
+html:not(.dark) .mcp-theme-scope .mcp-safe-events-list > div {
+  border-color: rgba(100, 116, 139, 0.2) !important;
+}
+
+.mcp-tool-permissions-list {
+  scrollbar-gutter: stable;
+}
+
+html:not(.dark) .mcp-theme-scope .mcp-tool-permissions-list {
+  scrollbar-color: rgba(14, 116, 144, 0.38) transparent;
+}
+
+html:not(.dark) .mcp-theme-scope .mcp-tool-permissions-list tbody {
+  border-color: rgba(100, 116, 139, 0.2) !important;
+}
+
+.mcp-tool-details {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 160ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 120ms ease;
+}
+
+.mcp-tool-details-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.mcp-tool-details-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mcp-tool-details {
+    transition: none;
+  }
+}
+
+/* ─── MCP Inspector Vibrant Color Accuracy & High Contrast ─── */
+.mcp-theme-scope .mcp-card-purple,
+html:not(.dark) .mcp-theme-scope .mcp-card-purple,
+html:not(.dark) .mcp-theme-scope [class*="bg-purple-500\/[0.04]"],
+html:not(.dark) .mcp-theme-scope [class*="bg-purple-500\/[0.05]"],
+html:not(.dark) .mcp-theme-scope [class*="bg-purple-500\/5"],
+html:not(.dark) .mcp-theme-scope [class*="bg-purple-500\/10"] {
+  background-color: rgba(168, 85, 247, 0.06) !important;
+}
+
+html:not(.dark) .mcp-theme-scope [class*="border-purple-500\/30"],
+html:not(.dark) .mcp-theme-scope [class*="border-purple-500\/40"] {
+  border-color: rgba(168, 85, 247, 0.35) !important;
+}
+
+.mcp-theme-scope .text-purple-600,
+html:not(.dark) .mcp-theme-scope .text-purple-600,
+html:not(.dark) .mcp-theme-scope .text-purple-700,
+html:not(.dark) .mcp-theme-scope .text-purple-500 {
+  color: #7e22ce !important;
+}
+
+.dark .mcp-theme-scope .text-purple-300,
+.dark .mcp-theme-scope .text-purple-400 {
+  color: #c084fc !important;
+}
+
+.mcp-theme-scope .mcp-btn-purple,
+html:not(.dark) .mcp-theme-scope .mcp-btn-purple {
+  background-color: #9333ea !important;
+  background-image: none !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 12px rgba(147, 51, 234, 0.35) !important;
+}
+
+.mcp-theme-scope .mcp-btn-purple:hover:not(:disabled),
+html:not(.dark) .mcp-theme-scope .mcp-btn-purple:hover:not(:disabled) {
+  background-color: #7e22ce !important;
+  box-shadow: 0 4px 16px rgba(147, 51, 234, 0.45) !important;
+}
+
+.mcp-theme-scope .mcp-btn-purple:disabled,
+html:not(.dark) .mcp-theme-scope .mcp-btn-purple:disabled {
+  background-color: rgba(147, 51, 234, 0.45) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(168, 85, 247, 0.5) !important;
+  cursor: not-allowed !important;
+  opacity: 1 !important;
+}
+
+.dark .mcp-theme-scope .mcp-btn-purple:disabled {
+  background-color: rgba(147, 51, 234, 0.35) !important;
+  color: #f3e8ff !important;
+  border: 1px solid rgba(168, 85, 247, 0.45) !important;
+  cursor: not-allowed !important;
+  opacity: 1 !important;
+}
+
+.mcp-theme-scope .mcp-btn-cyan,
+html:not(.dark) .mcp-theme-scope .mcp-btn-cyan {
+  background-color: #0891b2 !important;
+  background-image: none !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 12px rgba(8, 145, 178, 0.35) !important;
+}
+
+.mcp-theme-scope .mcp-btn-cyan:hover:not(:disabled),
+html:not(.dark) .mcp-theme-scope .mcp-btn-cyan:hover:not(:disabled) {
+  background-color: #0e7490 !important;
+  box-shadow: 0 4px 16px rgba(8, 145, 178, 0.45) !important;
+}
+
+.mcp-theme-scope .mcp-btn-cyan:disabled,
+html:not(.dark) .mcp-theme-scope .mcp-btn-cyan:disabled {
+  background-color: rgba(8, 145, 178, 0.45) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(6, 182, 212, 0.5) !important;
+  cursor: not-allowed !important;
+  opacity: 1 !important;
+}
+
+.dark .mcp-theme-scope .mcp-btn-cyan:disabled {
+  background-color: rgba(8, 145, 178, 0.35) !important;
+  color: #ecfeff !important;
+  border: 1px solid rgba(6, 182, 212, 0.45) !important;
+  cursor: not-allowed !important;
+  opacity: 1 !important;
+}
+
+.mcp-theme-scope .mcp-btn-emerald,
+html:not(.dark) .mcp-theme-scope .mcp-btn-emerald {
+  background-color: #059669 !important;
+  background-image: none !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 12px rgba(5, 150, 105, 0.3) !important;
+}
+
+.mcp-theme-scope .mcp-btn-emerald:hover:not(:disabled),
+html:not(.dark) .mcp-theme-scope .mcp-btn-emerald:hover:not(:disabled) {
+  background-color: #047857 !important;
+  box-shadow: 0 4px 16px rgba(5, 150, 105, 0.4) !important;
+}
+
+/* Collections dialogs use a translucent veil in light mode so the colorful
+ * workspace remains visible behind the frosted white dialog. */
+html:not(.dark) .collections-theme-scope .collections-create-overlay,
+html:not(.dark) .collections-theme-scope .collections-shield-overlay,
+html:not(.dark) .collections-theme-scope .collections-media-overlay {
+  background: rgba(15, 23, 42, 0.22) !important;
+  backdrop-filter: blur(16px) saturate(135%);
+  -webkit-backdrop-filter: blur(16px) saturate(135%);
+}
+
+html:not(.dark) .collections-theme-scope .collections-create-modal,
+html:not(.dark) .collections-theme-scope .collections-shield-modal,
+html:not(.dark) .collections-theme-scope .collections-media-modal {
+  border-color: rgba(13, 148, 136, 0.26) !important;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(34, 211, 238, 0.14), transparent 42%),
+    linear-gradient(145deg, rgba(255, 255, 255, 0.94), rgba(240, 253, 250, 0.88)) !important;
+  color: var(--text-body) !important;
+  box-shadow:
+    0 30px 90px rgba(15, 23, 42, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+}
+
+html:not(.dark) .collections-theme-scope .collections-create-modal [class~="bg-slate-950"],
+html:not(.dark) .collections-theme-scope .collections-create-modal [class*="bg-slate-950/"],
+html:not(.dark) .collections-theme-scope .collections-create-modal [class~="bg-slate-900"] {
+  background: rgba(255, 255, 255, 0.62) !important;
+}
+
+html:not(.dark) .collections-theme-scope .collections-create-modal [class*="text-white"],
+html:not(.dark) .collections-theme-scope .collections-shield-modal [class*="text-white"],
+html:not(.dark) .collections-theme-scope .collections-media-modal [class*="text-white"] {
+  color: var(--text-strong) !important;
+}
+
+html:not(.dark) .collections-theme-scope .collections-create-modal [class~="text-slate-300"],
+html:not(.dark) .collections-theme-scope .collections-create-modal [class~="text-slate-400"],
+html:not(.dark) .collections-theme-scope .collections-create-modal [class~="text-slate-500"] {
+  color: #475569 !important;
+}
+
+html:not(.dark) .collections-theme-scope .collections-create-modal input {
+  background: rgba(255, 255, 255, 0.84) !important;
+  color: var(--text-strong) !important;
+  border-color: rgba(13, 148, 136, 0.24) !important;
+}
+
+html:not(.dark) .collections-theme-scope .collections-create-modal button {
+  border-radius: 0.8rem;
+}
+
+html:not(.dark) .collections-theme-scope .collections-create-modal [class*="border-slate-800"] {
+  border-color: rgba(14, 116, 144, 0.2) !important;
+}
+
+html:not(.dark) .collections-theme-scope .collections-create-modal [class*="bg-amber-500"] {
+  background: linear-gradient(135deg, #f59e0b, #f97316) !important;
+  color: #172033 !important;
+  box-shadow: 0 5px 14px rgba(245, 158, 11, 0.2);
+}
+
+html:not(.dark) .collections-theme-scope .collections-create-modal [class*="bg-emerald-600"] {
+  background: linear-gradient(135deg, #0d9488, #059669) !important;
+  color: #ffffff !important;
+  box-shadow: 0 6px 16px rgba(5, 150, 105, 0.2);
+}
+
+/* Dashboard light mode: establish visible depth and a clear text hierarchy
+ * without changing the dashboard's existing dark presentation. */
+html:not(.dark) .dashboard-theme-scope .dashboard-hero {
+  border-color: rgba(13, 148, 136, 0.22) !important;
+  background:
+    radial-gradient(circle at 8% 0%, rgba(20, 184, 166, 0.18), transparent 30%),
+    radial-gradient(circle at 58% 100%, rgba(20, 184, 166, 0.1), transparent 34%),
+    radial-gradient(circle at 100% 18%, rgba(8, 145, 178, 0.08), transparent 28%),
+    linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.98),
+      rgba(236, 253, 245, 0.94) 52%,
+      rgba(236, 253, 245, 0.94)
+    ) !important;
+  box-shadow:
+    0 18px 48px rgba(15, 118, 110, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96) !important;
+}
+
+html:not(.dark) .dashboard-theme-scope .theme-panel,
+html:not(.dark) .dashboard-theme-scope .theme-card {
+  border-color: rgba(13, 148, 136, 0.18) !important;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(34, 211, 238, 0.055), transparent 32%),
+    linear-gradient(145deg, rgba(255, 255, 255, 0.97), rgba(248, 252, 252, 0.94)) !important;
+  box-shadow:
+    0 10px 26px rgba(15, 118, 110, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9) !important;
+}
+
+html:not(.dark) .dashboard-theme-scope .theme-panel {
+  border-color: rgba(13, 148, 136, 0.22) !important;
+  background:
+    radial-gradient(circle at 96% 0%, rgba(20, 184, 166, 0.06), transparent 32%),
+    linear-gradient(145deg, rgba(255, 255, 255, 0.99), rgba(240, 253, 250, 0.94)) !important;
+  box-shadow:
+    0 12px 28px rgba(15, 118, 110, 0.09),
+    inset 0 1px 0 rgba(255, 255, 255, 0.98) !important;
+}
+
+html:not(.dark) .dashboard-theme-scope .theme-panel-muted {
+  border-color: rgba(14, 116, 144, 0.2) !important;
+  background: linear-gradient(
+    145deg,
+    rgba(240, 253, 250, 0.92),
+    rgba(236, 253, 245, 0.86)
+  ) !important;
+}
+
+html:not(.dark) .dashboard-theme-scope .theme-accent-pill {
+  border: 1px solid rgba(13, 148, 136, 0.28) !important;
+  background: linear-gradient(
+    145deg,
+    rgba(220, 252, 231, 0.92),
+    rgba(207, 250, 254, 0.68)
+  ) !important;
+  color: #0f766e !important;
+}
+
+html:not(.dark) .dashboard-theme-scope .settings-section {
+  border-color: rgba(14, 116, 144, 0.22) !important;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(34, 211, 238, 0.08), transparent 30%),
+    linear-gradient(145deg, rgba(255, 255, 255, 0.99), rgba(239, 250, 250, 0.93)) !important;
+  box-shadow: 0 12px 28px rgba(14, 116, 144, 0.08) !important;
+}
+
+html:not(.dark) .dashboard-theme-scope .settings-info-row:hover {
+  background: rgba(14, 116, 144, 0.06) !important;
+}
+
+html:not(.dark) .dashboard-theme-scope [class*="text-foreground/"] {
+  color: #475569 !important;
+}
+
+html:not(.dark) .dashboard-theme-scope [class*="text-muted-foreground/"] {
+  color: #64748b !important;
+}
+
+html:not(.dark) .dashboard-theme-scope [class*="text-slate-900/"] {
+  color: #475569 !important;
+}
+
+html:not(.dark) .dashboard-theme-scope [class*="border-foreground/"] {
+  border-color: rgba(100, 116, 139, 0.2) !important;
+}
+
+html:not(.dark) .dashboard-theme-scope [class*="bg-foreground/10"] {
+  background: rgba(100, 116, 139, 0.16) !important;
+}
+
+html:not(.dark) .dashboard-theme-scope [class*="bg-foreground/[0.02]"],
+html:not(.dark) .dashboard-theme-scope [class*="bg-foreground/[0.03]"],
+html:not(.dark) .dashboard-theme-scope [class*="bg-foreground/[0.005]"] {
+  background: rgba(241, 245, 249, 0.7) !important;
+}
+
+html:not(.dark) .dashboard-theme-scope [class~="bg-black/10"] {
+  border-color: #cbd5e1 !important;
+  background: #ffffff !important;
+}
+
+html:not(.dark) .dashboard-theme-scope .theme-chip {
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+  color: #0f172a !important;
+  box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05) !important;
+}
+
+html:not(.dark) .dashboard-theme-scope .theme-chip:hover {
+  background: #f8fafc !important;
+  border-color: #94a3b8 !important;
+  color: #0f172a !important;
+}
+
+.dashboard-trend-documents {
+  stroke: #22d3ee;
+}
+
+.dashboard-trend-queries {
+  stroke: #34d399;
+}
+
+.dashboard-trend-document-point {
+  fill: #22d3ee;
+}
+
+.dashboard-trend-query-point {
+  fill: #34d399;
+}
+
+html:not(.dark) .dashboard-section-header-accent {
+  background-color: var(--dashboard-header-accent-light) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--dashboard-header-accent-light) 20%, transparent) !important;
+}
+
+html:not(.dark) .dashboard-theme-scope .theme-accent-pill {
+  border-color: rgba(16, 185, 129, 0.4) !important;
+  background: #ecfdf5 !important;
+  color: #047857 !important;
+}
+
+html:not(.dark) .dashboard-theme-scope .dashboard-trend-documents {
+  stroke: #0e7490;
+}
+
+html:not(.dark) .dashboard-theme-scope .dashboard-trend-queries {
+  stroke: #047857;
+}
+
+html:not(.dark) .dashboard-theme-scope .dashboard-trend-document-point {
+  fill: #0e7490;
+}
+
+html:not(.dark) .dashboard-theme-scope .dashboard-trend-query-point {
+  fill: #047857;
+}
+
+html:not(.dark) .dashboard-theme-scope [class~="text-emerald-300"] {
+  color: #047857 !important;
+}
+
+html:not(.dark) .dashboard-theme-scope [class~="text-rose-300"] {
+  color: #be123c !important;
+}
+
+/* Documents light mode: add frosted depth to the empty state, data panel, and
+ * secure preview without changing the document workflow or dark theme. */
+html:not(.dark) .documents-theme-scope .theme-panel,
+html:not(.dark) .documents-theme-scope .glass-card {
+  border-color: rgba(13, 148, 136, 0.2) !important;
+  background:
+    radial-gradient(circle at 88% 0%, rgba(52, 211, 153, 0.1), transparent 30%),
+    linear-gradient(145deg, rgba(255, 255, 255, 0.96), rgba(240, 253, 250, 0.9)) !important;
+  box-shadow:
+    0 16px 38px rgba(15, 118, 110, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+}
+
+html:not(.dark) .documents-theme-scope [class*="text-foreground/"] {
+  color: #475569 !important;
+}
+
+html:not(.dark) .documents-theme-scope [class*="text-muted-foreground"] {
+  color: #64748b !important;
+}
+
+html:not(.dark) .documents-theme-scope [class*="bg-foreground/5"] {
+  background: rgba(226, 232, 240, 0.58) !important;
+}
+
+html:not(.dark) .documents-theme-scope [class*="border-foreground/"] {
+  border-color: rgba(100, 116, 139, 0.22) !important;
+}
+
+html:not(.dark) .documents-viewer-overlay {
+  background: rgba(15, 23, 42, 0.2) !important;
+  backdrop-filter: blur(14px) saturate(135%);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+}
+
+html:not(.dark) .documents-viewer-drawer {
+  border-color: rgba(13, 148, 136, 0.24) !important;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(52, 211, 153, 0.12), transparent 34%),
+    linear-gradient(150deg, rgba(255, 255, 255, 0.96), rgba(240, 253, 250, 0.92)) !important;
+  box-shadow:
+    -20px 0 80px rgba(15, 23, 42, 0.18),
+    inset 1px 0 0 rgba(255, 255, 255, 0.9) !important;
+}
+
+html:not(.dark) .documents-viewer-drawer [class~="bg-white/5"] {
+  background: rgba(226, 232, 240, 0.42) !important;
+}
+
+/* Primary document actions must not inherit the global light-mode white-text
+ * normalization. These surfaces are intentionally saturated for clear labels. */
+html:not(.dark) .documents-ingest-action {
+  color: #ffffff !important;
+  background-color: #059669 !important;
+  border-color: #047857 !important;
+}
+html:not(.dark) .documents-ingest-action:hover:not(:disabled) {
+  background-color: #047857 !important;
+}
+html:not(.dark) .documents-ingest-action:disabled {
+  color: #64748b !important;
+  background-color: #dbe7e2 !important;
+  border-color: #b5ccc2 !important;
+}
+html:not(.dark) .documents-cancel-action {
+  color: #065f46 !important;
+  background-color: #f0fdf4 !important;
+}
+html:not(.dark) .documents-view-mode-active {
+  color: #ffffff !important;
+  background-color: #0f9f9a !important;
+}
+.dark .documents-ingest-action {
+  color: #ecfdf5 !important;
+  background-color: #047857 !important;
+  border-color: #34d399 !important;
+}
+.dark .documents-cancel-action {
+  color: #a7f3d0 !important;
+}
+.dark .documents-view-mode-active {
+  color: #ecfdf5 !important;
+  background-color: #0f766e !important;
+}
+
+/* Query light mode: keep the workspace legible and turn dark-only controls
+ * into frosted white panels with restrained cyan, teal, and violet accents. */
+html:not(.dark) .query-theme-scope [class*="text-foreground/"] {
+  color: #475569 !important;
+}
+
+html:not(.dark) .query-theme-scope [class*="text-muted-foreground"] {
+  color: #64748b !important;
+}
+
+html:not(.dark) .query-theme-scope [class*="bg-foreground/5"] {
+  background: rgba(226, 232, 240, 0.58) !important;
+}
+
+html:not(.dark) .query-theme-scope [class*="border-foreground/"] {
+  border-color: rgba(100, 116, 139, 0.22) !important;
+}
+
+html:not(.dark) .query-theme-scope .query-config-overlay,
+html:not(.dark) .query-theme-scope .query-history-overlay {
+  background: rgba(15, 23, 42, 0.2) !important;
+  backdrop-filter: blur(12px) saturate(135%);
+  -webkit-backdrop-filter: blur(12px) saturate(135%);
+}
+
+html:not(.dark) .query-theme-scope .query-config-drawer {
+  border-color: rgba(13, 148, 136, 0.28) !important;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(34, 211, 238, 0.14), transparent 34%),
+    radial-gradient(circle at 0% 100%, rgba(20, 184, 166, 0.08), transparent 38%),
+    linear-gradient(150deg, rgba(255, 255, 255, 0.97), rgba(240, 253, 250, 0.92)) !important;
+  color: var(--text-body) !important;
+  box-shadow:
+    0 25px 60px rgba(15, 23, 42, 0.2),
+    inset 1px 0 0 rgba(255, 255, 255, 0.92) !important;
+}
+
+html:not(.dark) .query-theme-scope .query-config-drawer [class*="text-foreground/"] {
+  color: #475569 !important;
+}
+
+html:not(.dark) .query-theme-scope .query-config-drawer [class*="text-white"] {
+  color: var(--text-strong) !important;
+}
+
+html:not(.dark) .query-theme-scope .query-config-drawer [class*="border-white/"] {
+  border-color: rgba(100, 116, 139, 0.24) !important;
+}
+
+html:not(.dark) .query-theme-scope .query-config-drawer [class*="bg-white/"] {
+  background: rgba(255, 255, 255, 0.58) !important;
+}
+
+html:not(.dark) .query-theme-scope .query-config-drawer [class*="bg-black/"] {
+  background: rgba(255, 255, 255, 0.74) !important;
+}
+
+html:not(.dark) .query-theme-scope .query-config-drawer [class~="text-purple-400"] {
+  color: #0f766e !important;
+}
+
+html:not(.dark) .query-theme-scope .query-config-drawer [class~="text-amber-400"] {
+  color: #b45309 !important;
+}
+
+html:not(.dark) .query-theme-scope .query-config-drawer button {
+  border-radius: 0.9rem;
+}
+
+html:not(.dark) .query-theme-scope .query-config-drawer button:hover {
+  border-color: rgba(14, 116, 144, 0.3) !important;
+  background-color: rgba(14, 116, 144, 0.08) !important;
+}
+
+html:not(.dark) .query-theme-scope .query-config-drawer [class*="border-primary"] {
+  border-color: rgba(13, 148, 136, 0.42) !important;
+}
+
+html:not(.dark) .query-theme-scope .query-config-drawer [class*="from-primary"] {
+  background-image: linear-gradient(
+    135deg,
+    rgba(20, 184, 166, 0.16),
+    rgba(34, 211, 238, 0.06)
+  ) !important;
+}
+
+html:not(.dark) .query-theme-scope .query-config-drawer [class*="text-primary"] {
+  color: #0f766e !important;
+}
+
+html:not(.dark) .query-theme-scope .query-config-drawer button:hover {
+  border-color: rgba(13, 148, 136, 0.3) !important;
+}
+
+html:not(.dark) .query-theme-scope .query-composer-scope > div {
+  border-color: rgba(13, 148, 136, 0.24) !important;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(34, 211, 238, 0.1), transparent 35%),
+    rgba(255, 255, 255, 0.82) !important;
+  box-shadow: 0 14px 32px rgba(15, 118, 110, 0.1) !important;
+}
+
+html:not(.dark) .query-theme-scope .query-composer-scope [class*="text-white/"] {
+  color: #64748b !important;
+}
+
+html:not(.dark) .query-theme-scope .query-streaming-icon [class*="bg-white"] {
+  background: #0d9488 !important;
+}
+
+html:not(.dark) .query-theme-scope .query-streaming-icon [class*="border-white"] {
+  border-color: rgba(13, 148, 136, 0.55) !important;
+}
+
+html:not(.dark) .query-theme-scope .query-history-drawer {
+  border-color: rgba(13, 148, 136, 0.24) !important;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(34, 211, 238, 0.11), transparent 34%),
+    linear-gradient(150deg, rgba(255, 255, 255, 0.96), rgba(240, 253, 250, 0.9)) !important;
+  box-shadow: 0 25px 60px rgba(15, 23, 42, 0.2) !important;
+}
+
+html:not(.dark) .dashboard-history-scope {
+  border-color: rgba(13, 148, 136, 0.22) !important;
+  background:
+    radial-gradient(circle at 100% 0%, rgba(34, 211, 238, 0.1), transparent 32%),
+    linear-gradient(150deg, rgba(255, 255, 255, 0.96), rgba(240, 253, 250, 0.9)) !important;
+  box-shadow:
+    0 18px 50px rgba(15, 118, 110, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92) !important;
+}
+
+html:not(.dark) .dashboard-history-scope [class*="text-foreground/"] {
+  color: #475569 !important;
+}
+
+html:not(.dark) .dashboard-history-scope [class*="bg-foreground/"] {
+  background: rgba(226, 232, 240, 0.48) !important;
+}
+
+html:not(.dark) .dashboard-history-scope [class*="border-white/"] {
+  border-color: rgba(100, 116, 139, 0.22) !important;
+}
+
+html:not(.dark) .dashboard-history-scope .history-bulk-delete-button {
+  border-color: #991b1b !important;
+  background-color: #b91c1c !important;
+  color: #ffffff !important;
+}
+
+html:not(.dark) .dashboard-history-scope .history-bulk-delete-button:hover {
+  background-color: #991b1b !important;
+}
+
+/* Keep custom hover callouts on the same theme-aware tooltip surface. */
+html:not(.dark) .workspace-icon-tooltip {
+  border-color: var(--tooltip-border) !important;
+  border-radius: 12px !important;
+  background: var(--tooltip-bg) !important;
+  color: var(--tooltip-fg) !important;
+  box-shadow: var(--tooltip-shadow) !important;
+}

@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 
-import DeepSpaceAgentModeMenu from "@/app/dashboard/deepspace/_components/DeepSpaceAgentModeMenu";
+import DeepSpaceAgentModeMenu from "@/app/dashboard/deepspace/_components/composer/DeepSpaceAgentModeMenu";
 import {
   filterEnabledAgentModes,
   type AgentMode,
-} from "@/app/dashboard/deepspace/_lib/agent-mode-api";
+} from "@/app/dashboard/deepspace/_lib/api/agent-mode-api";
 
 const MODES: AgentMode[] = [
   {

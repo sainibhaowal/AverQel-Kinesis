@@ -44,7 +44,7 @@ vi.mock("@/app/components/layout/NotificationCenter", () => ({
     <div data-testid="notification-center" data-compact={String(Boolean(props?.compact))} />
   ),
 }));
-vi.mock("@/app/components/ui/AverQelLogo", () => ({
+vi.mock("@/app/components/ui/brand/AverQelLogo", () => ({
   default: (props: {
     size?: string;
     showWordmark?: boolean;
@@ -60,11 +60,11 @@ vi.mock("@/app/components/ui/AverQelLogo", () => ({
     />
   ),
 }));
-vi.mock("@/app/components/ui/Breadcrumbs", () => ({ default: () => null }));
+vi.mock("@/app/components/ui/navigation/Breadcrumbs", () => ({ default: () => null }));
 vi.mock("@/app/components/dashboard/BetaNoticeBanner", () => ({
   default: () => <div data-testid="beta-notice" />,
 }));
-vi.mock("@/app/components/providers/CodexRuntimeBridge", () => ({ default: () => null }));
+vi.mock("@/app/components/providers/codex/CodexRuntimeBridge", () => ({ default: () => null }));
 
 describe("dashboard provider route layout", () => {
   it("bounds provider settings to the workspace while retaining the beta banner", () => {

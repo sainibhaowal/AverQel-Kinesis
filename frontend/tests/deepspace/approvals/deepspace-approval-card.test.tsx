@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import DeepSpaceApprovalCard from "@/app/dashboard/deepspace/_components/DeepSpaceApprovalCard";
+import DeepSpaceApprovalCard from "@/app/dashboard/deepspace/_components/cards/DeepSpaceApprovalCard";
 import {
   deepSpaceThreadReducer,
   findPendingApprovalPrompt,

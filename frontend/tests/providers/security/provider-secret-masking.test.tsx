@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 
-import ProviderSecretField from "@/app/components/providers/ProviderSecretField";
+import ProviderSecretField from "@/app/components/providers/forms/ProviderSecretField";
 
 describe("provider secret masking", () => {
   it("shows only masked saved secret summaries", () => {

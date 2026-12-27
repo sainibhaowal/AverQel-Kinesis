@@ -4,13 +4,13 @@ import { AuthProvider } from "./context/AuthContext";
 import { ThemeProvider } from "./context/ThemeContext";
 import ToastProvider from "@/app/components/layout/ToastProvider";
 import CursorSweepProvider from "@/app/components/layout/CursorSweepProvider";
-import { PRODUCT_NAME } from "@/lib/brand";
+import { PRODUCT_NAME } from "@/lib/domain/brand";
 import {
   CONTENT_SECURITY_POLICY,
   DEVELOPMENT_CONTENT_SECURITY_POLICY,
 } from "@/lib/content-security-policy";
-import AverQelDialogHost from "@/app/components/ui/AverQelDialogHost";
-import AppTooltipLayer from "@/app/components/ui/AppTooltipLayer";
+import AverQelDialogHost from "@/app/components/ui/overlays/AverQelDialogHost";
+import AppTooltipLayer from "@/app/components/ui/overlays/AppTooltipLayer";
 
 export const metadata: Metadata = {
   title: PRODUCT_NAME,

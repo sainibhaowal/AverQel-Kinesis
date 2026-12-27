@@ -1,4 +1,4 @@
-import type { ReasoningTraceData } from "@/app/dashboard/query/_components/ReasoningTrace";
+import type { ReasoningTraceData } from "@/app/dashboard/query/_components/panels/ReasoningTrace";
 import {
   extractVisualChartCandidate,
   normalizeVisualChartValue,

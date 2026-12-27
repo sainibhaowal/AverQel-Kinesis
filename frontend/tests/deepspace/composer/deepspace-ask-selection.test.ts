@@ -8,7 +8,7 @@ import {
   normalizeSelectionText,
   readAskSelection,
   selectionIsInSurface,
-} from "@/app/dashboard/deepspace/_lib/ask-selection";
+} from "@/app/dashboard/deepspace/_lib/modules/ask-selection";
 
 function fakeSelection({
   text,

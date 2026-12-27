@@ -1,18 +1,19 @@
+import { readExpandedGlobalCss } from "../../helpers/read-global-css";
 import fs from "node:fs";
 import path from "node:path";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import DeepSpaceApprovalCard from "@/app/dashboard/deepspace/_components/DeepSpaceApprovalCard";
-import DeepSpaceMediaArtifacts from "@/app/dashboard/deepspace/_components/DeepSpaceMediaArtifacts";
-import DeepSpaceQuestionCard from "@/app/dashboard/deepspace/_components/DeepSpaceQuestionCard";
-import DeepSpaceSourcesPanel from "@/app/dashboard/deepspace/_components/DeepSpaceSourcesPanel";
+import DeepSpaceApprovalCard from "@/app/dashboard/deepspace/_components/cards/DeepSpaceApprovalCard";
+import DeepSpaceMediaArtifacts from "@/app/dashboard/deepspace/_components/library/DeepSpaceMediaArtifacts";
+import DeepSpaceQuestionCard from "@/app/dashboard/deepspace/_components/cards/DeepSpaceQuestionCard";
+import DeepSpaceSourcesPanel from "@/app/dashboard/deepspace/_components/panels/DeepSpaceSourcesPanel";
 import DeepSpaceThread from "@/app/dashboard/deepspace/_components/DeepSpaceThread";
-import { renderStructuredToolOutput } from "@/app/dashboard/deepspace/_components/ToolRichPayload";
+import { renderStructuredToolOutput } from "@/app/dashboard/deepspace/_components/visuals/ToolRichPayload";
 
 describe("DeepSpace light and dark theme contrast", () => {
   it("paints themed canvas backgrounds on fullscreen workspace surfaces in both light and dark modes", () => {
-    const css = fs.readFileSync(path.resolve(process.cwd(), "app/globals.css"), "utf8");
+    const css = readExpandedGlobalCss();
     const pageClient = fs.readFileSync(
       path.resolve(process.cwd(), "app/dashboard/deepspace/_components/DeepSpacePageClient.tsx"),
       "utf8",
@@ -27,13 +28,16 @@ describe("DeepSpace light and dark theme contrast", () => {
 
   it("uses dark:prose-invert rather than unconditional prose-invert on DeepSpace thread and markdown", () => {
     const threadSource = fs.readFileSync(
-      path.resolve(process.cwd(), "app/dashboard/deepspace/_components/DeepSpaceThread.tsx"),
+      path.resolve(
+        process.cwd(),
+        "app/dashboard/deepspace/_components/thread-view/MessageBubble.tsx",
+      ),
       "utf8",
     );
     const markdownSource = fs.readFileSync(
       path.resolve(
         process.cwd(),
-        "app/dashboard/deepspace/_components/DeepSpaceMarkdownRenderer.tsx",
+        "app/dashboard/deepspace/_components/visuals/DeepSpaceMarkdownRenderer.tsx",
       ),
       "utf8",
     );

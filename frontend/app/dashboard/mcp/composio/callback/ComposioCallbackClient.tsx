@@ -1,11 +1,11 @@
 "use client";
 
-import { AverQelLoader } from "@/app/components/ui/AverQelLoading";
+import { AverQelLoader } from "@/app/components/ui/feedback/AverQelLoading";
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
-import { completeComposioOAuth } from "@/lib/mcp-api";
+import { completeComposioOAuth } from "@/lib/domain/mcp-api";
 
 /**
  * Verifies a Composio redirect and returns the browser to the MCP page.

@@ -1,12 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 
-import DeepSpaceWorkspaceMenu from "@/app/dashboard/deepspace/_components/DeepSpaceWorkspaceMenu";
-import type { Workspace } from "@/app/dashboard/deepspace/_lib/workspace-api";
+import DeepSpaceWorkspaceMenu from "@/app/dashboard/deepspace/_components/composer/DeepSpaceWorkspaceMenu";
+import type { Workspace } from "@/app/dashboard/deepspace/_lib/workspace/workspace-api";
 
 const browseDirectoryMock = vi.hoisted(() => vi.fn());
 
-vi.mock("@/app/dashboard/deepspace/_lib/workspace-api", () => ({
+vi.mock("@/app/dashboard/deepspace/_lib/workspace/workspace-api", () => ({
   browseDirectory: (...args: unknown[]) => browseDirectoryMock(...args),
   createDirectory: vi.fn(),
   listWorktrees: vi.fn().mockResolvedValue([]),

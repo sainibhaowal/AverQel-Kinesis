@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-import AppTooltipLayer from "@/app/components/ui/AppTooltipLayer";
+import AppTooltipLayer from "@/app/components/ui/overlays/AppTooltipLayer";
 
 describe("app tooltip layer", () => {
   it("replaces native title tooltips with the shared accessible tooltip", async () => {

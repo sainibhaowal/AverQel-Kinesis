@@ -6,7 +6,7 @@ const { fetchWithAuth } = vi.hoisted(() => ({ fetchWithAuth: vi.fn() }));
 
 vi.mock("@/lib/api", () => ({ fetchWithAuth }));
 
-import DeepSpaceSlashMenu from "@/app/dashboard/deepspace/_components/DeepSpaceSlashMenu";
+import DeepSpaceSlashMenu from "@/app/dashboard/deepspace/_components/composer/DeepSpaceSlashMenu";
 
 function renderMenu(isOpen: boolean) {
   return render(

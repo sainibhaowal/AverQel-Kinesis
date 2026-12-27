@@ -1,0 +1,481 @@
+/* Shared six-layer loading animation, scoped to the loader component. */
+.averqel-loading-indicator {
+  position: relative;
+  display: inline-block;
+  flex: 0 0 auto;
+  vertical-align: middle;
+  color: currentColor;
+}
+
+.averqel-loading-indicator__wrapper {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background-color: transparent;
+  border: none;
+}
+.averqel-loading-indicator__wrapper .averqel-loading-indicator__box-wrap {
+  display: block;
+  width: 70%;
+  height: 70%;
+  margin: calc((100% - 70%) / 2) calc((100% - 70%) / 2);
+  position: relative;
+  transform: rotate(-45deg);
+}
+.averqel-loading-indicator__wrapper
+  .averqel-loading-indicator__box-wrap
+  .averqel-loading-indicator__box {
+  display: block;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  left: 0;
+  top: 0;
+  background: rgba(135, 0, 0, 0.6);
+  background: linear-gradient(
+    to right,
+    #141562,
+    #486fbc,
+    #eab5a1,
+    #8dd6ff,
+    #4973c9,
+    #d07ca7,
+    #f4915e,
+    #f5919e,
+    #b46f89,
+    #141562,
+    #486fbc
+  );
+  background-position: 0% 50%;
+  background-size: 1000% 1000%;
+  visibility: hidden;
+}
+.averqel-loading-indicator__wrapper
+  .averqel-loading-indicator__box-wrap
+  .averqel-loading-indicator__box.one {
+  animation:
+    averqel-loader-move-gradient 15s infinite,
+    averqel-loader-one-move 3.5s infinite;
+}
+.averqel-loading-indicator__wrapper
+  .averqel-loading-indicator__box-wrap
+  .averqel-loading-indicator__box.two {
+  animation:
+    averqel-loader-move-gradient 15s infinite,
+    averqel-loader-two-move 3.5s 0.15s infinite;
+}
+.averqel-loading-indicator__wrapper
+  .averqel-loading-indicator__box-wrap
+  .averqel-loading-indicator__box.three {
+  animation:
+    averqel-loader-move-gradient 15s infinite,
+    averqel-loader-three-move 3.5s 0.3s infinite;
+}
+.averqel-loading-indicator__wrapper
+  .averqel-loading-indicator__box-wrap
+  .averqel-loading-indicator__box.four {
+  animation:
+    averqel-loader-move-gradient 15s infinite,
+    averqel-loader-four-move 3.5s 0.575s infinite;
+}
+.averqel-loading-indicator__wrapper
+  .averqel-loading-indicator__box-wrap
+  .averqel-loading-indicator__box.five {
+  animation:
+    averqel-loader-move-gradient 15s infinite,
+    averqel-loader-five-move 3.5s 0.725s infinite;
+}
+.averqel-loading-indicator__wrapper
+  .averqel-loading-indicator__box-wrap
+  .averqel-loading-indicator__box.six {
+  animation:
+    averqel-loader-move-gradient 15s infinite,
+    averqel-loader-six-move 3.5s 0.875s infinite;
+}
+
+@keyframes averqel-loader-move-gradient {
+  to {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes averqel-loader-one-move {
+  0% {
+    visibility: visible;
+    clip-path: inset(0% 35% 70% round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  14.2857% {
+    clip-path: inset(0% 35% 70% round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  28.5714% {
+    clip-path: inset(35% round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  42.8571% {
+    clip-path: inset(35% 70% 35% 0 round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  57.1428% {
+    clip-path: inset(35% 70% 35% 0 round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  71.4285% {
+    clip-path: inset(0% 70% 70% 0 round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  85.7142% {
+    clip-path: inset(0% 70% 70% 0 round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  100% {
+    clip-path: inset(0% 35% 70% round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+}
+
+@keyframes averqel-loader-two-move {
+  0% {
+    visibility: visible;
+    clip-path: inset(0% 70% 70% 0 round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  14.2857% {
+    clip-path: inset(0% 70% 70% 0 round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  28.5714% {
+    clip-path: inset(0% 35% 70% round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  42.8571% {
+    clip-path: inset(0% 35% 70% round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  57.1428% {
+    clip-path: inset(35% round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  71.4285% {
+    clip-path: inset(35% 70% 35% 0 round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  85.7142% {
+    clip-path: inset(35% 70% 35% 0 round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  100% {
+    clip-path: inset(0% 70% 70% 0 round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+}
+
+@keyframes averqel-loader-three-move {
+  0% {
+    visibility: visible;
+    clip-path: inset(35% 70% 35% 0 round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  14.2857% {
+    clip-path: inset(35% 70% 35% 0 round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  28.5714% {
+    clip-path: inset(0% 70% 70% 0 round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  42.8571% {
+    clip-path: inset(0% 70% 70% 0 round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  57.1428% {
+    clip-path: inset(0% 35% 70% round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  71.4285% {
+    clip-path: inset(0% 35% 70% round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  85.7142% {
+    clip-path: inset(35% round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  100% {
+    clip-path: inset(35% 70% 35% 0 round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+}
+
+@keyframes averqel-loader-four-move {
+  0% {
+    visibility: visible;
+    clip-path: inset(35% 0% 35% 70% round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  14.2857% {
+    clip-path: inset(35% 0% 35% 70% round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  28.5714% {
+    clip-path: inset(35% round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  42.8571% {
+    clip-path: inset(70% 35% 0% 35% round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  57.1428% {
+    clip-path: inset(70% 35% 0% 35% round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  71.4285% {
+    clip-path: inset(70% 0 0 70% round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  85.7142% {
+    clip-path: inset(70% 0 0 70% round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  100% {
+    clip-path: inset(35% 0% 35% 70% round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+}
+
+@keyframes averqel-loader-five-move {
+  0% {
+    visibility: visible;
+    clip-path: inset(70% 0 0 70% round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  14.2857% {
+    clip-path: inset(70% 0 0 70% round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  28.5714% {
+    clip-path: inset(35% 0% 35% 70% round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  42.8571% {
+    clip-path: inset(35% 0% 35% 70% round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  57.1428% {
+    clip-path: inset(35% round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  71.4285% {
+    clip-path: inset(70% 35% 0% 35% round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  85.7142% {
+    clip-path: inset(70% 35% 0% 35% round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  100% {
+    clip-path: inset(70% 0 0 70% round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+}
+
+@keyframes averqel-loader-six-move {
+  0% {
+    visibility: visible;
+    clip-path: inset(70% 35% 0% 35% round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  14.2857% {
+    clip-path: inset(70% 35% 0% 35% round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  28.5714% {
+    clip-path: inset(70% 0 0 70% round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  42.8571% {
+    clip-path: inset(70% 0 0 70% round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  57.1428% {
+    clip-path: inset(35% 0% 35% 70% round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  71.4285% {
+    clip-path: inset(35% 0% 35% 70% round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  85.7142% {
+    clip-path: inset(35% round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+  100% {
+    clip-path: inset(70% 35% 0% 35% round 5%);
+    animation-timing-function: cubic-bezier(0.86, 0, 0.07, 1);
+  }
+}
+
+.averqel-loading-status {
+  display: flex;
+  width: fit-content;
+  max-width: min(100%, 34rem);
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.65rem 0.95rem;
+  border: 1px solid color-mix(in srgb, currentColor 12%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--background) 84%, white);
+  color: var(--foreground);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.1);
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+.dark .averqel-loading-status {
+  border-color: rgba(148, 163, 184, 0.18);
+  background: color-mix(in srgb, #0f172a 88%, transparent);
+  color: #e2e8f0;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+}
+
+.averqel-loading-screen {
+  display: grid;
+  min-height: 100%;
+  width: 100%;
+  align-content: center;
+  justify-items: center;
+  gap: 0.9rem;
+  padding: 2rem;
+  color: var(--muted-foreground);
+  text-align: center;
+}
+
+.averqel-loading-screen__brand {
+  color: var(--foreground);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+}
+
+.averqel-loading-screen__label {
+  font-size: 0.9rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .averqel-loading-indicator__box {
+    animation: none;
+    visibility: hidden;
+  }
+
+  .averqel-loading-indicator__box.one {
+    visibility: visible;
+    clip-path: inset(35% round 5%);
+  }
+
+  .theme-scifi-wave-overlay {
+    display: none;
+  }
+}
+
+/* Interactive sci-fi wave transition for Light <-> Dark mode switching */
+html[data-theme-transition]::view-transition-old(root),
+html[data-theme-transition]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html[data-theme-transition]::view-transition-old(root) {
+  z-index: 1;
+}
+
+html[data-theme-transition]::view-transition-new(root) {
+  z-index: 2;
+  animation: theme-wave-reveal 680ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes theme-wave-reveal {
+  from {
+    clip-path: circle(0px at var(--theme-wave-x, 50%) var(--theme-wave-y, 50%));
+  }
+  to {
+    clip-path: circle(
+      var(--theme-wave-r, 150vmax) at var(--theme-wave-x, 50%) var(--theme-wave-y, 50%)
+    );
+  }
+}
+
+.theme-scifi-wave-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.theme-scifi-wave-ring {
+  position: fixed;
+  left: var(--theme-wave-x, 50%);
+  top: var(--theme-wave-y, 50%);
+  width: var(--theme-wave-diameter, 150vmax);
+  height: var(--theme-wave-diameter, 150vmax);
+  border-radius: 9999px;
+  transform: translate(-50%, -50%) scale(0);
+  will-change: transform, opacity;
+}
+
+.theme-scifi-wave-ring--primary {
+  border: 2px solid rgba(52, 211, 153, 0.72);
+  background: radial-gradient(
+    circle,
+    transparent 62%,
+    rgba(16, 185, 129, 0.14) 84%,
+    rgba(56, 189, 248, 0.24) 96%,
+    transparent 100%
+  );
+  box-shadow:
+    0 0 28px rgba(16, 185, 129, 0.45),
+    inset 0 0 24px rgba(56, 189, 248, 0.28);
+  animation: theme-scifi-ring-expand 760ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.theme-scifi-wave-ring--secondary {
+  border: 1.5px solid rgba(56, 189, 248, 0.52);
+  box-shadow: 0 0 18px rgba(56, 189, 248, 0.32);
+  animation: theme-scifi-ring-expand 880ms cubic-bezier(0.16, 1, 0.3, 1) 80ms forwards;
+}
+
+.theme-scifi-wave-overlay[data-target-theme="light"] .theme-scifi-wave-ring--primary {
+  border-color: rgba(14, 165, 233, 0.65);
+  background: radial-gradient(
+    circle,
+    transparent 62%,
+    rgba(14, 165, 233, 0.14) 84%,
+    rgba(16, 185, 129, 0.22) 96%,
+    transparent 100%
+  );
+  box-shadow:
+    0 0 28px rgba(14, 165, 233, 0.38),
+    inset 0 0 24px rgba(16, 185, 129, 0.22);
+}
+
+.theme-scifi-wave-overlay[data-target-theme="light"] .theme-scifi-wave-ring--secondary {
+  border-color: rgba(16, 185, 129, 0.48);
+  box-shadow: 0 0 18px rgba(16, 185, 129, 0.28);
+}
+
+@keyframes theme-scifi-ring-expand {
+  0% {
+    transform: translate(-50%, -50%) scale(0);
+    opacity: 0.95;
+  }
+  55% {
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.04);
+    opacity: 0;
+  }
+}

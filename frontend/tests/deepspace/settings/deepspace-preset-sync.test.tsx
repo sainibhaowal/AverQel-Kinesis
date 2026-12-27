@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import DeepSpaceSettingsPage from "@/app/dashboard/settings/deepspace/page";
-import { broadcastDefaultPresetChanged } from "@/app/dashboard/deepspace/_lib/agent-mode-api";
+import { broadcastDefaultPresetChanged } from "@/app/dashboard/deepspace/_lib/api/agent-mode-api";
 
 const fetchWithAuth = vi.hoisted(() => vi.fn());
 

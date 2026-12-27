@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 
-import ProviderLocalRuntimeHelp from "@/app/components/providers/ProviderLocalRuntimeHelp";
+import ProviderLocalRuntimeHelp from "@/app/components/providers/dialogs/ProviderLocalRuntimeHelp";
 
 describe("provider local runtime help", () => {
   it("renders ollama and lm studio setup help", () => {

@@ -1,9 +1,9 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import CodeBlock from "@/app/dashboard/query/_components/CodeBlock";
-import MarkdownRenderer from "@/app/dashboard/query/_components/MarkdownRenderer";
-import TableBlock from "@/app/dashboard/query/_components/TableBlock";
+import CodeBlock from "@/app/dashboard/query/_components/blocks/CodeBlock";
+import MarkdownRenderer from "@/app/dashboard/query/_components/messages/MarkdownRenderer";
+import TableBlock from "@/app/dashboard/query/_components/blocks/TableBlock";
 
 const excelMocks = vi.hoisted(() => ({
   addRows: vi.fn(),

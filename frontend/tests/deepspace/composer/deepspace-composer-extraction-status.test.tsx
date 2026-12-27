@@ -5,7 +5,7 @@ const { fetchWithAuthMock } = vi.hoisted(() => ({ fetchWithAuthMock: vi.fn() }))
 
 vi.mock("@/lib/api", () => ({ fetchWithAuth: (...args: unknown[]) => fetchWithAuthMock(...args) }));
 
-import DeepSpaceComposer from "@/app/dashboard/deepspace/_components/DeepSpaceComposer";
+import DeepSpaceComposer from "@/app/dashboard/deepspace/_components/composer/DeepSpaceComposer";
 
 describe("DeepSpaceComposer file extraction status", () => {
   beforeEach(() => {

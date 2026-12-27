@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
-import StatusHistoryPanel from "@/app/dashboard/query/_components/StatusHistoryPanel";
+import StatusHistoryPanel from "@/app/dashboard/query/_components/panels/StatusHistoryPanel";
 import type { QueryStatusEntry } from "@/app/dashboard/query/_lib/stream-protocol";
 
 const completedEntries: QueryStatusEntry[] = [

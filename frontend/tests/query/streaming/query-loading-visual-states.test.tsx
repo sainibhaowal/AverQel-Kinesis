@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 
-import StreamingTypingIndicator from "@/app/dashboard/query/_components/StreamingTypingIndicator";
+import StreamingTypingIndicator from "@/app/dashboard/query/_components/messages/StreamingTypingIndicator";
 
 describe("query loading visual states", () => {
   it("renders searching, grounding, and answering states with helper text", () => {

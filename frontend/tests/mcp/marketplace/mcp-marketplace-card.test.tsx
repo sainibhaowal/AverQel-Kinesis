@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import MCPMarketplaceCard, {
   resolveTrustedLogoPath,
-} from "@/app/dashboard/mcp/_components/MCPMarketplaceCard";
+} from "@/app/dashboard/mcp/_components/cards/MCPMarketplaceCard";
 import { marketplaceEntry } from "@/tests/support/mcp-test-fixtures";
 
 describe("MCPMarketplaceCard", () => {

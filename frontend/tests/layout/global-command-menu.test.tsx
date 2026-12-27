@@ -51,7 +51,7 @@ vi.mock("@/lib/api/connectors", () => ({
   ]),
 }));
 
-vi.mock("@/lib/providers-api", () => ({
+vi.mock("@/lib/domain/providers-api", () => ({
   listProviders: vi.fn(async () => [
     {
       id: "prov-1",
@@ -62,7 +62,7 @@ vi.mock("@/lib/providers-api", () => ({
   ]),
 }));
 
-vi.mock("@/lib/mcp-api", () => ({
+vi.mock("@/lib/domain/mcp-api", () => ({
   listMCPServers: vi.fn(async () => [
     { id: "mcp-1", name: "Gmail MCP", transport: "stdio", provider_slug: "gmail" },
   ]),

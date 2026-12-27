@@ -9,7 +9,7 @@ const listProviderModelsMock = vi.fn();
 const refreshProviderModelsMock = vi.fn();
 const listAssignmentsMock = vi.fn();
 
-vi.mock("@/lib/providers-api", () => ({
+vi.mock("@/lib/domain/providers-api", () => ({
   listProviders: (...args: unknown[]) => listProvidersMock(...args),
   listProviderModels: (...args: unknown[]) => listProviderModelsMock(...args),
   listAssignments: (...args: unknown[]) => listAssignmentsMock(...args),
@@ -29,7 +29,7 @@ vi.mock("@/app/dashboard/deepspace/_hooks/useDeepSpaceStream", () => ({
   useDeepSpaceStream: () => ({ start: vi.fn(), cancel: vi.fn() }),
 }));
 
-vi.mock("@/app/dashboard/deepspace/_components/DeepSpaceComposer", () => ({
+vi.mock("@/app/dashboard/deepspace/_components/composer/DeepSpaceComposer", () => ({
   default: ({
     modelName,
     contextLimit,
@@ -65,7 +65,7 @@ vi.mock("@/app/dashboard/deepspace/_components/DeepSpaceThread", () => ({
 }));
 
 vi.mock("@/app/components/dashboard/ChatSidebar", () => ({ default: () => null }));
-vi.mock("@/app/dashboard/deepspace/_components/DeepSpaceScrollTracker", () => ({
+vi.mock("@/app/dashboard/deepspace/_components/workspace/DeepSpaceScrollTracker", () => ({
   default: () => null,
 }));
 

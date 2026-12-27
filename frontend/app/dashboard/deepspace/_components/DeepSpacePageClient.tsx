@@ -1,6 +1,6 @@
 "use client";
 
-import { AverQelLoader } from "@/app/components/ui/AverQelLoading";
+import { AverQelLoader } from "@/app/components/ui/feedback/AverQelLoading";
 
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -32,20 +32,20 @@ import {
 import { createPortal } from "react-dom";
 import { fetchWithAuth } from "@/lib/api";
 import type { Transition } from "framer-motion";
-import type { StructuredBlock } from "../_lib/deepspace-stream";
+import type { StructuredBlock } from "../_lib/streaming/deepspace-stream";
 
-import BtwSidePanel from "@/app/components/ui/BtwSidePanel";
-import { BTW_DEEPSPACE_EVENT } from "../_lib/ask-selection";
+import BtwSidePanel from "@/app/components/ui/navigation/BtwSidePanel";
+import { BTW_DEEPSPACE_EVENT } from "../_lib/modules/ask-selection";
 import DeepSpaceChatClient from "./DeepSpaceChatClient";
-import DeepSpaceSelectionTooltip from "./DeepSpaceSelectionTooltip";
+import DeepSpaceSelectionTooltip from "./composer/DeepSpaceSelectionTooltip";
 import type {
   DeepSpaceAgentNotePreview,
   DeepSpaceEditorHandle,
   DeepSpaceEditorProps,
-} from "./DeepSpaceEditor";
-import MemoryPanel from "./MemoryPanel";
-import DeepSpaceLibraryDrawer from "./DeepSpaceLibraryDrawer";
-import DeepSpaceSchedulesPanel from "./DeepSpaceSchedulesPanel";
+} from "./workspace/DeepSpaceEditor";
+import MemoryPanel from "./panels/MemoryPanel";
+import DeepSpaceLibraryDrawer from "./library/DeepSpaceLibraryDrawer";
+import DeepSpaceSchedulesPanel from "./panels/DeepSpaceSchedulesPanel";
 
 type DeferredEditorProps = DeepSpaceEditorProps & {
   forwardedRef?: ForwardedRef<DeepSpaceEditorHandle>;
@@ -56,7 +56,7 @@ type DeferredEditorProps = DeepSpaceEditorProps & {
 // the imperative editor handle through to the real editor after it loads.
 const DeferredDeepSpaceEditor = dynamic<DeferredEditorProps>(
   () =>
-    import("./DeepSpaceEditor").then(
+    import("./workspace/DeepSpaceEditor").then(
       ({ default: Editor }) =>
         function DeferredEditor({ forwardedRef, ...props }: DeferredEditorProps) {
           return <Editor {...props} ref={forwardedRef} />;

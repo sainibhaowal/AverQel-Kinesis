@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { WorkflowsTab } from "@/app/dashboard/deepspace/_components/DeepSpaceSidePanel";
-import DeepSpaceWorkflowEditor from "@/app/dashboard/deepspace/_components/DeepSpaceWorkflowEditor";
+import { WorkflowsTab } from "@/app/dashboard/deepspace/_components/panels/DeepSpaceSidePanel";
+import DeepSpaceWorkflowEditor from "@/app/dashboard/deepspace/_components/workspace/DeepSpaceWorkflowEditor";
 
 const fetchWithAuthMock = vi.fn();
 const realtimeHandler = { current: null as null | ((event: unknown) => void) };
@@ -13,7 +13,7 @@ vi.mock("@/lib/api", () => ({
   resolveApiUrl: (endpoint: string) => endpoint,
 }));
 
-vi.mock("@/lib/realtime", () => ({
+vi.mock("@/lib/domain/realtime", () => ({
   useRealtimeEvents: (handler: (event: unknown) => void, resources: string[]) => {
     if (resources.length === 1 && resources[0] === "workflow-runs") {
       realtimeHandler.current = handler;

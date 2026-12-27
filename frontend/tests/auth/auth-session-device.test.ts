@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { getAuthSessionDevice } from "@/lib/auth-session-device";
+import { getAuthSessionDevice } from "@/lib/auth/auth-session-device";
 
 describe("auth session device metadata", () => {
   beforeEach(() => localStorage.clear());

@@ -7,8 +7,8 @@ import {
   SlotPanel,
   SlotTabs,
   useModuleRegistry,
-} from "@/app/dashboard/deepspace/_lib/module-registry";
-import type { ModuleManifest } from "@/app/dashboard/deepspace/_lib/module-registry";
+} from "@/app/dashboard/deepspace/_lib/modules/module-registry";
+import type { ModuleManifest } from "@/app/dashboard/deepspace/_lib/modules/module-registry";
 
 function AlphaPanel({ context }: { context?: { conversationId: string | null } }) {
   return <p>alpha panel for {context?.conversationId ?? "none"}</p>;

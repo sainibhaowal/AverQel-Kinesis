@@ -13,7 +13,7 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => search,
 }));
 
-vi.mock("@/lib/mcp-api", () => ({ completeComposioOAuth }));
+vi.mock("@/lib/domain/mcp-api", () => ({ completeComposioOAuth }));
 
 import ComposioCallbackClient from "@/app/dashboard/mcp/composio/callback/ComposioCallbackClient";
 

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 
-import QueryAgentTimeline from "@/app/dashboard/query/_components/QueryAgentTimeline";
+import QueryAgentTimeline from "@/app/dashboard/query/_components/panels/QueryAgentTimeline";
 import type { QueryAgentEvent } from "@/app/dashboard/query/_lib/stream-protocol";
 
 const events: QueryAgentEvent[] = [

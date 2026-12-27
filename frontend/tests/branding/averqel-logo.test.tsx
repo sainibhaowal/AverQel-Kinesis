@@ -1,11 +1,12 @@
+import { readExpandedGlobalCss } from "../helpers/read-global-css";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { render } from "@testing-library/react";
 import { expect, it } from "vitest";
 
-import AverQelLogo from "@/app/components/ui/AverQelLogo";
+import AverQelLogo from "@/app/components/ui/brand/AverQelLogo";
 
-const globalStyles = readFileSync(resolve(process.cwd(), "app/globals.css"), "utf8");
+const globalStyles = readExpandedGlobalCss();
 
 it("keeps the nav icon and wordmark as a close, vertically aligned lockup", () => {
   render(<AverQelLogo size="nav" />);

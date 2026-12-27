@@ -2,15 +2,15 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import DeepSpaceSidePanel from "@/app/dashboard/deepspace/_components/DeepSpaceSidePanel";
+import DeepSpaceSidePanel from "@/app/dashboard/deepspace/_components/panels/DeepSpaceSidePanel";
 import DeepSpaceThread from "@/app/dashboard/deepspace/_components/DeepSpaceThread";
 import {
   deepSpaceThreadReducer,
   initialDeepSpaceThreadState,
 } from "@/app/dashboard/deepspace/_lib/deepspace-thread";
-import type { DeepSpaceMessage } from "@/app/dashboard/deepspace/_lib/deepspace-stream";
-import { BUILTIN_PANEL_MODULES } from "@/app/dashboard/deepspace/_lib/builtin-modules";
-import { ModuleRegistryProvider } from "@/app/dashboard/deepspace/_lib/module-registry";
+import type { DeepSpaceMessage } from "@/app/dashboard/deepspace/_lib/streaming/deepspace-stream";
+import { BUILTIN_PANEL_MODULES } from "@/app/dashboard/deepspace/_lib/modules/builtin-modules";
+import { ModuleRegistryProvider } from "@/app/dashboard/deepspace/_lib/modules/module-registry";
 
 const fetchWithAuthMock = vi.fn();
 

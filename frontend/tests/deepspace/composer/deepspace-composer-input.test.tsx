@@ -7,9 +7,9 @@ const voiceApi = vi.hoisted(() => ({
   transcribeVoiceAudio: vi.fn(),
 }));
 
-vi.mock("@/app/dashboard/deepspace/_lib/voice-api", () => voiceApi);
+vi.mock("@/app/dashboard/deepspace/_lib/api/voice-api", () => voiceApi);
 
-import DeepSpaceComposer from "@/app/dashboard/deepspace/_components/DeepSpaceComposer";
+import DeepSpaceComposer from "@/app/dashboard/deepspace/_components/composer/DeepSpaceComposer";
 
 function StatefulComposer({
   promptHistory,

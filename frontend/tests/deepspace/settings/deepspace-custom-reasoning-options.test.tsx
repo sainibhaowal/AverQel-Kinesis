@@ -1,14 +1,14 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import DeepSpaceComposer from "@/app/dashboard/deepspace/_components/DeepSpaceComposer";
+import DeepSpaceComposer from "@/app/dashboard/deepspace/_components/composer/DeepSpaceComposer";
 import {
   formatReasoningEffortLabel,
   isValidReasoningEffort,
   normalizeReasoningEffortForModel,
   reasoningOptionsForModel,
   shouldRefreshModelMetadata,
-} from "@/app/dashboard/deepspace/_lib/reasoning-options";
+} from "@/app/dashboard/deepspace/_lib/streaming/reasoning-options";
 
 function openReasoningMenu(model: {
   supportsReasoning?: boolean;

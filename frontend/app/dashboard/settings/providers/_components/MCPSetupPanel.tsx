@@ -1,6 +1,6 @@
 "use client";
 
-import { AverQelLoader } from "@/app/components/ui/AverQelLoading";
+import { AverQelLoader } from "@/app/components/ui/feedback/AverQelLoading";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -34,9 +34,9 @@ import {
   createCustomMCPServer,
   toggleMCPServer,
   type MCPConnection,
-} from "@/lib/mcp-api";
-import { MCPLogo } from "@/app/dashboard/mcp/_components/MCPMarketplaceCard";
-import MCPToggleSwitch from "@/app/dashboard/mcp/_components/MCPToggleSwitch";
+} from "@/lib/domain/mcp-api";
+import { MCPLogo } from "@/app/dashboard/mcp/_components/cards/MCPMarketplaceCard";
+import MCPToggleSwitch from "@/app/dashboard/mcp/_components/controls/MCPToggleSwitch";
 import ComposioLogo from "@/app/components/icons/ComposioLogo";
 
 interface MCPSetupPanelProps {

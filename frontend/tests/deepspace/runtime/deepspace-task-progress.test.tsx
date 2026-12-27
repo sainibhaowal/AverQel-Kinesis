@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 import DeepSpaceThinkingPanel from "@/app/dashboard/deepspace/_components/DeepSpaceThinkingPanel";
-import DeepSpaceTaskPlanDrawer from "@/app/dashboard/deepspace/_components/DeepSpaceTaskPlanDrawer";
+import DeepSpaceTaskPlanDrawer from "@/app/dashboard/deepspace/_components/panels/DeepSpaceTaskPlanDrawer";
 
 describe("DeepSpace verified task progress", () => {
   it("keeps the active task and its running indicator visible when collapsed", () => {

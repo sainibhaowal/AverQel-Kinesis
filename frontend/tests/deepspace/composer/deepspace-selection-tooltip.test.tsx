@@ -1,8 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import DeepSpaceSelectionTooltip from "@/app/dashboard/deepspace/_components/DeepSpaceSelectionTooltip";
-import { ASK_DEEPSPACE_EVENT } from "@/app/dashboard/deepspace/_lib/ask-selection";
+import DeepSpaceSelectionTooltip from "@/app/dashboard/deepspace/_components/composer/DeepSpaceSelectionTooltip";
+import { ASK_DEEPSPACE_EVENT } from "@/app/dashboard/deepspace/_lib/modules/ask-selection";
 
 function makeSurface(text: string) {
   const surface = document.createElement("div");

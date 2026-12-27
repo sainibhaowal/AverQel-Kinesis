@@ -1,10 +1,10 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import RichMessageRenderer from "@/app/dashboard/query/_components/RichMessageRenderer";
-import TableFullscreenWrapper from "@/app/dashboard/query/_components/TableFullscreenWrapper";
-import UserMessage from "@/app/dashboard/query/_components/UserMessage";
-import PastedTextChip from "@/app/dashboard/query/_components/PastedTextChip";
+import RichMessageRenderer from "@/app/dashboard/query/_components/messages/RichMessageRenderer";
+import TableFullscreenWrapper from "@/app/dashboard/query/_components/blocks/TableFullscreenWrapper";
+import UserMessage from "@/app/dashboard/query/_components/messages/UserMessage";
+import PastedTextChip from "@/app/dashboard/query/_components/composer/PastedTextChip";
 import type { QueryThreadMessage } from "@/app/dashboard/query/_lib/stream-protocol";
 
 function makeAssistantMessage(overrides: Partial<QueryThreadMessage> = {}): QueryThreadMessage {

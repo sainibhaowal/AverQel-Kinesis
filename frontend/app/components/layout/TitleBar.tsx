@@ -3,9 +3,9 @@
 import Image from "next/image";
 import React, { useEffect, useState, useSyncExternalStore } from "react";
 import { X, Minus, Square, Copy } from "lucide-react";
-import { APP_VERSION } from "@/lib/release";
-import { PRODUCT_SHORT_NAME } from "@/lib/brand";
-import AverQelWordmark from "@/app/components/ui/AverQelWordmark";
+import { APP_VERSION } from "@/lib/domain/release";
+import { PRODUCT_SHORT_NAME } from "@/lib/domain/brand";
+import AverQelWordmark from "@/app/components/ui/brand/AverQelWordmark";
 
 export default function TitleBar() {
   const isElectron = useSyncExternalStore(

@@ -3,10 +3,10 @@ import { vi } from "vitest";
 
 import DeepSpaceMarkdownRenderer, {
   ensureDarkMermaidNodeContrast,
-} from "@/app/dashboard/deepspace/_components/DeepSpaceMarkdownRenderer";
-import DeepSpaceRichContent from "@/app/dashboard/deepspace/_components/DeepSpaceRichContent";
+} from "@/app/dashboard/deepspace/_components/visuals/DeepSpaceMarkdownRenderer";
+import DeepSpaceRichContent from "@/app/dashboard/deepspace/_components/visuals/DeepSpaceRichContent";
 import { ThemeProvider } from "@/app/context/ThemeContext";
-import type { StructuredBlock } from "@/app/dashboard/deepspace/_lib/deepspace-stream";
+import type { StructuredBlock } from "@/app/dashboard/deepspace/_lib/streaming/deepspace-stream";
 
 describe("DeepSpace markdown streaming", () => {
   it("renders headings and emphasis before the response finishes", () => {

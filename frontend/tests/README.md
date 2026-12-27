@@ -13,7 +13,7 @@ than adding files at this root.
 | `branding/`      | AverQel and DeepSpace brand assets and notices                                     |
 | `dashboard/`     | Dashboard layout, chat, feedback, status, and observability                        |
 | `deepspace/`     | DeepSpace agents, composer, conversation, runtime, streaming, tools, and workspace |
-| `documentation/` | Documentation navigation, MCP guidance, and DeepSpace manual rendering             |
+| `documentation/` | Hosted documentation redirect and legacy route compatibility                       |
 | `documents/`     | Document organization and preview                                                  |
 | `integrations/`  | API URL handling, Composio, and export integrations                                |
 | `mcp/`           | MCP connections, pages, providers, marketplace, and permissions                    |

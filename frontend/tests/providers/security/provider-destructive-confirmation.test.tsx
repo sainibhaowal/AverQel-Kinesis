@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { vi } from "vitest";
 
-import ProviderDeleteDialog from "@/app/components/providers/ProviderDeleteDialog";
+import ProviderDeleteDialog from "@/app/components/providers/dialogs/ProviderDeleteDialog";
 
 describe("provider destructive confirmation", () => {
   it("requires the confirmation dialog before destructive actions can run", () => {

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import DeepSpaceScrollTracker from "@/app/dashboard/query/_components/DeepSpaceScrollTracker";
+import DeepSpaceScrollTracker from "@/app/dashboard/query/_components/composer/DeepSpaceScrollTracker";
 import type { QueryThreadMessage } from "@/app/dashboard/query/_lib/stream-protocol";
 
 describe("deepspace scroll tracker", () => {

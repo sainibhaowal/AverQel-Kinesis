@@ -4,7 +4,7 @@ import {
   libraryFileKind,
   libraryKindSupportsEditor,
   libraryKindSupportsPreview,
-} from "@/app/dashboard/deepspace/_components/DeepSpaceLibraryFormats";
+} from "@/app/dashboard/deepspace/_components/library/DeepSpaceLibraryFormats";
 
 describe("DeepSpace Library format detection", () => {
   it("selects the dedicated renderer for supported file families", () => {

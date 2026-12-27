@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 
-import ChartBlock from "@/app/dashboard/query/_components/ChartBlock";
+import ChartBlock from "@/app/dashboard/query/_components/blocks/ChartBlock";
 
 describe("chart tooltip", () => {
   it("uses readable rounded-rectangle controls for the chat chart toolbar", () => {

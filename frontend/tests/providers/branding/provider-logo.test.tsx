@@ -3,11 +3,11 @@ import { resolve } from "node:path";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import ProviderDropdown from "@/app/components/providers/ProviderDropdown";
+import ProviderDropdown from "@/app/components/providers/display/ProviderDropdown";
 import ProviderLogo, {
   getProviderLogoDefinition,
   providerLogoRegistry,
-} from "@/app/components/providers/ProviderLogo";
+} from "@/app/components/providers/display/ProviderLogo";
 
 const supportedProviderTypes = [
   "openai",

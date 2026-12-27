@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 
-import MarkdownRenderer from "@/app/dashboard/query/_components/MarkdownRenderer";
-import { InlineMarkdown } from "@/app/dashboard/query/_components/InlineMarkdown";
+import MarkdownRenderer from "@/app/dashboard/query/_components/messages/MarkdownRenderer";
+import { InlineMarkdown } from "@/app/dashboard/query/_components/messages/InlineMarkdown";
 
 describe("markdown streaming mode", () => {
   it("rerenders streaming markdown directly from the live message content", () => {

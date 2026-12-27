@@ -2,10 +2,10 @@ import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { vi } from "vitest";
 import mermaid from "mermaid";
 
-import StructuredBlockRenderer from "@/app/dashboard/query/_components/StructuredBlockRenderer";
-import CodeBlock from "@/app/dashboard/query/_components/CodeBlock";
-import DiagramBlock from "@/app/dashboard/query/_components/DiagramBlock";
-import MarkdownRenderer from "@/app/dashboard/query/_components/MarkdownRenderer";
+import StructuredBlockRenderer from "@/app/dashboard/query/_components/blocks/StructuredBlockRenderer";
+import CodeBlock from "@/app/dashboard/query/_components/blocks/CodeBlock";
+import DiagramBlock from "@/app/dashboard/query/_components/blocks/DiagramBlock";
+import MarkdownRenderer from "@/app/dashboard/query/_components/messages/MarkdownRenderer";
 import {
   inferVisualFenceKind,
   normalizePersistedRichContent,

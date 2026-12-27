@@ -4,9 +4,9 @@ import { describe, expect, it } from "vitest";
 import {
   parseSharedWidgetPayload,
   SharedRichWidgetCard,
-} from "@/app/components/ui/RichWidgetCards";
-import DeepSpaceMarkdownRenderer from "@/app/dashboard/deepspace/_components/DeepSpaceMarkdownRenderer";
-import MarkdownRenderer from "@/app/dashboard/query/_components/MarkdownRenderer";
+} from "@/app/components/ui/data-display/RichWidgetCards";
+import DeepSpaceMarkdownRenderer from "@/app/dashboard/deepspace/_components/visuals/DeepSpaceMarkdownRenderer";
+import MarkdownRenderer from "@/app/dashboard/query/_components/messages/MarkdownRenderer";
 
 const SAMPLE_PAYLOADS: Array<{ kind: string; testId: string; json: Record<string, unknown> }> = [
   {
@@ -98,7 +98,7 @@ const SAMPLE_PAYLOADS: Array<{ kind: string; testId: string; json: Record<string
     json: {
       card_type: "raised-button",
       label: "Open Docs",
-      href: "https://averqel.com/docs",
+      href: "https://kinesis.averqel.com/docs",
     },
   },
 ];

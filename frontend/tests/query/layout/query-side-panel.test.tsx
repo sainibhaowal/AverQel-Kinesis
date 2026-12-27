@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import QuerySidePanel from "@/app/dashboard/query/_components/QuerySidePanel";
+import QuerySidePanel from "@/app/dashboard/query/_components/panels/QuerySidePanel";
 import type { QueryThreadMessage } from "@/app/dashboard/query/_lib/stream-protocol";
 
 function makeAssistantMessage(id: string, traceId: string, filename: string): QueryThreadMessage {
