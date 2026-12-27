@@ -16,6 +16,7 @@ def workflow(name):
 
 def test_pull_request_ci_aggregates_all_required_jobs():
     ci = workflow("ci.yml")
+    assert set(ci["on"]) == {"pull_request"}
     assert ci["on"]["pull_request"]["branches"] == ["main"]
     assert ci["permissions"] == {"contents": "read"}
     jobs = ci["jobs"]
@@ -49,8 +50,7 @@ def test_ci_skips_full_jobs_for_release_please_events():
 def test_official_release_please_basic_workflow():
     release = workflow("release-please.yml")
     assert release["name"] == "release-please"
-    assert release["on"]["push"]["branches"] == ["main"]
-    assert set(release["on"]) == {"push"}
+    assert set(release["on"]) == {"workflow_dispatch"}
     assert release["permissions"] == {
         "contents": "write",
         "issues": "write",
