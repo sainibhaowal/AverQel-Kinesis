@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-import DeepSpaceComposer from "@/app/dashboard/deepspace/_components/DeepSpaceComposer";
+import DeepSpaceComposer from "@/app/dashboard/deepspace/_components/composer/DeepSpaceComposer";
 
 /**
  * The composer's clipboard button reads what the system clipboard holds:

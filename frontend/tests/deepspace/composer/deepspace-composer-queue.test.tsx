@@ -2,7 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { describe, expect, it, vi } from "vitest";
 
-import DeepSpaceComposer from "@/app/dashboard/deepspace/_components/DeepSpaceComposer";
+import DeepSpaceComposer from "@/app/dashboard/deepspace/_components/composer/DeepSpaceComposer";
 
 describe("DeepSpaceComposer active-turn controls", () => {
   it("grows the message field up to five rows, then scrolls longer drafts inside it", () => {

@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-import { DeepSpaceSkillReference } from "@/app/dashboard/deepspace/_components/DeepSpaceSkillReference";
+import { DeepSpaceSkillReference } from "@/app/dashboard/deepspace/_components/composer/DeepSpaceSkillReference";
 
 const fetchWithAuth = vi.hoisted(() => vi.fn());
 

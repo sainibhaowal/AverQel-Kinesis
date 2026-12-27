@@ -8,7 +8,7 @@ import {
   exportTableCsv,
   exportTableExcel,
   tableToTsv,
-} from "@/lib/table-export";
+} from "@/lib/export/table-export";
 
 interface TableActionsProps {
   rows: string[][];

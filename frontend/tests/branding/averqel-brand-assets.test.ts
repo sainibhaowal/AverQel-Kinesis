@@ -1,3 +1,4 @@
+import { readExpandedGlobalCss } from "../helpers/read-global-css";
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, it } from "vitest";
@@ -7,7 +8,7 @@ const publicRoot = resolve(process.cwd(), "public");
 it("keeps the AntiAtom mark as the shared icon asset", () => {
   const icon = readFileSync(resolve(publicRoot, "brand/AntiAtom_Icon.svg"), "utf8");
   const logoComponent = readFileSync(
-    resolve(process.cwd(), "app/components/ui/AverQelLogo.tsx"),
+    resolve(process.cwd(), "app/components/ui/brand/AverQelLogo.tsx"),
     "utf8",
   );
   const layout = readFileSync(resolve(process.cwd(), "app/layout.tsx"), "utf8");
@@ -21,35 +22,35 @@ it("keeps the AntiAtom mark as the shared icon asset", () => {
 
 it("keeps AverQel above the Kinesis word throughout shared brand components", () => {
   const wordmark = readFileSync(
-    resolve(process.cwd(), "app/components/ui/AverQelWordmark.tsx"),
+    resolve(process.cwd(), "app/components/ui/brand/AverQelWordmark.tsx"),
     "utf8",
   );
   const logoComponent = readFileSync(
-    resolve(process.cwd(), "app/components/ui/AverQelLogo.tsx"),
+    resolve(process.cwd(), "app/components/ui/brand/AverQelLogo.tsx"),
     "utf8",
   );
   const titleBar = readFileSync(
     resolve(process.cwd(), "app/components/layout/TitleBar.tsx"),
     "utf8",
   );
-  const docsShell = readFileSync(
-    resolve(process.cwd(), "app/documentation/_components/DocsShell.tsx"),
+  const docsRedirect = readFileSync(
+    resolve(process.cwd(), "app/documentation/_components/DocumentationRedirect.tsx"),
     "utf8",
   );
   const deepSpaceMark = readFileSync(
-    resolve(process.cwd(), "app/components/ui/DeepSpaceMark.tsx"),
+    resolve(process.cwd(), "app/components/ui/brand/DeepSpaceMark.tsx"),
     "utf8",
   );
   const dashboardLayout = readFileSync(resolve(process.cwd(), "app/dashboard/layout.tsx"), "utf8");
   const exactBrand = readFileSync(
-    resolve(process.cwd(), "app/components/ui/AverQelExactBrand.tsx"),
+    resolve(process.cwd(), "app/components/ui/brand/AverQelExactBrand.tsx"),
     "utf8",
   );
   const qelConnectMark = readFileSync(
-    resolve(process.cwd(), "app/components/ui/QelConnectMark.tsx"),
+    resolve(process.cwd(), "app/components/ui/brand/QelConnectMark.tsx"),
     "utf8",
   );
-  const globalStyles = readFileSync(resolve(process.cwd(), "app/globals.css"), "utf8");
+  const globalStyles = readExpandedGlobalCss();
 
   expect(wordmark).toContain("aria-label={PRODUCT_NAME}");
   expect(wordmark).toContain('className="kinesis-rgb-wordmark"');
@@ -59,10 +60,12 @@ it("keeps AverQel above the Kinesis word throughout shared brand components", ()
   expect(logoComponent).toContain("data-brand-lockup");
   expect(logoComponent).toContain("markWidth: 104");
   expect(logoComponent).toContain('gap: "0rem"');
-  expect(titleBar).toContain('import AverQelWordmark from "@/app/components/ui/AverQelWordmark"');
+  expect(titleBar).toContain(
+    'import AverQelWordmark from "@/app/components/ui/brand/AverQelWordmark"',
+  );
   expect(titleBar).toContain('<AverQelWordmark size="footer" />');
-  expect(docsShell).toContain('import AverQelLogo from "../../components/ui/AverQelLogo"');
-  expect(docsShell).not.toContain("AverQel OS");
+  expect(docsRedirect).toContain("Documentation moved");
+  expect(docsRedirect).not.toContain("AverQel OS");
   expect(deepSpaceMark).toContain(
     'source = "/DeepSpace Logo/DeepSpace_Logo_Only_NoBlack_Exact.svg"',
   );
@@ -109,10 +112,10 @@ it("keeps the Qel Connect mark on the supplied telemetry parabola asset", () => 
     "utf8",
   );
   const markComponent = readFileSync(
-    resolve(process.cwd(), "app/components/ui/QelConnectMark.tsx"),
+    resolve(process.cwd(), "app/components/ui/brand/QelConnectMark.tsx"),
     "utf8",
   );
-  const brand = readFileSync(resolve(process.cwd(), "lib/brand.ts"), "utf8");
+  const brand = readFileSync(resolve(process.cwd(), "lib/domain/brand.ts"), "utf8");
 
   expect(mark).toContain("<svg");
   expect(brand).toContain(

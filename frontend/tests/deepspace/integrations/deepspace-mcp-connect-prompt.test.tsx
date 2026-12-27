@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import DeepSpaceQuestionCard, {
   type MCPConnectionPromptOption,
-} from "@/app/dashboard/deepspace/_components/DeepSpaceQuestionCard";
+} from "@/app/dashboard/deepspace/_components/cards/DeepSpaceQuestionCard";
 
 const option: MCPConnectionPromptOption = {
   entry_id: "entry-local-filesystem",

@@ -3,7 +3,7 @@ import {
   readBoundedResponseBytes,
   stageNativeFileForDrag,
   type NativeFileDragApi,
-} from "@/app/dashboard/deepspace/_lib/native-file-drag";
+} from "@/app/dashboard/deepspace/_lib/workspace/native-file-drag";
 
 function responseWithBytes(
   bytes: Uint8Array,

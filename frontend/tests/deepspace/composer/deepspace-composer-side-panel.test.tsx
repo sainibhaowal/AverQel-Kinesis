@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 
-import DeepSpaceComposer from "@/app/dashboard/deepspace/_components/DeepSpaceComposer";
+import DeepSpaceComposer from "@/app/dashboard/deepspace/_components/composer/DeepSpaceComposer";
 
 /**
  * The composer's workspace-panel toggle opens the panel that shows the

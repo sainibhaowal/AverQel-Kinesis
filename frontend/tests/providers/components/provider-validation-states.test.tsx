@@ -1,12 +1,12 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 
-import ProviderForm from "@/app/components/providers/ProviderForm";
-import type { ProviderCatalogEntry } from "@/lib/providers-api";
-import { previewProviderModels } from "@/lib/providers-api";
+import ProviderForm from "@/app/components/providers/forms/ProviderForm";
+import type { ProviderCatalogEntry } from "@/lib/domain/providers-api";
+import { previewProviderModels } from "@/lib/domain/providers-api";
 
-vi.mock("@/lib/providers-api", async () => {
-  const actual = await vi.importActual("@/lib/providers-api");
+vi.mock("@/lib/domain/providers-api", async () => {
+  const actual = await vi.importActual("@/lib/domain/providers-api");
   return {
     ...actual,
     previewProviderModels: vi.fn().mockResolvedValue([]),

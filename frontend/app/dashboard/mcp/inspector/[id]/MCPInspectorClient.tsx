@@ -1,6 +1,6 @@
 "use client";
 
-import { AverQelLoader } from "@/app/components/ui/AverQelLoading";
+import { AverQelLoader } from "@/app/components/ui/feedback/AverQelLoading";
 
 import { useCallback, useEffect, useState } from "react";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
@@ -20,13 +20,13 @@ import {
   type MCPInspector as MCPInspectorData,
   type MCPMarketplaceEntry,
   type MCPTool,
-} from "@/lib/mcp-api";
-import { useRealtimeEvents } from "@/lib/realtime";
-import { averqelConfirm } from "@/app/components/ui/AverQelDialogHost";
+} from "@/lib/domain/mcp-api";
+import { useRealtimeEvents } from "@/lib/domain/realtime";
+import { averqelConfirm } from "@/app/components/ui/overlays/AverQelDialogHost";
 
-import MCPConnectionPolicyPanel from "../../_components/MCPConnectionPolicyPanel";
-import MCPHealthStatus from "../../_components/MCPHealthStatus";
-import MCPToolPermissionTable from "../../_components/MCPToolPermissionTable";
+import MCPConnectionPolicyPanel from "../../_components/controls/MCPConnectionPolicyPanel";
+import MCPHealthStatus from "../../_components/cards/MCPHealthStatus";
+import MCPToolPermissionTable from "../../_components/controls/MCPToolPermissionTable";
 
 export default function MCPInspectorClient() {
   const routeParams = useParams();

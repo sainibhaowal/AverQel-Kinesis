@@ -10,7 +10,7 @@ vi.mock("@/lib/api", () => ({
   fetchWithAuth: (...args: unknown[]) => fetchWithAuthMock(...args),
 }));
 
-vi.mock("@/app/components/ui/AverQelDialogHost", () => ({
+vi.mock("@/app/components/ui/overlays/AverQelDialogHost", () => ({
   averqelConfirm: vi.fn().mockResolvedValue(true),
   averqelPrompt: (...args: unknown[]) => promptMock(...args),
   averqelAlert: vi.fn().mockResolvedValue(undefined),

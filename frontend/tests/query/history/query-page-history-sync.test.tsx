@@ -20,7 +20,7 @@ vi.mock("@/app/context/AuthContext", () => ({
   useAuth: () => ({ user: { id: "user-1", tenant_id: "tenant-1" } }),
 }));
 
-vi.mock("@/lib/providers-api", () => ({
+vi.mock("@/lib/domain/providers-api", () => ({
   listProviders: vi.fn(async () => []),
   listProviderModels: vi.fn(async () => []),
   listAssignments: vi.fn(async () => []),
@@ -38,7 +38,7 @@ vi.mock("@/app/dashboard/query/_hooks/useQueryStream", () => ({
   }),
 }));
 
-vi.mock("@/app/dashboard/query/_components/QueryComposer", () => ({
+vi.mock("@/app/dashboard/query/_components/composer/QueryComposer", () => ({
   default: ({
     onQueryChange,
     onSubmit,
@@ -57,13 +57,13 @@ vi.mock("@/app/dashboard/query/_components/QueryComposer", () => ({
   ),
 }));
 
-vi.mock("@/app/dashboard/query/_components/MessageThread", () => ({
+vi.mock("@/app/dashboard/query/_components/messages/MessageThread", () => ({
   default: ({ messages }: { messages: Array<{ role: string; content: string }> }) => (
     <div data-testid="message-thread">{messages.map((message) => message.role).join(",")}</div>
   ),
 }));
 
-vi.mock("@/app/dashboard/query/_components/DeepSpaceScrollTracker", () => ({
+vi.mock("@/app/dashboard/query/_components/composer/DeepSpaceScrollTracker", () => ({
   default: () => null,
 }));
 
@@ -71,7 +71,7 @@ vi.mock("@/app/components/dashboard/ChatSidebar", () => ({
   default: () => null,
 }));
 
-vi.mock("@/app/dashboard/query/_components/PDFPreviewModal", () => ({
+vi.mock("@/app/dashboard/query/_components/panels/PDFPreviewModal", () => ({
   default: () => null,
 }));
 

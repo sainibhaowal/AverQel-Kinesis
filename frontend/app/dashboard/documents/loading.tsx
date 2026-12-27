@@ -1,7 +1,7 @@
 "use client";
 
-import Skeleton from "@/app/components/ui/Skeleton";
-import { AverQelLoadingStatus } from "@/app/components/ui/AverQelLoading";
+import Skeleton from "@/app/components/ui/feedback/Skeleton";
+import { AverQelLoadingStatus } from "@/app/components/ui/feedback/AverQelLoading";
 
 export default function LoadingDocuments() {
   return (

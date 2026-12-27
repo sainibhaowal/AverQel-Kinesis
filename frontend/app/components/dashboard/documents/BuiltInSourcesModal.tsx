@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { CheckCircle2, Play, Plus, ShieldCheck, Trash2, X } from "lucide-react";
 import toast from "react-hot-toast";
 import { SourceLogo } from "@/app/components/icons/SourceLogos";
-import { AverQelLoader } from "@/app/components/ui/AverQelLoading";
+import { AverQelLoader } from "@/app/components/ui/feedback/AverQelLoading";
 import {
   type BuiltInIntegration,
   checkConnectorHealth,

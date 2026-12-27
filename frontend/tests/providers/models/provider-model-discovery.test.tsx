@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 
-import ProviderModelsPanel from "@/app/components/providers/ProviderModelsPanel";
-import type { ProviderConfig, ProviderModel } from "@/lib/providers-api";
+import ProviderModelsPanel from "@/app/components/providers/display/ProviderModelsPanel";
+import type { ProviderConfig, ProviderModel } from "@/lib/domain/providers-api";
 
 const provider: ProviderConfig = {
   id: "provider-1",

@@ -14,7 +14,7 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: pushMock }),
 }));
 
-vi.mock("@/app/components/ui/AverQelDialogHost", () => ({
+vi.mock("@/app/components/ui/overlays/AverQelDialogHost", () => ({
   averqelConfirm: vi.fn().mockResolvedValue(true),
 }));
 

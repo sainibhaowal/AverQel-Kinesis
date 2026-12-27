@@ -11,7 +11,7 @@ import {
   parseTimestampMs,
   type SubagentActivityTimeline,
   type TimelineStep,
-} from "@/app/dashboard/deepspace/_lib/deepspace-stream";
+} from "@/app/dashboard/deepspace/_lib/streaming/deepspace-stream";
 
 describe("DeepSpaceThinkingPanel inline orchestration tree", () => {
   it("renders sibling subagent accordions inline inside Thinking & activity and expands steps independently", () => {

@@ -6,13 +6,13 @@ const worktreeApi = vi.hoisted(() => ({
   listWorktrees: vi.fn(),
 }));
 
-vi.mock("@/app/dashboard/deepspace/_lib/workspace-api", () => worktreeApi);
-vi.mock("@/app/dashboard/deepspace/_components/SelectWorkspaceDirectoryModal", () => ({
+vi.mock("@/app/dashboard/deepspace/_lib/workspace/workspace-api", () => worktreeApi);
+vi.mock("@/app/dashboard/deepspace/_components/cards/SelectWorkspaceDirectoryModal", () => ({
   default: () => null,
 }));
 
-import DeepSpaceWorkspaceMenu from "@/app/dashboard/deepspace/_components/DeepSpaceWorkspaceMenu";
-import type { Workspace } from "@/app/dashboard/deepspace/_lib/workspace-api";
+import DeepSpaceWorkspaceMenu from "@/app/dashboard/deepspace/_components/composer/DeepSpaceWorkspaceMenu";
+import type { Workspace } from "@/app/dashboard/deepspace/_lib/workspace/workspace-api";
 
 function renderMenu(onCreateWorkspace = vi.fn()) {
   return render(

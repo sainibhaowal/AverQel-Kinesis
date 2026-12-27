@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AuthProvider } from "@/app/context/AuthContext";
 import DeepSpaceChatClient from "@/app/dashboard/deepspace/_components/DeepSpaceChatClient";
-import { ModuleRegistryProvider } from "@/app/dashboard/deepspace/_lib/module-registry";
-import { BUILTIN_PANEL_MODULES } from "@/app/dashboard/deepspace/_lib/builtin-modules";
+import { ModuleRegistryProvider } from "@/app/dashboard/deepspace/_lib/modules/module-registry";
+import { BUILTIN_PANEL_MODULES } from "@/app/dashboard/deepspace/_lib/modules/builtin-modules";
 
 const fetchWithAuthMock = vi.fn();
 
@@ -20,7 +20,7 @@ vi.mock("@/lib/api", () => ({
   getAccessTokenExpiry: () => null,
 }));
 
-vi.mock("@/lib/providers-api", () => ({
+vi.mock("@/lib/domain/providers-api", () => ({
   listProviders: vi.fn(async () => []),
   listProviderModels: vi.fn(async () => []),
   refreshProviderModels: vi.fn(async () => []),
@@ -29,7 +29,7 @@ vi.mock("@/lib/providers-api", () => ({
   updateAssignment: vi.fn(),
 }));
 
-vi.mock("@/lib/realtime", () => ({
+vi.mock("@/lib/domain/realtime", () => ({
   useRealtimeEvents: () => {},
 }));
 
@@ -42,11 +42,11 @@ vi.mock("@/app/dashboard/deepspace/_hooks/useDeepSpaceStream", () => ({
   }),
 }));
 
-vi.mock("@/app/dashboard/deepspace/_components/DeepSpaceComposer", () => ({
+vi.mock("@/app/dashboard/deepspace/_components/composer/DeepSpaceComposer", () => ({
   default: () => <div data-testid="deepspace-composer" />,
 }));
 
-vi.mock("@/app/dashboard/deepspace/_components/DeepSpaceScrollTracker", () => ({
+vi.mock("@/app/dashboard/deepspace/_components/workspace/DeepSpaceScrollTracker", () => ({
   default: () => null,
 }));
 

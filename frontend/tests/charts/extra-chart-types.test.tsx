@@ -1,8 +1,8 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import DeepSpaceChartBlock from "@/app/dashboard/deepspace/_components/DeepSpaceChartBlock";
-import ChartBlock from "@/app/dashboard/query/_components/ChartBlock";
+import DeepSpaceChartBlock from "@/app/dashboard/deepspace/_components/visuals/DeepSpaceChartBlock";
+import ChartBlock from "@/app/dashboard/query/_components/blocks/ChartBlock";
 
 describe("Extra chart types (Query & DeepSpace separated)", () => {
   it("renders radar-chart, gauge-chart, and stat-row in Query ChartBlock", () => {

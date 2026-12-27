@@ -1,0 +1,791 @@
+/* ─── Settings Premium UI System ─── */
+
+/* Settings card — richer glassmorphism with gradient border glow */
+.settings-card {
+  position: relative;
+  border-radius: 1.25rem;
+  border: 1px solid var(--glass-border);
+  background: var(--surface-0);
+  backdrop-filter: blur(16px);
+  box-shadow:
+    0 2px 8px -2px rgba(15, 118, 110, 0.08),
+    0 4px 16px 0 rgba(0, 0, 0, 0.04),
+    0 0 0 1px rgba(0, 0, 0, 0.02);
+  overflow: hidden;
+  transition:
+    transform 280ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 280ms ease,
+    border-color 280ms ease;
+}
+
+.settings-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    ellipse 80% 60% at 20% 0%,
+    color-mix(in srgb, hsl(var(--accent)) 8%, transparent),
+    transparent 60%
+  );
+  opacity: 0;
+  transition: opacity 500ms ease;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.settings-card:hover {
+  transform: translateY(-3px);
+  border-color: color-mix(in srgb, hsl(var(--primary)) 26%, var(--glass-border));
+  box-shadow:
+    0 6px 20px -2px rgba(15, 118, 110, 0.14),
+    0 12px 32px 0 rgba(0, 0, 0, 0.06),
+    0 0 0 1px color-mix(in srgb, hsl(var(--primary)) 20%, transparent);
+}
+
+.settings-card:hover::before {
+  opacity: 1;
+}
+
+.dark .settings-card {
+  background: var(--surface-0);
+  box-shadow:
+    0 4px 16px 0 rgba(0, 0, 0, 0.5),
+    0 0 0 1px rgba(255, 255, 255, 0.05);
+}
+
+.dark .settings-card:hover {
+  border-color: color-mix(in srgb, hsl(var(--primary)) 30%, var(--glass-border));
+  box-shadow:
+    0 12px 32px 0 rgba(0, 0, 0, 0.75),
+    0 0 24px 0 color-mix(in srgb, var(--accent-cyan, #0891b2) 16%, transparent),
+    0 0 0 1px color-mix(in srgb, hsl(var(--primary)) 25%, transparent);
+}
+
+/* DeepSpace settings use a stable surface hierarchy. Hovering a panel should
+ * reveal focus, not make the entire page jump or turn warning-gold. */
+.deepspace-settings-scope .settings-card:hover {
+  transform: none;
+}
+
+.deepspace-settings-scope .settings-card::before {
+  background: radial-gradient(
+    ellipse 80% 60% at 20% 0%,
+    color-mix(in srgb, hsl(var(--primary)) 8%, transparent),
+    transparent 60%
+  );
+}
+
+.deepspace-settings-scope .deepspace-preset-card {
+  background: var(--surface-0);
+  border-color: var(--border-subtle);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.14);
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms ease;
+}
+
+.deepspace-settings-scope .deepspace-preset-card:hover {
+  border-color: color-mix(in srgb, hsl(var(--primary)) 34%, var(--border-subtle));
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.2),
+    0 0 0 1px color-mix(in srgb, hsl(var(--primary)) 12%, transparent);
+  transform: translateY(-1px);
+}
+
+.deepspace-settings-scope .deepspace-preset-card[data-default="true"] {
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, hsl(var(--primary)) 8%, var(--surface-0)),
+    var(--surface-0)
+  );
+  border-color: color-mix(in srgb, hsl(var(--primary)) 38%, var(--border-subtle));
+}
+
+/* DeepSpace tool selection uses an explicit indicator because the shared
+ * input reset removes the browser's native checkbox paint. */
+.deepspace-settings-scope .deepspace-tool-selection-count {
+  border: 1px solid color-mix(in srgb, hsl(var(--primary)) 30%, var(--border-subtle));
+  background: color-mix(in srgb, hsl(var(--primary)) 10%, var(--surface-0));
+}
+
+.deepspace-settings-scope .deepspace-tool-option[data-selected="true"],
+.deepspace-settings-scope .deepspace-tool-option.is-selected {
+  background: color-mix(in srgb, hsl(var(--primary)) 10%, var(--surface-0));
+  box-shadow: inset 3px 0 0 hsl(var(--primary));
+}
+
+.deepspace-settings-scope .deepspace-tool-checkbox {
+  display: inline-flex;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid color-mix(in srgb, hsl(var(--primary)) 42%, var(--border-subtle));
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--surface-0) 92%, transparent);
+  color: hsl(var(--primary-foreground));
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    box-shadow 140ms ease;
+}
+
+.deepspace-settings-scope .deepspace-tool-checkbox.is-checked {
+  border-color: hsl(var(--primary));
+  background: hsl(var(--primary));
+  box-shadow: 0 0 0 3px color-mix(in srgb, hsl(var(--primary)) 16%, transparent);
+}
+
+.deepspace-settings-scope .deepspace-tool-checkbox.is-disabled {
+  border-color: color-mix(in srgb, var(--foreground) 20%, var(--border-subtle));
+  background: color-mix(in srgb, var(--foreground) 6%, var(--surface-0));
+}
+
+.deepspace-settings-scope input.peer:focus-visible + .deepspace-tool-checkbox {
+  outline: 2px solid color-mix(in srgb, hsl(var(--primary)) 72%, transparent);
+  outline-offset: 2px;
+}
+
+html:not(.dark) .deepspace-settings-scope .deepspace-tool-selection-count {
+  color: #0f766e;
+  border-color: rgba(15, 118, 110, 0.28);
+  background: rgba(15, 118, 110, 0.08);
+}
+
+html:not(.dark) .deepspace-settings-scope .deepspace-tool-option[data-selected="true"],
+html:not(.dark) .deepspace-settings-scope .deepspace-tool-option.is-selected {
+  background: rgba(15, 118, 110, 0.09);
+}
+
+.deepspace-settings-scope .deepspace-info-row,
+.deepspace-settings-scope .deepspace-setting-row {
+  border-color: var(--glass-border);
+}
+
+/* Settings content must remain fully paintable while the dashboard main
+ * surface scrolls. Containment can reserve space without painting the lower
+ * cards in long preset editors. */
+.deepspace-settings-scope,
+.deepspace-settings-scope > * {
+  contain: none;
+  content-visibility: visible;
+}
+
+.deepspace-settings-scope {
+  min-height: max-content;
+}
+
+.deepspace-settings-scope .deepspace-mode-row {
+  border-bottom: 1px solid var(--glass-border);
+  transition: background-color 160ms ease;
+}
+
+.deepspace-settings-scope .deepspace-mode-row:hover {
+  background: color-mix(in srgb, hsl(var(--primary)) 5%, transparent);
+}
+
+.deepspace-settings-scope .deepspace-agent-mode-toggle {
+  position: relative;
+  display: inline-flex;
+  box-sizing: border-box;
+  width: 48px;
+  min-width: 48px;
+  max-width: 48px;
+  height: 22px;
+  flex: 0 0 48px;
+  align-items: center;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, hsl(var(--primary)) 28%, var(--glass-border));
+  border-radius: 999px;
+  color: var(--muted-foreground);
+  font-size: 7px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.deepspace-settings-scope .deepspace-agent-mode-toggle.is-on {
+  justify-content: flex-start;
+  padding-left: 6px;
+  border-color: color-mix(in srgb, hsl(var(--primary)) 70%, var(--glass-border));
+  background: color-mix(in srgb, hsl(var(--primary)) 48%, transparent);
+  color: #ffffff;
+  box-shadow: 0 0 14px color-mix(in srgb, hsl(var(--primary)) 18%, transparent);
+}
+
+.deepspace-settings-scope .deepspace-agent-mode-toggle.is-off {
+  justify-content: flex-end;
+  padding-right: 6px;
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+}
+
+.deepspace-settings-scope .deepspace-agent-mode-toggle__state {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.deepspace-settings-scope .deepspace-agent-mode-toggle.is-on .deepspace-agent-mode-toggle__state {
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
+}
+
+.deepspace-settings-scope .deepspace-agent-mode-toggle__thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  z-index: 2;
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid color-mix(in srgb, var(--foreground) 16%, transparent);
+  border-radius: 999px;
+  background: var(--foreground);
+  color: hsl(var(--primary));
+  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.24);
+  pointer-events: none;
+  transition:
+    transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    background-color 180ms ease,
+    color 180ms ease;
+}
+
+.deepspace-settings-scope .deepspace-agent-mode-toggle[data-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.deepspace-settings-scope .deepspace-agent-mode-toggle:not(:disabled):hover {
+  border-color: color-mix(in srgb, hsl(var(--primary)) 70%, var(--glass-border));
+}
+
+html:not(.dark) .deepspace-settings-scope .deepspace-agent-mode-toggle {
+  border-color: rgba(15, 118, 110, 0.28);
+  background: rgba(15, 23, 42, 0.05);
+  color: #64748b;
+}
+
+html:not(.dark) .deepspace-settings-scope .deepspace-agent-mode-toggle.is-on {
+  border-color: rgba(4, 120, 87, 0.55);
+  background: #0b956d;
+  color: #ffffff;
+  box-shadow: 0 0 12px rgba(4, 120, 87, 0.14);
+}
+
+html:not(.dark)
+  .deepspace-settings-scope
+  .deepspace-agent-mode-toggle.is-on
+  .deepspace-agent-mode-toggle__state {
+  color: #ffffff;
+}
+
+html:not(.dark) .deepspace-settings-scope .deepspace-agent-mode-toggle__thumb {
+  border-color: rgba(15, 23, 42, 0.12);
+  background: #ffffff;
+  color: #047857;
+  box-shadow: 0 2px 7px rgba(15, 23, 42, 0.18);
+}
+
+.deepspace-settings-scope .deepspace-mode-details-card,
+.deepspace-settings-scope .deepspace-plugin-card,
+.deepspace-settings-scope .deepspace-capability-stat,
+.deepspace-settings-scope .deepspace-core-card {
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+
+.deepspace-settings-scope .deepspace-mode-details-card:hover,
+.deepspace-settings-scope .deepspace-plugin-card:hover,
+.deepspace-settings-scope .deepspace-capability-stat:hover,
+.deepspace-settings-scope .deepspace-core-card:hover {
+  border-color: color-mix(in srgb, hsl(var(--primary)) 28%, var(--border-subtle));
+  box-shadow:
+    0 10px 24px rgba(0, 0, 0, 0.18),
+    0 0 0 1px color-mix(in srgb, hsl(var(--primary)) 9%, transparent);
+  transform: translateY(-1px);
+}
+
+.deepspace-settings-scope .deepspace-plugin-group > button:focus-visible,
+.deepspace-settings-scope .deepspace-plugin-card > button:focus-visible {
+  outline-offset: -2px;
+}
+
+.deepspace-settings-scope .deepspace-plugin-list {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, hsl(var(--primary)) 58%, transparent) transparent;
+  scrollbar-gutter: stable;
+}
+
+.deepspace-settings-scope .deepspace-plugin-list::-webkit-scrollbar {
+  width: 8px;
+}
+
+.deepspace-settings-scope .deepspace-plugin-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.deepspace-settings-scope .deepspace-plugin-list::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: color-mix(in srgb, hsl(var(--primary)) 58%, transparent);
+  background-clip: padding-box;
+}
+
+.deepspace-settings-scope .deepspace-plugin-list::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, hsl(var(--primary)) 78%, transparent);
+  background-clip: padding-box;
+}
+
+.deepspace-settings-scope :is(button, a, select, input):focus-visible {
+  outline: 2px solid color-mix(in srgb, hsl(var(--primary)) 70%, transparent);
+  outline-offset: 2px;
+}
+
+/* Settings section card — subtler variant for content sections */
+.settings-section {
+  position: relative;
+  border-radius: 1rem;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  backdrop-filter: blur(14px);
+  box-shadow:
+    0 2px 6px -1px rgba(15, 118, 110, 0.06),
+    0 4px 12px 0 rgba(0, 0, 0, 0.03);
+  overflow: hidden;
+  transition:
+    border-color 300ms ease,
+    box-shadow 300ms ease;
+}
+
+.settings-section::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, hsl(var(--accent)) 18%, transparent) 30%,
+    color-mix(in srgb, hsl(var(--accent)) 10%, transparent) 70%,
+    transparent
+  );
+  opacity: 0;
+  transition: opacity 400ms ease;
+}
+
+.settings-section:hover {
+  border-color: color-mix(in srgb, hsl(var(--accent)) 18%, var(--glass-border));
+  box-shadow:
+    0 6px 16px -2px rgba(15, 118, 110, 0.1),
+    0 8px 24px 0 rgba(0, 0, 0, 0.05),
+    0 0 0 1px color-mix(in srgb, hsl(var(--accent)) 16%, transparent);
+}
+
+.settings-section:hover::after {
+  opacity: 1;
+}
+
+.dark .settings-section {
+  box-shadow:
+    0 2px 8px 0 rgba(0, 0, 0, 0.45),
+    0 0 0 1px rgba(255, 255, 255, 0.04);
+}
+
+.dark .settings-section:hover {
+  border-color: color-mix(in srgb, hsl(var(--accent)) 25%, var(--glass-border));
+  box-shadow:
+    0 8px 24px 0 rgba(0, 0, 0, 0.65),
+    0 0 18px 0 color-mix(in srgb, var(--accent-cyan, #0891b2) 12%, transparent),
+    0 0 0 1px color-mix(in srgb, hsl(var(--accent)) 20%, transparent);
+}
+
+/* Gradient border accent for featured panels */
+.settings-featured {
+  position: relative;
+  border-radius: 1rem;
+  background: var(--glass-bg);
+  backdrop-filter: blur(14px);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.settings-featured::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--accent-cyan) 40%, transparent),
+    color-mix(in srgb, var(--accent-blue) 20%, transparent) 50%,
+    color-mix(in srgb, var(--accent-cyan) 10%, transparent)
+  );
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: 0.6;
+  transition: opacity 400ms ease;
+}
+
+.settings-featured:hover::before {
+  opacity: 1;
+}
+
+/* Animated gradient line separator */
+.settings-divider {
+  height: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    color-mix(in srgb, var(--accent-cyan) 30%, transparent) 20%,
+    color-mix(in srgb, var(--accent-blue) 25%, transparent) 50%,
+    color-mix(in srgb, var(--accent-cyan) 30%, transparent) 80%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: gradient-shift 6s ease infinite;
+}
+
+/* Icon glow halo on hover */
+.settings-icon-glow {
+  position: relative;
+  transition:
+    background-color 300ms ease,
+    box-shadow 300ms ease,
+    transform 300ms ease;
+}
+
+.settings-icon-glow::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: inherit;
+  background: radial-gradient(circle, currentColor, transparent 70%);
+  opacity: 0;
+  transition: opacity 400ms ease;
+  pointer-events: none;
+  filter: blur(8px);
+}
+
+.settings-card:hover .settings-icon-glow,
+.settings-icon-glow:hover {
+  transform: scale(1.08);
+}
+
+.settings-card:hover .settings-icon-glow::after,
+.settings-icon-glow:hover::after {
+  opacity: 0.15;
+}
+
+/* Premium toggle switch (replacing native checkbox) */
+.settings-toggle {
+  position: relative;
+  width: 44px;
+  height: 24px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--foreground) 18%, transparent);
+  border: 1px solid var(--glass-border);
+  cursor: pointer;
+  transition:
+    background-color 300ms ease,
+    border-color 300ms ease;
+  flex-shrink: 0;
+}
+
+.settings-toggle::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--foreground);
+  opacity: 0.5;
+  transition:
+    transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1),
+    opacity 300ms ease,
+    background 300ms ease,
+    box-shadow 300ms ease;
+}
+
+.settings-toggle[data-checked="true"] {
+  background: color-mix(in srgb, var(--accent-cyan) 25%, transparent);
+  border-color: color-mix(in srgb, var(--accent-cyan) 40%, transparent);
+}
+
+.settings-toggle[data-checked="true"]::after {
+  transform: translateX(20px);
+  background: var(--accent-cyan);
+  opacity: 1;
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent-cyan) 40%, transparent);
+}
+
+.settings-toggle[data-disabled="true"] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Pulsing status dot */
+@keyframes status-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    box-shadow: 0 0 0 0 currentColor;
+  }
+
+  50% {
+    opacity: 0.8;
+    box-shadow: 0 0 0 4px transparent;
+  }
+}
+
+.settings-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  animation: status-pulse 2s ease-in-out infinite;
+}
+
+/* Subtle shimmer effect for loading/featured states */
+@keyframes settings-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.settings-shimmer {
+  background: linear-gradient(
+    90deg,
+    transparent 25%,
+    color-mix(in srgb, var(--accent-cyan) 6%, transparent) 50%,
+    transparent 75%
+  );
+  background-size: 200% 100%;
+  animation: settings-shimmer 3s ease infinite;
+}
+
+/* Storage details: animate only the circular quota progress layer. */
+@keyframes storage-ring-reveal {
+  0% {
+    transform: rotate(-90deg) scale(0.9);
+  }
+
+  70% {
+    transform: rotate(12deg) scale(1.02);
+  }
+
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+.storage-visual-ring {
+  animation: storage-ring-reveal 850ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .storage-visual-ring {
+    animation: none;
+  }
+}
+
+/* Settings info row with left accent */
+.settings-info-row {
+  position: relative;
+  padding-left: 1rem;
+  transition: background-color 200ms ease;
+}
+
+/* Metrics cards can appear inside a narrow admin workspace column even when
+   the viewport itself is desktop-sized. Use available width rather than
+   viewport breakpoints so labels never collapse into one letter per line. */
+.runtime-monitoring-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.runtime-monitoring-card {
+  container-type: inline-size;
+  min-width: 0;
+}
+
+.runtime-monitoring-label {
+  min-height: 2.25rem;
+  font-size: clamp(0.52rem, 1.8cqi, 0.58rem);
+  line-height: 1.35;
+  overflow-wrap: normal;
+  text-wrap: balance;
+}
+
+.runtime-monitoring-value {
+  min-width: 0;
+  font-size: clamp(0.82rem, 8cqi, 1.5rem);
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: clip;
+}
+
+@media (max-width: 28rem) {
+  .runtime-monitoring-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+  }
+
+  .runtime-monitoring-card {
+    padding: 0.65rem;
+  }
+}
+
+.settings-info-row::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 60%;
+  border-radius: 999px;
+  background: var(--accent-cyan);
+  opacity: 0;
+  transition:
+    opacity 300ms ease,
+    height 300ms ease;
+}
+
+.settings-info-row:hover::before {
+  opacity: 0.5;
+  height: 80%;
+}
+
+/* Role badge gradient */
+.settings-role-badge {
+  background: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--accent-cyan) 15%, transparent),
+    color-mix(in srgb, var(--accent-blue) 12%, transparent)
+  );
+  border: 1px solid color-mix(in srgb, var(--accent-cyan) 25%, transparent);
+  color: var(--accent-cyan);
+}
+
+/* Activity item with slide-in ready state */
+.settings-activity-item {
+  position: relative;
+  border-radius: 1rem;
+  border: 1px solid var(--glass-border);
+  background: color-mix(in srgb, var(--surface-1) 60%, transparent);
+  transition:
+    border-color 200ms ease,
+    background-color 200ms ease,
+    transform 200ms ease;
+}
+
+.settings-activity-item:hover {
+  border-color: color-mix(in srgb, var(--accent-cyan) 20%, var(--glass-border));
+  background: color-mix(in srgb, var(--surface-1) 80%, transparent);
+  transform: translateX(2px);
+}
+
+/* Premium button glow effect */
+@keyframes btn-glow-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 20px -8px color-mix(in srgb, var(--accent-cyan) 30%, transparent);
+  }
+
+  50% {
+    box-shadow: 0 0 28px -6px color-mix(in srgb, var(--accent-cyan) 45%, transparent);
+  }
+}
+
+.settings-btn-glow {
+  animation: btn-glow-pulse 3s ease-in-out infinite;
+}
+
+/* The first assistant frame can take a moment to arrive. Keep this compact
+   wormhole indicator local to the assistant avatar so it never covers the
+   composer or changes stream state. */
+.deepspace-response-indicator {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.5rem;
+  padding: 0.15rem 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deepspace-wormhole__asset {
+    animation: none !important;
+  }
+}
+
+/* Count-up number container */
+.settings-metric-value {
+  font-variant-numeric: tabular-nums;
+  transition: color 300ms ease;
+}
+
+/* Sweeping light effect for buttons and nav links */
+.sweeping-light-btn {
+  position: relative;
+  overflow: hidden;
+}
+
+.sweeping-light-btn::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -150%;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.28) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  transform: skewX(-20deg);
+  pointer-events: none;
+}
+
+.sweeping-light-btn:hover::after {
+  animation: sweep-light 1s cubic-bezier(0.19, 1, 0.22, 1) forwards;
+}
+
+@keyframes sweep-light {
+  0% {
+    left: -150%;
+  }
+
+  100% {
+    left: 150%;
+  }
+}

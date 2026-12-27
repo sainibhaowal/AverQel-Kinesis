@@ -1,9 +1,9 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import { ThemeProvider } from "@/app/context/ThemeContext";
-import DeepSpaceMarkdownRenderer from "@/app/dashboard/deepspace/_components/DeepSpaceMarkdownRenderer";
-import { extractDeepSpaceSources } from "@/app/dashboard/deepspace/_components/DeepSpaceSourcesPanel";
-import type { TimelineStep } from "@/app/dashboard/deepspace/_lib/deepspace-stream";
+import DeepSpaceMarkdownRenderer from "@/app/dashboard/deepspace/_components/visuals/DeepSpaceMarkdownRenderer";
+import { extractDeepSpaceSources } from "@/app/dashboard/deepspace/_components/panels/DeepSpaceSourcesPanel";
+import type { TimelineStep } from "@/app/dashboard/deepspace/_lib/streaming/deepspace-stream";
 
 const resultSnippet = "Fresh search evidence returned by the provider. ".repeat(8);
 const fetchedSnippet = "Fetched page text returned by the URL reader. ".repeat(8);

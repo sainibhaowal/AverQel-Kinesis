@@ -16,14 +16,14 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/app/context/AuthContext";
 import { useTheme } from "@/app/context/ThemeContext";
-import DeepSpaceMark from "@/app/components/ui/DeepSpaceMark";
-import AverQelLogo from "@/app/components/ui/AverQelLogo";
+import DeepSpaceMark from "@/app/components/ui/brand/DeepSpaceMark";
+import AverQelLogo from "@/app/components/ui/brand/AverQelLogo";
 import ProfileIdentityEditor, {
   type ProfileIdentityDraft,
 } from "@/app/components/profile/ProfileIdentityEditor";
 import QuickProviderSetup from "./QuickProviderSetup";
 import { fetchWithAuth } from "@/lib/api";
-import { PRODUCT_NAME } from "@/lib/brand";
+import { PRODUCT_NAME } from "@/lib/domain/brand";
 
 const SLIDES = ["Welcome", "Your workspace", "Make it yours", "AI setup"];
 

@@ -9,7 +9,7 @@ import OpenAICompatibleSettingsPanel, {
   readOpenAICompatibleSettings,
   type OpenAICompatibleFormSettings,
   type ReasoningLevel,
-} from "@/app/components/providers/OpenAICompatibleSettingsPanel";
+} from "@/app/components/providers/codex/OpenAICompatibleSettingsPanel";
 
 describe("OpenAI-compatible settings persistence", () => {
   it("round-trips endpoint routes, auth, request fields, and explicit reasoning levels", () => {

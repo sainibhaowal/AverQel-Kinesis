@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 
-import DeepSpaceStartCards from "@/app/dashboard/deepspace/_components/DeepSpaceStartCards";
+import DeepSpaceStartCards from "@/app/dashboard/deepspace/_components/cards/DeepSpaceStartCards";
 
 /**
  * The start cards are the three ways into a conversation's own tools: the

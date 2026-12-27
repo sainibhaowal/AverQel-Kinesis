@@ -3,8 +3,8 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Minus, Sparkles, Server } from "lucide-react";
-import type { MCPConnection } from "@/lib/mcp-api";
-import { MCPLogo } from "@/app/dashboard/mcp/_components/MCPMarketplaceCard";
+import type { MCPConnection } from "@/lib/domain/mcp-api";
+import { MCPLogo } from "@/app/dashboard/mcp/_components/cards/MCPMarketplaceCard";
 import ComposioLogo from "@/app/components/icons/ComposioLogo";
 
 export interface MCPInventoryItem {

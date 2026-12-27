@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { drawerTransition } from "@/lib/drawerTransition";
+import { drawerTransition } from "@/lib/domain/drawerTransition";
 import {
   LayoutDashboard,
   FileText,
@@ -33,16 +33,16 @@ import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import AuthGuard from "@/app/components/layout/AuthGuard";
 import NotificationCenter from "@/app/components/layout/NotificationCenter";
-import AverQelLogo from "@/app/components/ui/AverQelLogo";
-import DeepSpaceMark from "@/app/components/ui/DeepSpaceMark";
-import QelConnectMark from "@/app/components/ui/QelConnectMark";
+import AverQelLogo from "@/app/components/ui/brand/AverQelLogo";
+import DeepSpaceMark from "@/app/components/ui/brand/DeepSpaceMark";
+import QelConnectMark from "@/app/components/ui/brand/QelConnectMark";
 import WelcomeFlow from "@/app/components/onboarding/WelcomeFlow";
-import { APP_VERSION } from "@/lib/release";
-import Breadcrumbs from "@/app/components/ui/Breadcrumbs";
+import { APP_VERSION } from "@/lib/domain/release";
+import Breadcrumbs from "@/app/components/ui/navigation/Breadcrumbs";
 import SystemStatus from "@/app/components/dashboard/SystemStatus";
 import BetaNoticeBanner from "@/app/components/dashboard/BetaNoticeBanner";
-import { hasAdminRole, hasNamedRole } from "@/lib/roles";
-import CodexRuntimeBridge from "@/app/components/providers/CodexRuntimeBridge";
+import { hasAdminRole, hasNamedRole } from "@/lib/auth/roles";
+import CodexRuntimeBridge from "@/app/components/providers/codex/CodexRuntimeBridge";
 import GlobalCommandMenu, {
   openGlobalCommandMenu,
 } from "@/app/components/layout/GlobalCommandMenu";

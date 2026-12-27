@@ -1,6 +1,6 @@
 "use client";
 
-import { AverQelLoader } from "@/app/components/ui/AverQelLoading";
+import { AverQelLoader } from "@/app/components/ui/feedback/AverQelLoading";
 
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
@@ -27,8 +27,8 @@ import {
 import { useState, useEffect } from "react";
 import toast from "react-hot-toast";
 import { fetchWithAuth } from "@/lib/api";
-import { getRoleLabel } from "@/lib/roles";
-import DashboardSectionHeader from "@/app/components/ui/DashboardSectionHeader";
+import { getRoleLabel } from "@/lib/auth/roles";
+import DashboardSectionHeader from "@/app/components/ui/navigation/DashboardSectionHeader";
 import ProfileIdentityEditor, {
   type ProfileIdentityDraft,
 } from "@/app/components/profile/ProfileIdentityEditor";

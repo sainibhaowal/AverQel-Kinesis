@@ -22,9 +22,13 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { fetchWithAuth } from "@/lib/api";
-import { useRealtimeEvents } from "@/lib/realtime";
-import ConfirmationModal from "@/app/components/ui/ConfirmationModal";
-import { averqelAlert, averqelConfirm, averqelPrompt } from "@/app/components/ui/AverQelDialogHost";
+import { useRealtimeEvents } from "@/lib/domain/realtime";
+import ConfirmationModal from "@/app/components/ui/overlays/ConfirmationModal";
+import {
+  averqelAlert,
+  averqelConfirm,
+  averqelPrompt,
+} from "@/app/components/ui/overlays/AverQelDialogHost";
 import {
   deleteWorkspace,
   listWorkspaceProjects,
@@ -33,7 +37,7 @@ import {
   renameWorkspace,
   writeConversationWorkspace,
   type WorkspaceProject,
-} from "@/app/dashboard/deepspace/_lib/workspace-api";
+} from "@/app/dashboard/deepspace/_lib/workspace/workspace-api";
 
 interface Conversation {
   id: string;

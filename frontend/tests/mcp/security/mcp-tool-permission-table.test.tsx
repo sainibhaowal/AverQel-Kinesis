@@ -1,11 +1,11 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import MCPToolPermissionTable from "@/app/dashboard/mcp/_components/MCPToolPermissionTable";
+import MCPToolPermissionTable from "@/app/dashboard/mcp/_components/controls/MCPToolPermissionTable";
 import { tools } from "@/tests/support/mcp-test-fixtures";
 
 const { updateMCPToolPolicy } = vi.hoisted(() => ({ updateMCPToolPolicy: vi.fn() }));
-vi.mock("@/lib/mcp-api", () => ({ updateMCPToolPolicy }));
+vi.mock("@/lib/domain/mcp-api", () => ({ updateMCPToolPolicy }));
 
 describe("MCPToolPermissionTable", () => {
   it("offers the three explicit permission modes and persists a block", async () => {

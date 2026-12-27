@@ -7,7 +7,7 @@ vi.mock("@/lib/api", () => ({
   fetchWithAuth,
 }));
 
-import DeepSpaceAgentTeamPanel from "@/app/dashboard/deepspace/_components/DeepSpaceAgentTeamPanel";
+import DeepSpaceAgentTeamPanel from "@/app/dashboard/deepspace/_components/panels/DeepSpaceAgentTeamPanel";
 
 function jsonResponse(payload: unknown) {
   return { ok: true, status: 200, json: async () => payload };

@@ -19,8 +19,8 @@ import { useHotkeys } from "@/app/hooks/useHotkeys";
 import { fetchWithAuth } from "@/lib/api";
 import { listConnectors } from "@/lib/api/connectors";
 import { listDocuments } from "@/lib/api/documents";
-import { listMCPServers } from "@/lib/mcp-api";
-import { listProviders } from "@/lib/providers-api";
+import { listMCPServers } from "@/lib/domain/mcp-api";
+import { listProviders } from "@/lib/domain/providers-api";
 
 export const OPEN_COMMAND_MENU_EVENT = "averqel:open-command-menu";
 

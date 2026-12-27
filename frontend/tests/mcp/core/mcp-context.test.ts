@@ -4,7 +4,7 @@ import {
   MCP_ACTIVE_CONTEXT_KEY,
   readMCPActiveContext,
   saveMCPActiveContext,
-} from "@/lib/mcp-context";
+} from "@/lib/domain/mcp-context";
 
 describe("MCP active context", () => {
   beforeEach(() => window.localStorage.clear());

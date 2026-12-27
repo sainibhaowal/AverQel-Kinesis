@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { fetchWithAuth } from "@/lib/api";
-import { fetchConversationGoals, runGoalCommand } from "@/app/dashboard/deepspace/_lib/goal-api";
+import {
+  fetchConversationGoals,
+  runGoalCommand,
+} from "@/app/dashboard/deepspace/_lib/api/goal-api";
 
 vi.mock("@/lib/api", () => ({
   fetchWithAuth: vi.fn(),

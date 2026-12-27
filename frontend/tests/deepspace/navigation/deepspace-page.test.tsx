@@ -39,7 +39,7 @@ vi.mock("@/app/dashboard/deepspace/_components/DeepSpaceChatClient", () => ({
   ),
 }));
 
-vi.mock("@/app/dashboard/deepspace/_components/DeepSpaceEditor", () => {
+vi.mock("@/app/dashboard/deepspace/_components/workspace/DeepSpaceEditor", () => {
   return {
     __esModule: true,
     default: React.forwardRef(function MockDeepSpaceEditor(

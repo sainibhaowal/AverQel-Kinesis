@@ -3,11 +3,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import DeepSpaceOperationalSummary, {
   type OperationalSummary,
-} from "@/app/dashboard/deepspace/_components/DeepSpaceOperationalSummary";
+} from "@/app/dashboard/deepspace/_components/workspace/DeepSpaceOperationalSummary";
 import {
   EMPTY_CONVERSATION_ID,
   firstRealConversationId,
-} from "@/app/dashboard/deepspace/_components/DeepSpaceGoalBar";
+} from "@/app/dashboard/deepspace/_components/workspace/DeepSpaceGoalBar";
 
 const populatedSummary: OperationalSummary = {
   sample_size: 4,

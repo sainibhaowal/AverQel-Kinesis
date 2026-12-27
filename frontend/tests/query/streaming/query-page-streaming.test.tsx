@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 
-import AssistantMessage from "@/app/dashboard/query/_components/AssistantMessage";
-import MarkdownRenderer from "@/app/dashboard/query/_components/MarkdownRenderer";
+import AssistantMessage from "@/app/dashboard/query/_components/messages/AssistantMessage";
+import MarkdownRenderer from "@/app/dashboard/query/_components/messages/MarkdownRenderer";
 import type { QueryThreadMessage } from "@/app/dashboard/query/_lib/stream-protocol";
 
 const baseAssistantMessage: QueryThreadMessage = {

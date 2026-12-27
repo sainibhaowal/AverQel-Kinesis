@@ -1,10 +1,10 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { vi } from "vitest";
 
-import ProviderForm from "@/app/components/providers/ProviderForm";
+import ProviderForm from "@/app/components/providers/forms/ProviderForm";
 import ProvidersSettingsPage from "@/app/dashboard/settings/providers/page";
 
-vi.mock("@/lib/providers-api", () => ({
+vi.mock("@/lib/domain/providers-api", () => ({
   listProviders: vi.fn(async () => [
     {
       id: "provider-1",
@@ -96,7 +96,7 @@ describe("provider settings page", () => {
 
   it("hides delete for built-in managed providers", async () => {
     vi.mocked(
-      await import("@/lib/providers-api").then((module) => module.listProviders),
+      await import("@/lib/domain/providers-api").then((module) => module.listProviders),
     ).mockResolvedValue([
       {
         id: "provider-managed",

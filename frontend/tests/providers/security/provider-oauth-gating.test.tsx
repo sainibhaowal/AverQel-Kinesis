@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { vi } from "vitest";
 
-import ProviderOAuthPanel from "@/app/components/providers/ProviderOAuthPanel";
+import ProviderOAuthPanel from "@/app/components/providers/forms/ProviderOAuthPanel";
 
 describe("provider oauth gating", () => {
   it("hides usable account-link actions when oauth support is unavailable", () => {

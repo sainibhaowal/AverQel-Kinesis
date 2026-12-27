@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 
-import AssistantMessage from "@/app/dashboard/query/_components/AssistantMessage";
+import AssistantMessage from "@/app/dashboard/query/_components/messages/AssistantMessage";
 import type { QueryThreadMessage } from "@/app/dashboard/query/_lib/stream-protocol";
 
 const message: QueryThreadMessage = {

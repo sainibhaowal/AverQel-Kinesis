@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { fetchWithAuth } from "@/lib/api";
-import { forkConversation } from "@/app/dashboard/deepspace/_lib/conversation-api";
+import { forkConversation } from "@/app/dashboard/deepspace/_lib/api/conversation-api";
 
 vi.mock("@/lib/api", () => ({
   fetchWithAuth: vi.fn(),

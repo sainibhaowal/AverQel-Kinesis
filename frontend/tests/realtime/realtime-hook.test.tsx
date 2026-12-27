@@ -6,7 +6,7 @@ const getApiBaseUrl = vi.hoisted(() => vi.fn(() => "http://127.0.0.1:10000/api/v
 
 vi.mock("@/lib/api", () => ({ getApiBaseUrl }));
 
-import { useRealtimeEvents } from "@/lib/realtime";
+import { useRealtimeEvents } from "@/lib/domain/realtime";
 
 class MockWebSocket {
   static CONNECTING = 0;

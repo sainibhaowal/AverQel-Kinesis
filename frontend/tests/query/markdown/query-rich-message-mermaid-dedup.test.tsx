@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 
 import type { QueryThreadMessage } from "@/app/dashboard/query/_lib/stream-protocol";
-import RichMessageRenderer from "@/app/dashboard/query/_components/RichMessageRenderer";
-import MarkdownRenderer from "@/app/dashboard/query/_components/MarkdownRenderer";
+import RichMessageRenderer from "@/app/dashboard/query/_components/messages/RichMessageRenderer";
+import MarkdownRenderer from "@/app/dashboard/query/_components/messages/MarkdownRenderer";
 
 describe("rich message mermaid dedup", () => {
   it("removes empty top and bottom body rows from Query markdown tables", () => {

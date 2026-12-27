@@ -33,7 +33,7 @@ vi.mock("@/lib/api", () => ({
   },
 }));
 
-import MemoryPanel from "@/app/dashboard/deepspace/_components/MemoryPanel";
+import MemoryPanel from "@/app/dashboard/deepspace/_components/panels/MemoryPanel";
 
 describe("MemoryPanel", () => {
   it("loads and searches persistent memories", async () => {

@@ -2,7 +2,7 @@ import { normalizeMarkdown as normalizeQueryMarkdown } from "@/app/dashboard/que
 import {
   normalizeMarkdown as normalizeDeepSpaceMarkdown,
   normalizeThinkingDisplay,
-} from "@/app/dashboard/deepspace/_lib/markdown";
+} from "@/app/dashboard/deepspace/_lib/modules/markdown";
 
 const compactTable =
   "| Non-Ideality | Impact | Mitigation | | :--- | :--- | :--- | | Clock Jitter | Noise floor | PLL | | Capacitor Mismatch | kT/C noise | Larger caps |";

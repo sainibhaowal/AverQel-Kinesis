@@ -13,8 +13,8 @@ import {
   Trash2,
 } from "lucide-react";
 
-import DashboardSectionHeader from "@/app/components/ui/DashboardSectionHeader";
-import { PRODUCT_NAME } from "@/lib/brand";
+import DashboardSectionHeader from "@/app/components/ui/navigation/DashboardSectionHeader";
+import { PRODUCT_NAME } from "@/lib/domain/brand";
 
 type FilePermissionEntry = {
   path: string;

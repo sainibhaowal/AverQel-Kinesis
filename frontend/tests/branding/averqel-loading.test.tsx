@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 
-import { AverQelLoader } from "@/app/components/ui/AverQelLoading";
+import { AverQelLoader } from "@/app/components/ui/feedback/AverQelLoading";
 
 describe("AverQelLoader", () => {
   it("uses valid phrasing markup while retaining its accessible status label", () => {

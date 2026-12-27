@@ -21,7 +21,7 @@ vi.mock("@/lib/api", () => ({
   getAccessTokenExpiry: () => null,
 }));
 
-vi.mock("@/lib/providers-api", () => ({
+vi.mock("@/lib/domain/providers-api", () => ({
   listProviders: vi.fn(async () => []),
   listProviderModels: vi.fn(async () => []),
   refreshProviderModels: vi.fn(async () => []),
@@ -30,7 +30,7 @@ vi.mock("@/lib/providers-api", () => ({
   updateAssignment: vi.fn(),
 }));
 
-vi.mock("@/lib/realtime", () => ({
+vi.mock("@/lib/domain/realtime", () => ({
   useRealtimeEvents: () => {},
 }));
 
@@ -46,7 +46,7 @@ vi.mock("@/app/dashboard/deepspace/_hooks/useDeepSpaceStream", () => ({
   }),
 }));
 
-vi.mock("@/app/dashboard/deepspace/_components/DeepSpaceComposer", () => ({
+vi.mock("@/app/dashboard/deepspace/_components/composer/DeepSpaceComposer", () => ({
   default: ({ conversationId }: { conversationId?: string | null }) => (
     <div data-testid="deepspace-composer" data-conversation-id={conversationId ?? ""} />
   ),
@@ -56,7 +56,7 @@ vi.mock("@/app/dashboard/deepspace/_components/DeepSpaceThread", () => ({
   default: () => <div data-testid="deepspace-thread" />,
 }));
 
-vi.mock("@/app/dashboard/deepspace/_components/DeepSpaceScrollTracker", () => ({
+vi.mock("@/app/dashboard/deepspace/_components/workspace/DeepSpaceScrollTracker", () => ({
   default: () => null,
 }));
 

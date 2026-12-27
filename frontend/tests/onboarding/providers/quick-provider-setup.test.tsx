@@ -10,8 +10,8 @@ const mocks = vi.hoisted(() => ({
   fetchLocalCodexStatus: vi.fn(async () => ({ available: false, accounts: [], models: [] })),
 }));
 
-vi.mock("@/lib/providers-api", () => mocks);
-vi.mock("@/app/components/providers/OpenAICodexLoginPanel", () => ({
+vi.mock("@/lib/domain/providers-api", () => mocks);
+vi.mock("@/app/components/providers/codex/OpenAICodexLoginPanel", () => ({
   default: () => <div>Desktop Codex sign-in</div>,
 }));
 

@@ -1,0 +1,517 @@
+/* Marketing headings use a slow, restrained color travel to keep the product story alive. */
+.landing-animated-gradient-text {
+  animation: landing-gradient-travel 12s ease-in-out infinite alternate;
+  will-change: background-position;
+}
+
+/* Keep the original AverQel artwork intact and place Kinesis on the second line. */
+.averqel-wordmark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  flex: 0 0 auto;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.averqel-wordmark__svg {
+  display: block;
+  height: auto;
+  max-width: 100%;
+  overflow: visible;
+}
+
+.dark .averqel-wordmark__svg,
+.dark .averqel-forge-login-lockup__averqel {
+  filter: brightness(2.35) saturate(1.05) contrast(1.05);
+}
+
+.forge-wordmark__text {
+  display: block;
+  color: var(--text-strong);
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+.averqel-wordmark--hero .forge-wordmark__text {
+  font-size: clamp(1.1rem, 2vw, 1.6rem);
+  letter-spacing: 0.015em;
+}
+
+.averqel-wordmark--nav .forge-wordmark__text {
+  font-size: 0.82rem;
+}
+
+.averqel-wordmark--footer .forge-wordmark__text {
+  font-size: 0.68rem;
+}
+
+.averqel-wordmark--mobile .forge-wordmark__text {
+  font-size: 0.7rem;
+}
+
+.dark .forge-wordmark__text {
+  color: #f1f5f9;
+}
+
+@keyframes kinesis-rgb-letter-wave {
+  0%,
+  100% {
+    color: #ff1744;
+  }
+  16% {
+    color: #ff8a00;
+  }
+  33% {
+    color: #ffe600;
+  }
+  50% {
+    color: #00f5ff;
+  }
+  66% {
+    color: #3d5afe;
+  }
+  83% {
+    color: #d500f9;
+  }
+}
+
+.kinesis-rgb-wordmark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-display);
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  line-height: 1;
+  user-select: none;
+}
+
+.averqel-wordmark--hero .kinesis-rgb-wordmark {
+  font-size: clamp(2.25rem, 4vw, 3.25rem);
+}
+
+.averqel-wordmark--nav .kinesis-rgb-wordmark {
+  font-size: 1.6rem;
+}
+
+.averqel-wordmark--footer .kinesis-rgb-wordmark,
+.averqel-wordmark--mobile .kinesis-rgb-wordmark {
+  font-size: 1.25rem;
+}
+
+.kinesis-rgb-wordmark--login {
+  font-size: clamp(2.25rem, 5vw, 3.35rem);
+}
+
+.kinesis-rgb-letter {
+  display: inline-block;
+  animation: kinesis-rgb-letter-wave 7s linear infinite;
+}
+
+.dark .kinesis-rgb-wordmark {
+  filter: brightness(1.35) saturate(1.1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kinesis-rgb-letter {
+    animation: none;
+    color: #00adfc;
+  }
+}
+
+.averqel-wordmark--nav,
+.averqel-wordmark--footer,
+.averqel-wordmark--mobile {
+  min-height: 1.25rem;
+}
+
+/* The supplied AverQel icon canvas has transparent side margins. Keep the
+ * original overlap so the icon and wordmark remain the same visual lockup. */
+.averqel-logo__mark-image--nav {
+  transform: translateX(-8px);
+}
+
+/* The collapsed rail keeps only a centered square mark. The wordmark remains
+ * mounted for the collapse animation but must not change the mark's center. */
+.averqel-logo--footer.averqel-logo--mark-only .averqel-logo__wordmark {
+  margin-left: 0;
+}
+
+.averqel-logo--mark-only .averqel-logo__mark-image {
+  transform: scale(1.16);
+  transform-origin: center;
+}
+
+.averqel-logo--nav .averqel-logo__wordmark {
+  margin-left: -20px;
+}
+
+.averqel-logo--hero .averqel-logo__wordmark {
+  margin-left: -2rem;
+}
+
+.averqel-logo--footer .averqel-logo__wordmark {
+  margin-left: -0.75rem;
+}
+
+.averqel-forge-login-lockup {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  max-width: min(760px, 94vw);
+  color: var(--text-strong);
+}
+
+.averqel-forge-login-lockup__wordmark {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.averqel-forge-login-lockup__icon {
+  display: block;
+  width: clamp(96px, 16vw, 144px);
+  height: auto;
+  object-fit: contain;
+}
+
+.averqel-forge-login-lockup__averqel {
+  display: block;
+  width: min(266px, 46vw);
+  height: auto;
+  object-fit: contain;
+}
+
+.averqel-forge-login-lockup__forge {
+  color: var(--text-strong);
+  font-family: var(--font-display);
+  font-size: clamp(1.15rem, 2.8vw, 1.85rem);
+  font-weight: 800;
+  letter-spacing: 0.015em;
+  line-height: 1;
+}
+
+.dark .averqel-forge-login-lockup__forge {
+  color: #f1f5f9;
+}
+
+/* Qel Connect's supplied telemetry mark uses a white primary parabola for
+ * dark surfaces. Darken that vector only on light surfaces so its complete
+ * shape remains visible without changing the approved artwork. The landing
+ * page and dark workspace palette both carry a `.dark` ancestor and retain
+ * the source colors. */
+.qel-connect-mark {
+  filter: brightness(0.62) saturate(1.2) contrast(1.18);
+}
+
+.dark .qel-connect-mark {
+  filter: none;
+}
+
+/* Auth entry screens retain the original AverQel lockup and place Kinesis below it. */
+.login-brand-lockup {
+  display: inline-flex;
+  max-width: min(296px, 82vw);
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .forge-wordmark__text {
+    animation: none;
+  }
+}
+
+@keyframes landing-gradient-travel {
+  from {
+    background-position: 0% 50%;
+  }
+
+  to {
+    background-position: 100% 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-animated-gradient-text {
+    animation: none;
+    background-position: 50% 50%;
+  }
+}
+
+.deepspace-welcome-title-accent {
+  display: inline-block;
+  width: fit-content;
+  color: #0f766e;
+  background-image: linear-gradient(
+    90deg,
+    #0f766e 0%,
+    #2563eb 16.6667%,
+    #7c3aed 33.3333%,
+    #0f766e 50%,
+    #2563eb 66.6667%,
+    #7c3aed 83.3333%,
+    #0f766e 100%
+  );
+  background-position: 0% 50%;
+  background-size: 200% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: deepspace-welcome-title-flow 5s linear infinite;
+}
+
+.dark .deepspace-welcome-title-accent {
+  color: #5eead4;
+  background-image: linear-gradient(
+    90deg,
+    #5eead4 0%,
+    #60a5fa 16.6667%,
+    #c4b5fd 33.3333%,
+    #5eead4 50%,
+    #60a5fa 66.6667%,
+    #c4b5fd 83.3333%,
+    #5eead4 100%
+  );
+}
+
+.deepspace-welcome-status {
+  display: flex;
+  min-height: 1.5rem;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.deepspace-wormhole {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  overflow: visible;
+  isolation: isolate;
+}
+
+.deepspace-wormhole__asset {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  object-fit: contain;
+  transform-origin: center;
+  animation: deepspace-wormhole-rotate 2.8s linear infinite;
+  will-change: transform;
+}
+
+@keyframes deepspace-wormhole-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.deepspace-welcome-status-label {
+  display: inline-block;
+  color: var(--text-muted);
+  background-image: linear-gradient(
+    105deg,
+    var(--text-muted) 0%,
+    var(--text-muted) 40%,
+    color-mix(in srgb, var(--accent-cyan) 58%, white) 50%,
+    var(--text-muted) 60%,
+    var(--text-muted) 100%
+  );
+  background-position: 120% 50%;
+  background-size: 240% 100%;
+  background-clip: text;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  font-size: 0.625rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  line-height: 1.25rem;
+  white-space: nowrap;
+  animation: deepspace-welcome-status-sweep 3.4s ease-in-out infinite;
+}
+
+@keyframes deepspace-welcome-status-sweep {
+  from {
+    background-position: 120% 50%;
+  }
+
+  to {
+    background-position: -120% 50%;
+  }
+}
+
+@keyframes deepspace-welcome-title-flow {
+  from {
+    background-position: 0% 50%;
+  }
+
+  to {
+    background-position: 100% 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .deepspace-welcome-title-accent {
+    animation: none;
+    background-position: 50% 50%;
+  }
+
+  .deepspace-welcome-status-label {
+    animation: none;
+    background: none;
+    color: var(--text-muted);
+    -webkit-text-fill-color: currentColor;
+  }
+}
+
+@media (forced-colors: active) {
+  .deepspace-welcome-title-accent {
+    color: CanvasText;
+    background: none;
+    -webkit-text-fill-color: CanvasText;
+    animation: none;
+  }
+
+  .deepspace-welcome-status-label {
+    color: CanvasText;
+    background: none;
+    -webkit-text-fill-color: CanvasText;
+    animation: none;
+  }
+}
+
+@keyframes dash-flow {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+
+@keyframes border-trace {
+  0% {
+    background-position: 0% 50%;
+  }
+
+  100% {
+    background-position: 240% 50%;
+  }
+}
+
+@keyframes border-trace-pulse {
+  0%,
+  100% {
+    opacity: 0.18;
+  }
+
+  50% {
+    opacity: 0.72;
+  }
+}
+
+@keyframes deepspace-composer-border-spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.deepspace-composer-runtime {
+  --deepspace-runtime-a: rgba(34, 211, 238, 0.95);
+  --deepspace-runtime-b: rgba(59, 130, 246, 0.9);
+  --deepspace-runtime-c: rgba(168, 85, 247, 0.9);
+  --deepspace-runtime-d: rgba(34, 197, 94, 0.95);
+  --deepspace-runtime-opacity: 0.28;
+}
+
+.deepspace-composer-runtime[data-runtime-phase="idle"] {
+  --deepspace-runtime-a: rgba(34, 197, 94, 0.8);
+  --deepspace-runtime-b: rgba(20, 184, 166, 0.68);
+  --deepspace-runtime-c: rgba(34, 211, 238, 0.62);
+  --deepspace-runtime-opacity: 0.18;
+}
+
+.deepspace-composer-runtime[data-runtime-phase="typing"] {
+  --deepspace-runtime-opacity: 0.42;
+}
+
+.deepspace-composer-runtime[data-runtime-phase="submitting"] {
+  --deepspace-runtime-a: rgba(250, 204, 21, 0.95);
+  --deepspace-runtime-b: rgba(249, 115, 22, 0.95);
+  --deepspace-runtime-c: rgba(34, 211, 238, 0.95);
+  --deepspace-runtime-opacity: 0.9;
+}
+
+.deepspace-composer-runtime[data-runtime-phase="thinking"] {
+  --deepspace-runtime-a: rgba(34, 211, 238, 0.98);
+  --deepspace-runtime-b: rgba(59, 130, 246, 0.95);
+  --deepspace-runtime-c: rgba(168, 85, 247, 0.95);
+  --deepspace-runtime-opacity: 0.82;
+}
+
+.deepspace-composer-runtime[data-runtime-phase="tool_calling"] {
+  --deepspace-runtime-opacity: 0.78;
+}
+
+.deepspace-composer-runtime[data-runtime-tool="web"] {
+  --deepspace-runtime-a: rgba(56, 189, 248, 0.98);
+  --deepspace-runtime-b: rgba(37, 99, 235, 0.95);
+  --deepspace-runtime-c: rgba(14, 165, 233, 0.85);
+}
+
+.deepspace-composer-runtime[data-runtime-tool="read"] {
+  --deepspace-runtime-a: rgba(52, 211, 153, 0.98);
+  --deepspace-runtime-b: rgba(20, 184, 166, 0.92);
+  --deepspace-runtime-c: rgba(34, 211, 238, 0.82);
+}
+
+.deepspace-composer-runtime[data-runtime-tool="write"] {
+  --deepspace-runtime-a: rgba(167, 139, 250, 0.98);
+  --deepspace-runtime-b: rgba(192, 132, 252, 0.92);
+  --deepspace-runtime-c: rgba(236, 72, 153, 0.82);
+}
+
+.deepspace-composer-runtime[data-runtime-phase="receiving"] {
+  --deepspace-runtime-a: rgba(45, 212, 191, 0.98);
+  --deepspace-runtime-b: rgba(34, 211, 238, 0.92);
+  --deepspace-runtime-c: rgba(74, 222, 128, 0.86);
+  --deepspace-runtime-opacity: 0.76;
+}
+
+.deepspace-composer-runtime[data-runtime-phase="completed"] {
+  --deepspace-runtime-a: rgba(255, 255, 255, 0.98);
+  --deepspace-runtime-b: rgba(34, 211, 238, 0.98);
+  --deepspace-runtime-c: rgba(74, 222, 128, 0.92);
+  --deepspace-runtime-opacity: 0.95;
+}
+
+.deepspace-composer-runtime[data-runtime-phase="error"] {
+  --deepspace-runtime-a: rgba(248, 113, 113, 0.98);
+  --deepspace-runtime-b: rgba(239, 68, 68, 0.92);
+  --deepspace-runtime-c: rgba(251, 146, 60, 0.88);
+  --deepspace-runtime-opacity: 0.9;
+}
+
+.deepspace-composer-border-trace {
+  opacity: var(--deepspace-runtime-opacity);
+  box-shadow: 0 0 calc(4px + var(--deepspace-context-ratio) * 12px)
+    hsl(
+      var(--deepspace-context-hue, 155) 85% 60% / calc(0.08 + var(--deepspace-context-ratio) * 0.2)
+    );
+  transition:
+    opacity 240ms ease,
+    filter 240ms ease;
+}

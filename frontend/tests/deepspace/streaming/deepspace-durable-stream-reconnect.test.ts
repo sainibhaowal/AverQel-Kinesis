@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseSseFrames } from "@/app/dashboard/deepspace/_lib/deepspace-stream";
+import { parseSseFrames } from "@/app/dashboard/deepspace/_lib/streaming/deepspace-stream";
 
 describe("durable stream reconnect", () => {
   it("reads SSE ids as durable cursors and preserves an incomplete frame", () => {

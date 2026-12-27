@@ -7,7 +7,7 @@ vi.mock("@/lib/api", () => ({
   fetchWithAuth: (...args: unknown[]) => fetchWithAuthMock(...args),
 }));
 
-import QueryDatasetPreview from "@/app/dashboard/query/_components/QueryDatasetPreview";
+import QueryDatasetPreview from "@/app/dashboard/query/_components/panels/QueryDatasetPreview";
 
 function response(payload: unknown) {
   return { ok: true, status: 200, json: async () => payload };

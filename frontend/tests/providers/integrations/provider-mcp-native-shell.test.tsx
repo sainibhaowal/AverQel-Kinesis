@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import ProvidersSettingsPage from "@/app/dashboard/settings/providers/page";
 import MCPInventoryList from "@/app/dashboard/settings/providers/_components/MCPInventoryList";
 
-vi.mock("@/lib/providers-api", () => ({
+vi.mock("@/lib/domain/providers-api", () => ({
   listProviders: vi.fn(async () => []),
   listAssignments: vi.fn(async () => []),
   listSupportedProviderTypes: vi.fn(async () => []),
@@ -29,7 +29,7 @@ vi.mock("@/lib/providers-api", () => ({
   rotateProviderSecret: vi.fn(),
 }));
 
-vi.mock("@/lib/mcp-api", () => ({
+vi.mock("@/lib/domain/mcp-api", () => ({
   getComposioSettings: vi.fn(async () => ({
     configured: true,
     masked_key: "comp_••••••••1234",

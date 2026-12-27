@@ -3,7 +3,7 @@ import {
   deepSpaceThreadReducer,
   initialDeepSpaceThreadState,
 } from "@/app/dashboard/deepspace/_lib/deepspace-thread";
-import type { DeepSpaceStreamEvent } from "@/app/dashboard/deepspace/_lib/deepspace-stream";
+import type { DeepSpaceStreamEvent } from "@/app/dashboard/deepspace/_lib/streaming/deepspace-stream";
 import { expect, test, describe } from "vitest";
 
 describe("TimelineStep Model", () => {

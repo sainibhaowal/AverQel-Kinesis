@@ -1,6 +1,6 @@
 "use client";
 
-import { AverQelLoader } from "@/app/components/ui/AverQelLoading";
+import { AverQelLoader } from "@/app/components/ui/feedback/AverQelLoading";
 
 import { createElement, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import {
@@ -30,8 +30,8 @@ import {
   type PluginEntry,
   type SessionPluginPreset,
 } from "../_lib/plugin-api";
-import { subscribeDefaultPresetChanged } from "@/app/dashboard/deepspace/_lib/agent-mode-api";
-import RoundedSelect from "../../../../components/ui/RoundedSelect";
+import { subscribeDefaultPresetChanged } from "@/app/dashboard/deepspace/_lib/api/agent-mode-api";
+import RoundedSelect from "../../../../components/ui/navigation/RoundedSelect";
 
 type PluginGroupProps = {
   title: string;

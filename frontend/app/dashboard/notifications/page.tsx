@@ -1,12 +1,12 @@
 "use client";
 
-import { AverQelLoader } from "@/app/components/ui/AverQelLoading";
+import { AverQelLoader } from "@/app/components/ui/feedback/AverQelLoading";
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
 import { BellRing, CheckCheck, RefreshCw, Trash2 } from "lucide-react";
-import DashboardSectionHeader from "@/app/components/ui/DashboardSectionHeader";
+import DashboardSectionHeader from "@/app/components/ui/navigation/DashboardSectionHeader";
 import { fetchWithAuth } from "@/lib/api";
 
 type Item = {

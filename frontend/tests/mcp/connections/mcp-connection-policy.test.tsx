@@ -1,12 +1,12 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import MCPConnectionPolicyPanel from "@/app/dashboard/mcp/_components/MCPConnectionPolicyPanel";
+import MCPConnectionPolicyPanel from "@/app/dashboard/mcp/_components/controls/MCPConnectionPolicyPanel";
 import { policy } from "@/tests/support/mcp-test-fixtures";
 
 const { updateMCPPolicy } = vi.hoisted(() => ({ updateMCPPolicy: vi.fn() }));
-vi.mock("@/lib/mcp-api", async () => ({
-  ...(await vi.importActual("@/lib/mcp-api")),
+vi.mock("@/lib/domain/mcp-api", async () => ({
+  ...(await vi.importActual("@/lib/domain/mcp-api")),
   updateMCPPolicy,
 }));
 

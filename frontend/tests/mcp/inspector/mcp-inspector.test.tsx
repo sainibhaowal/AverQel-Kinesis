@@ -7,10 +7,10 @@ vi.mock("next/navigation", () => ({
   useParams: () => ({ id: "server-1", entryId: "provider-1" }),
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
 }));
-vi.mock("@/lib/mcp-context", () => ({
+vi.mock("@/lib/domain/mcp-context", () => ({
   readMCPActiveContext: () => ({ conversation_id: "conversation-1", deepspace_id: "deepspace-1" }),
 }));
-vi.mock("@/lib/mcp-api", () => ({
+vi.mock("@/lib/domain/mcp-api", () => ({
   getMCPInspector: vi.fn().mockResolvedValue({
     server: {
       id: "server-1",

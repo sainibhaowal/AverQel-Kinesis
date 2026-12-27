@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 
-import { InteractiveImagePreview } from "@/app/dashboard/deepspace/_components/DeepSpaceLibraryPreview";
+import { InteractiveImagePreview } from "@/app/dashboard/deepspace/_components/library/DeepSpaceLibraryPreview";
 
 describe("DeepSpace interactive image preview", () => {
   it("zooms with the wheel and exposes reset/transform controls", () => {

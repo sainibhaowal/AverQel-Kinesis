@@ -7,9 +7,9 @@ import Link from "next/link";
 import { Settings2, Tag, Folder, Webhook, WandSparkles, Clock3, Plus } from "lucide-react";
 import { fetchWithAuth } from "@/lib/api";
 import toast from "react-hot-toast";
-import { averqelAlert, averqelPrompt } from "@/app/components/ui/AverQelDialogHost";
+import { averqelAlert, averqelPrompt } from "@/app/components/ui/overlays/AverQelDialogHost";
 import { useAuth } from "@/app/context/AuthContext";
-import { hasAdminRole, normalizeRole } from "@/lib/roles";
+import { hasAdminRole, normalizeRole } from "@/lib/auth/roles";
 
 type Item = {
   id: string;

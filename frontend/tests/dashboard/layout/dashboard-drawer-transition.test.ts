@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { drawerTransition } from "@/lib/drawerTransition";
+import { drawerTransition } from "@/lib/domain/drawerTransition";
 
 describe("sidebar drawer transition (expand-only animation)", () => {
   it("animates when expanding (drawer slides in from the left)", () => {

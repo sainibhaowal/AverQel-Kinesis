@@ -4,8 +4,8 @@ import { expect, it } from "vitest";
 import {
   renderStructuredToolInput,
   renderStructuredToolOutput,
-} from "@/app/dashboard/deepspace/_components/ToolRichPayload";
-import { TOOL_LABELS } from "@/app/dashboard/deepspace/_lib/constants";
+} from "@/app/dashboard/deepspace/_components/visuals/ToolRichPayload";
+import { TOOL_LABELS } from "@/app/dashboard/deepspace/_lib/modules/constants";
 
 it("labels every native tool the DeepSpace agent can call", () => {
   const nativeTools = [

@@ -4,7 +4,7 @@ import {
   calculateLiveTokensPerSecond,
   estimateLiveOutputTokens,
   mergeOutputTokenEstimate,
-} from "@/app/dashboard/deepspace/_lib/live-token-metrics";
+} from "@/app/dashboard/deepspace/_lib/streaming/live-token-metrics";
 
 describe("live DeepSpace token metrics", () => {
   it("counts answer and reasoning chunks while a response is streaming", () => {

@@ -1,10 +1,14 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { vi } from "vitest";
-import { listProviders, refreshProviderModels, type ProviderConfig } from "@/lib/providers-api";
+import {
+  listProviders,
+  refreshProviderModels,
+  type ProviderConfig,
+} from "@/lib/domain/providers-api";
 
 import ProvidersSettingsPage from "@/app/dashboard/settings/providers/page";
 
-vi.mock("@/lib/providers-api", () => ({
+vi.mock("@/lib/domain/providers-api", () => ({
   listProviders: vi.fn(async () => [
     {
       id: "provider-1",

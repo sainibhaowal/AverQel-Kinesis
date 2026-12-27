@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { vi } from "vitest";
 
-import ProviderModelPicker from "@/app/components/providers/ProviderModelPicker";
-import type { ProviderModel } from "@/lib/providers-api";
+import ProviderModelPicker from "@/app/components/providers/display/ProviderModelPicker";
+import type { ProviderModel } from "@/lib/domain/providers-api";
 
 const models: ProviderModel[] = [
   {

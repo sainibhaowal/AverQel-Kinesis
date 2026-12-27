@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { vi } from "vitest";
 
-import ProviderAssignmentsEditor from "@/app/components/providers/ProviderAssignmentsEditor";
+import ProviderAssignmentsEditor from "@/app/components/providers/forms/ProviderAssignmentsEditor";
 
 describe("provider assignments editor", () => {
   it("filters providers by feature capability and saves a scope", () => {

@@ -7,7 +7,7 @@ vi.mock("@/lib/api", () => ({
   fetchWithAuth: (...args: unknown[]) => fetchWithAuthMock(...args),
 }));
 
-import QueryComposer from "@/app/dashboard/query/_components/QueryComposer";
+import QueryComposer from "@/app/dashboard/query/_components/composer/QueryComposer";
 
 const composerDefaults = {
   query: "",

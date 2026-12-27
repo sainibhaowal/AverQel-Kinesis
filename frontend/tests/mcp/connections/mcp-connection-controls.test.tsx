@@ -1,18 +1,19 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { MCPConnectionPolicy, MCPMarketplaceEntry, MCPTool } from "@/lib/mcp-api";
-import MCPConnectionPolicyPanel from "@/app/dashboard/mcp/_components/MCPConnectionPolicyPanel";
-import MCPProviderDetails from "@/app/dashboard/mcp/_components/MCPProviderDetails";
-import MCPToolPermissionTable from "@/app/dashboard/mcp/_components/MCPToolPermissionTable";
+import type { MCPConnectionPolicy, MCPMarketplaceEntry, MCPTool } from "@/lib/domain/mcp-api";
+import MCPConnectionPolicyPanel from "@/app/dashboard/mcp/_components/controls/MCPConnectionPolicyPanel";
+import MCPProviderDetails from "@/app/dashboard/mcp/_components/cards/MCPProviderDetails";
+import MCPToolPermissionTable from "@/app/dashboard/mcp/_components/controls/MCPToolPermissionTable";
 
 const { updateMCPPolicyMock, updateMCPToolPolicyMock } = vi.hoisted(() => ({
   updateMCPPolicyMock: vi.fn(),
   updateMCPToolPolicyMock: vi.fn(),
 }));
 
-vi.mock("@/lib/mcp-api", async () => {
-  const actual = await vi.importActual<typeof import("@/lib/mcp-api")>("@/lib/mcp-api");
+vi.mock("@/lib/domain/mcp-api", async () => {
+  const actual =
+    await vi.importActual<typeof import("@/lib/domain/mcp-api")>("@/lib/domain/mcp-api");
   return {
     ...actual,
     updateMCPPolicy: updateMCPPolicyMock,

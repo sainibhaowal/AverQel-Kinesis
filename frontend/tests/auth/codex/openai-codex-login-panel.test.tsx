@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import OpenAICodexLoginPanel from "@/app/components/providers/OpenAICodexLoginPanel";
+import OpenAICodexLoginPanel from "@/app/components/providers/codex/OpenAICodexLoginPanel";
 
 const cliAccount: ElectronCodexAccount = {
   id: "0123456789abcdef0123456789abcdef",
