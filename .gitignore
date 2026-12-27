@@ -79,6 +79,7 @@ next-env.d.ts
 /ZevaConnector/
 /scratch/
 /AverQel Harness/
+/KineSIS_Web/
 /applications/*
 !/applications/desktop/
 !/applications/desktop/electron/

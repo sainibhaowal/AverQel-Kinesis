@@ -117,9 +117,9 @@ test("openUrl validates http(s) URLs and rejects other schemes", async () => {
   const { electron, openedUrls } = createFakeElectron();
   const controller = createDesktopToolsController({ electron, platform: "linux" });
 
-  const res = await controller.openUrl("https://averqel.com/docs");
-  assert.equal(res.url, "https://averqel.com/docs");
-  assert.deepEqual(openedUrls, ["https://averqel.com/docs"]);
+  const res = await controller.openUrl("https://kinesis.averqel.com/docs");
+  assert.equal(res.url, "https://kinesis.averqel.com/docs");
+  assert.deepEqual(openedUrls, ["https://kinesis.averqel.com/docs"]);
 
   await assert.rejects(() => controller.openUrl("file:///etc/passwd"), /Only http\(s\) URLs/);
 });

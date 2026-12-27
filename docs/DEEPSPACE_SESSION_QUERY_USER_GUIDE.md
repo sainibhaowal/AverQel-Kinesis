@@ -173,7 +173,7 @@ Direct, low-level access to raw event store:
 | Tool catalogue | `backend/docs/deepspace/11-deepspace-native-tool-surface.md` |
 | Session Events Model | `backend/app/deepspace/models/session_event.py` |
 | Trajectory Panel | `frontend/app/dashboard/deepspace/_components/DeepSpaceSidePanel.tsx` |
-| In-app help | `frontend/app/documentation/deepspace/page.tsx` |
+| Hosted user help | `/docs/deepspace` |
 
 ---
 

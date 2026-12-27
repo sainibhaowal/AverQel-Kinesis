@@ -149,7 +149,8 @@ node scripts/electron.mjs dev
 
 This starts local development services; it does not build a release installer.
 For browser-only local development, `./start-local.sh all` starts the web app
-and API. See [frontend development](frontend/README.md) and the
+and API. See [frontend development](frontend/README.md),
+[frontend engineering docs](frontend/docs/README.md), and the
 [desktop guide](applications/desktop/README.md) for additional details.
 
 ## Run checks
@@ -179,7 +180,7 @@ applications/desktop/   Electron shell, packaging, and desktop tests
 backend/                Local Python API and backend tests
 benchmarks/             Retrieval benchmark guides, code, and results
 docs/                   Project artwork, diagrams, and user guides
-frontend/               Next.js interface, browser tests, and unit tests
+frontend/               Next.js interface, engineering docs (docs/), and tests
 version/                Release Please version and changelog files
 .github/workflows/      CI, Release Please, and desktop packaging workflows
 ```

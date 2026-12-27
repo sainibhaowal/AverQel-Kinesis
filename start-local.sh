@@ -79,7 +79,7 @@ run_tests() {
     elif [ -d ".venv" ]; then
         source .venv/bin/activate
     fi
-    pytest -o addopts="" tests/unit/test_deepspace_chat_service.py tests/unit/test_request_priority.py tests/unit/test_dashboard_routes.py
+    pytest -o addopts="" tests/unit/deepspace/test_deepspace_chat_service.py tests/unit/general/test_request_priority.py tests/unit/system/test_dashboard_routes.py
 
     echo ""
     echo "=========================================================="
@@ -99,7 +99,7 @@ start_all() {
     echo "• Cache: Transient cache directory (~/.averqel-harness/cache)"
     echo "• Cache / EventBus: Embedded In-Memory FakeRedis"
     echo "• Tasks: In-process eager Celery"
-echo "• Runs as a local desktop process"
+    echo "• Runs as a local desktop process"
     echo "=========================================================="
     echo ""
 

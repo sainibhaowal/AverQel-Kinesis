@@ -140,7 +140,7 @@ Section "AverQel Kinesis" SecMain
     CreateDirectory "$SMPROGRAMS\AverQel Kinesis"
     CreateShortcut "$SMPROGRAMS\AverQel Kinesis\AverQel Kinesis.lnk" "$INSTDIR\AverQel Kinesis.exe" "" "$INSTDIR\icon.ico" 0
     CreateShortcut "$SMPROGRAMS\AverQel Kinesis\Uninstall.lnk" "$INSTDIR\uninstall.exe" "" "$INSTDIR\icon.ico" 0
-    CreateShortcut "$SMPROGRAMS\AverQel Kinesis\Documentation.lnk" "https://averqel.com/docs" "" "$INSTDIR\icon.ico" 0
+    CreateShortcut "$SMPROGRAMS\AverQel Kinesis\Documentation.lnk" "https://kinesis.averqel.com/docs" "" "$INSTDIR\icon.ico" 0
 
     ; Desktop shortcut
     CreateShortcut "$DESKTOP\AverQel Kinesis.lnk" "$INSTDIR\AverQel Kinesis.exe" "" "$INSTDIR\icon.ico" 0
@@ -153,7 +153,7 @@ Section "AverQel Kinesis" SecMain
 SectionEnd
 
 Section -AdditionalIcons
-    CreateShortcut "$SMPROGRAMS\AverQel Kinesis\Documentation.lnk" "https://averqel.com/docs"
+    CreateShortcut "$SMPROGRAMS\AverQel Kinesis\Documentation.lnk" "https://kinesis.averqel.com/docs"
     CreateShortcut "$SMPROGRAMS\AverQel Kinesis\Uninstall.lnk" "$INSTDIR\uninstall.exe"
 SectionEnd
 

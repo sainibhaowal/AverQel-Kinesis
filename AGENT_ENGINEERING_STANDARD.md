@@ -128,7 +128,7 @@ review.
 
 | Change area | Review and update when applicable |
 | --- | --- |
-| User-visible web or desktop behavior | In-app help under `frontend/app/documentation/`, user-facing README, screenshots or workflow steps |
+| User-visible web or desktop behavior | Hosted user guides under `KineSIS_Web/web/app/docs/`, legacy routes in `frontend/app/documentation/`, user-facing README, screenshots or workflow steps |
 | Backend API or integration | API schema/OpenAPI, API examples, permissions, errors, compatibility notes |
 | Data model or migration | Schema/data-flow docs, upgrade and recovery steps, retention and deletion behavior |
 | Configuration or local development | `.env` examples, setup docs, command references, prerequisites, defaults |

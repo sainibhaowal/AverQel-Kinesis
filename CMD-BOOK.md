@@ -21,7 +21,11 @@ pnpm --dir frontend lint
 pnpm --dir frontend test
 pnpm --dir frontend exec tsc --noEmit
 pnpm --dir frontend build
+pnpm --dir frontend e2e:smoke
 ```
+
+See [`frontend/docs/README.md`](frontend/docs/README.md) for frontend
+architecture, module boundaries, styling, and testing conventions.
 
 For backend changes, use the project virtual environment from `backend/`:
 

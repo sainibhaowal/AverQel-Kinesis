@@ -8,7 +8,7 @@ development.
 
 Use Node.js 22 and pnpm 10. The
 workspace declaration in `pnpm-workspace.yaml` is required so the checked-in
-Vitest 3 toolchain is installed instead of falling back to an incompatible
+Vitest 4 toolchain is installed instead of falling back to an incompatible
 temporary Vitest version.
 
 ```bash
@@ -31,9 +31,9 @@ Electron together:
 node scripts/electron.mjs dev
 ```
 
-The frontend development server listens on `http://127.0.0.1:1030`.
+The frontend development server listens on `http://127.0.0.1:10030`.
 
-Open [http://127.0.0.1:1030](http://127.0.0.1:1030) with your browser to see the result.
+Open [http://127.0.0.1:10030](http://127.0.0.1:10030) with your browser to see the result.
 
 ## Tavily Web Search Provider
 
@@ -228,7 +228,8 @@ The repository pins Node.js 22 and pnpm 10.28.2. Desktop packages are built
 through the GitHub Actions artifact workflow; this frontend is not published
 as a separate hosted web service.
 
-See the [Electron guide](../applications/desktop/README.md), the repository
+See the [frontend engineering docs](docs/README.md), the
+[Electron guide](../applications/desktop/README.md), the repository
 [overview](../README.md), the
-[backend documentation index](../backend/docs/README.md), and the root
+[DeepSpace manual](../backend/docs/deepspace/README.md), and the root
 [contributor guide](../CONTRIBUTING.md) for product, environment, and release details.
