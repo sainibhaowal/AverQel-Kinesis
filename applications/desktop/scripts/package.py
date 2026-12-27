@@ -89,29 +89,36 @@ class DesktopPackager:
         print("\n🔍 Validating build environment...")
 
         # Check Node.js version
-        node_version = await self._run_command(["node", "--version"])
-        print(f"   Node.js: {node_version.strip()}")
+        node_result = await self._run_command(["node", "--version"])
+        if node_result.returncode != 0:
+            raise RuntimeError("Node.js is required but could not be executed.")
+        print(f"   Node.js: {node_result.stdout.strip()}")
 
         # Check pnpm
-        pnpm_version = await self._run_command(["pnpm", "--version"])
-        print(f"   pnpm: {pnpm_version.strip()}")
+        pnpm_result = await self._run_command(["pnpm", "--version"])
+        if pnpm_result.returncode != 0:
+            raise RuntimeError("pnpm is required but could not be executed.")
+        print(f"   pnpm: {pnpm_result.stdout.strip()}")
 
         # Check Python version
-        python_version = await self._run_command(["python3.12", "--version"])
-        print(f"   Python: {python_version.strip()}")
+        python_cmd = "python" if platform.system() == "Windows" else "python3.12"
+        python_result = await self._run_command([python_cmd, "--version"])
+        if python_result.returncode != 0:
+            raise RuntimeError(f"{python_cmd} (3.12) is required but could not be executed.")
+        print(f"   Python: {python_result.stdout.strip()}")
 
         # Check PyInstaller
-        try:
-            pyinstaller_version = await self._run_command(["python3.12", "-m", "PyInstaller", "--version"])
-            print(f"   PyInstaller: {pyinstaller_version.strip()}")
-        except subprocess.CalledProcessError:
+        pyinstaller_result = await self._run_command([python_cmd, "-m", "PyInstaller", "--version"])
+        if pyinstaller_result.returncode == 0:
+            print(f"   PyInstaller: {pyinstaller_result.stdout.strip()}")
+        else:
             print("   ⚠️  PyInstaller not available, will install via build script")
 
         # Check electron-builder
-        try:
-            eb_version = await self._run_command(["npx", "electron-builder", "--version"])
-            print(f"   electron-builder: {eb_version.strip()}")
-        except subprocess.CalledProcessError:
+        eb_result = await self._run_command(["pnpm", "exec", "electron-builder", "--version"])
+        if eb_result.returncode == 0:
+            print(f"   electron-builder: {eb_result.stdout.strip()}")
+        else:
             print("   ⚠️  electron-builder not available")
 
         # Check platform-specific tools
@@ -128,9 +135,12 @@ class DesktopPackager:
         }
         for tool, name in tools.items():
             try:
-                await self._run_command([tool, "/?"])
-                print(f"   ✅ {name}: available")
-            except (subprocess.CalledProcessError, FileNotFoundError):
+                result = await self._run_command([tool, "/?"])
+                if result.returncode == 0:
+                    print(f"   ✅ {name}: available")
+                else:
+                    print(f"   ⚠️  {name}: exited with code {result.returncode} ({tool})")
+            except FileNotFoundError:
                 print(f"   ⚠️  {name}: not found ({tool})")
 
     async def _check_linux_tools(self) -> None:
@@ -144,9 +154,12 @@ class DesktopPackager:
         }
         for tool, name in tools.items():
             try:
-                await self._run_command([tool, "--version"])
-                print(f"   ✅ {name}: available")
-            except (subprocess.CalledProcessError, FileNotFoundError):
+                result = await self._run_command([tool, "--version"])
+                if result.returncode == 0:
+                    print(f"   ✅ {name}: available")
+                else:
+                    print(f"   ⚠️  {name}: exited with code {result.returncode} ({tool})")
+            except FileNotFoundError:
                 print(f"   ⚠️  {name}: not found ({tool})")
 
     async def _prepare_directories(self) -> None:
@@ -177,7 +190,7 @@ class DesktopPackager:
         result = await self._run_command(
             ["node", "scripts/build-backend.mjs"],
             cwd=self.desktop_root,
-            env={**os.environ, **{"PYTHONPATH": str(self.backend_root)}}
+            env=env,
         )
 
         if result.returncode != 0:
@@ -199,9 +212,10 @@ class DesktopPackager:
         """Build the frontend."""
         print("\n🔨 Building frontend...")
 
+        # Build the static desktop frontend export
         result = await self._run_command(
-            ["pnpm", "run", "build"],
-            cwd=self.frontend_root
+            ["node", "scripts/prepare-frontend.mjs"],
+            cwd=self.desktop_root,
         )
 
         if result.returncode != 0:
@@ -232,7 +246,6 @@ class DesktopPackager:
             self.assets_dir / "icon.ico",
             self.assets_dir / "icon.icns",
             self.assets_dir / "icon.png",
-            self.assets_dir / "icon.icns",
             self.assets_dir / "LICENSE",
         ]
 
@@ -268,11 +281,10 @@ class DesktopPackager:
 
         # Run electron-builder
         cmd = [
-            "npx", "electron-builder",
+            "pnpm", "exec", "electron-builder",
             *target_args,
             *arch_args,
             "--publish", "never",
-            "--config", "package.json",
         ]
 
         print(f"   Running: {' '.join(cmd)}")
@@ -286,31 +298,27 @@ class DesktopPackager:
         return 0
 
     async def _run_smoke_tests(self) -> int:
-        """Run smoke tests on the packaged application."""
+        """Run smoke tests on the packaged backend runtime."""
         print("\n🧪 Running smoke tests...")
 
-        # Find the built application
-        app_paths = list(self.dist_dir.rglob("*.exe")) if platform.system() == "Windows" else \
-                    list(self.dist_dir.rglob("*.dmg")) if platform.system() == "Darwin" else \
-                    list(self.dist_dir.rglob("*.AppImage")) + list(self.dist_dir.rglob("*.deb")) + list(self.dist_dir.rglob("*.rpm"))
-
-        if not app_paths:
-            print("   ⚠️  No packaged application found, skipping smoke tests")
+        backend_exe = self.backend_root / "dist" / "averqel-backend" / (
+            "averqel-backend.exe" if platform.system() == "Windows" else "averqel-backend"
+        )
+        if not backend_exe.exists():
+            print(f"   ⚠️  Packaged backend not found at {backend_exe}, skipping smoke tests")
             return 0
 
-        app_path = app_paths[0]
-        print(f"   Testing: {app_path}")
+        print(f"   Testing: {backend_exe}")
 
         result = await self._run_command(
-            ["node", "scripts/smoke-packaged-backend.cjs", str(app_path)],
-            cwd=self.desktop_root
+            ["node", "scripts/smoke-packaged-backend.cjs"],
+            cwd=self.desktop_root,
         )
 
         if result.returncode != 0:
-            print("   ⚠️  Smoke tests failed (non-blocking)")
-        else:
-            print("   ✅ Smoke tests passed")
+            raise RuntimeError(f"Smoke tests failed with exit code {result.returncode}")
 
+        print("   ✅ Smoke tests passed")
         return 0
 
     async def _run_command(

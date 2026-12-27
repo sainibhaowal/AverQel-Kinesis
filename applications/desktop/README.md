@@ -6,10 +6,13 @@ starts the backend on loopback port `11001`, waits for its health check, then
 opens the UI; closing the app stops that backend. No separate Python service,
 hosted API server, or manual port startup is required.
 
-The app uses product ID `com.averqel.kinesis` and one app-owned data home,
-`~/.averqel-harness`. Chats, sessions, SQLite databases, logs, encrypted
-secrets, downloaded ONNX embedding/reranker models, and the Electron profile
-live below that directory. The default project workspace
+The app uses product ID `com.averqel.kinesis`, license `Apache-2.0`, and one
+app-owned data home, `~/.averqel-harness`. It creates these subdirectories on
+first startup (mode `0700`): `db/`, `storage/`, `cache/`, `secrets/`, `mcp/`,
+`logs/`, `exports/`, `models/`, `keys/`, `workspaces/`, `electron/`, and
+`searxng/`. Chats, sessions, SQLite databases, logs, encrypted secrets,
+downloaded ONNX embedding/reranker models, and the Electron profile live below
+that directory. The default project workspace
 is `~/Kinesis` itself. On first use, old default-workspace files are moved
 there when safe; conflicts remain in the old folder. If symlinks exist, regular
 files are copied and the old folder stays intact so relative links keep working.
@@ -126,6 +129,19 @@ pnpm --dir applications/desktop build:windows:x64
 pnpm --dir applications/desktop build:windows:arm64
 ```
 
+### Build and maintenance scripts
+
+| Script | Role |
+| --- | --- |
+| `scripts/build-backend.mjs` | Creates/reuses the isolated Python 3.12 build venv, installs `backend/requirements.txt` and `backend/requirements-build.txt`, stages `alembic/` and `alembic.ini`, and runs PyInstaller with `backend/averqel-backend.spec`. |
+| `scripts/prepare-frontend.mjs` | Runs the static Next.js desktop export (`BUILD_TARGET=desktop`, `NEXT_PUBLIC_API_URL=http://127.0.0.1:11001/api/v1`) into `frontend/out`. |
+| `scripts/spawn-frontend-build.mjs` | Launches `pnpm` directly on Unix and via `ComSpec` (`pnpm.cmd`) on Windows. |
+| `scripts/prepare-brand-assets.mjs` | Copies canonical `AverQel_Text.svg`, `AntiAtom_Icon.svg`, and root `LICENSE` into `applications/desktop/assets/`. |
+| `scripts/audit-backend-bundle.mjs` | Rejects accidentally bundled Hugging Face/model weight files in the frozen backend directory (covered by unit tests). |
+| `scripts/smoke-packaged-backend.cjs` | Launches `backend/dist/averqel-backend` against a temp `AVERQEL_HOME` and checks `/api/v1/health/live`, `/api/v1/health/ready`, `/openapi.json`, and initial SQLite/storage creation. |
+| `scripts/package.py` | Optional Python orchestrator wrapping backend build, static frontend export, asset staging, `electron-builder`, and backend smoke test. |
+| `scripts/generate-desktop-icons.py` | Maintenance helper to regenerate `icon.png`, `icon.ico`, and `icon.icns` from `frontend/public/brand/AntiAtom_Icon.svg` (requires ImageMagick). |
+
 Linux commands produce `.deb`, `.rpm`, and `.AppImage`; Windows commands
 produce NSIS `.exe` installers. This project publishes desktop packages only
 for Linux and Windows. macOS packaging is not provided. Supported CPU
@@ -221,7 +237,11 @@ Codex CLI reads its own local sign-in; the backend does not load or copy CLI
 tokens. Provider settings contain an opaque account identifier and the model
 catalog, not the CLI email. API-key CLI sessions are not treated as ChatGPT
 plan access. The desktop renderer reads this CLI status and catalog from the
-backend. Electron does not resolve, inspect, or launch Codex CLI.
+backend. When launching the packaged backend, `electron/backend-runtime.cjs`
+detects installed user-shell `PATH` entries and forwards `CODEX_CLI_PATH`,
+`OPENCODE_CLI_PATH`, and `ANTIGRAVITY_CLI_PATH` if found so the backend can
+discover locally installed CLIs; Electron does not run CLI inference or read
+CLI tokens.
 
 ChatGPT browser sign-in, account records, token refresh/revocation, model
 discovery, and Responses API inference belong to the local backend provider in
@@ -301,6 +321,7 @@ categorized native tools.
 
 ## Auto-Updater, Deep Links, and Native OS Notifications
 
-- **Auto-Updater (`electron/auto-updater.cjs`)**: Uses `electron-updater` with `autoDownload = false` and `autoInstallOnAppQuit = true`. Packaged builds check for updates in the background, prompt the user with **Download & Restart** / **Later**, and offer **Restart Now** once downloaded.
+- **Auto-Updater (`electron/auto-updater.cjs`)**: Uses `electron-updater` with `autoDownload = false` and `autoInstallOnAppQuit = true`. Packaged builds check for updates in the background, prompt the user with **Download & Restart** / **Later**, and offer **Restart Now** once downloaded. Desktop **Settings** exposes live updater status and a manual **Check for Updates** button wired to `window.electron.updater`.
+- **File Access Permissions (`electron/file-access.cjs`)**: Classifies paths into `workspace`, `home`, `system`, and `external` scopes, enforces `isAverQelSender` trust validation across both dev and packaged loopback origins, supports `grant`, `listPermissions`, and `revoke`, and is surfaced under Desktop **Settings → File Access Permissions**.
 - **Deep Links (`electron/deep-links.cjs`)**: Registers `averqel://` (`app.setAsDefaultProtocolClient("averqel")` + `build.protocols` in `package.json`). Handles cold-start arguments, `second-instance`, and macOS `open-url`, routing links such as `averqel://deepspace?chatId=<id>` through `CodexRuntimeBridge` once the renderer is ready.
 - **Native OS Notifications (`electron/notifications.cjs`)**: Shows native desktop notifications when a DeepSpace run finishes or requires approval while the window is minimized or unfocused, focusing the window and opening the target chat on click.
