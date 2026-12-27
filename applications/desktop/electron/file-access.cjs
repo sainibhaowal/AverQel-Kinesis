@@ -1,6 +1,6 @@
 "use strict";
 
-const { dialog, shell } = require("electron");
+const { BrowserWindow, dialog } = require("electron");
 const path = require("node:path");
 
 const FILE_ACCESS_SCOPES = {
@@ -69,7 +69,7 @@ function isOperationAllowed(scope, operation) {
 /**
  * Show a file access permission dialog to the user.
  */
-async function showFileAccessDialog(window, options) {
+async function showFileAccessDialog(window, options, dialogImpl = dialog) {
   const {
     path: filePath,
     operation,
@@ -110,7 +110,7 @@ async function showFileAccessDialog(window, options) {
     "Always Deny",
   ];
 
-  const response = await dialog.showMessageBox(window, {
+  const response = await dialogImpl.showMessageBox(window, {
     type: "question",
     title: "File Access Request",
     message,
@@ -138,19 +138,38 @@ async function showFileAccessDialog(window, options) {
 /**
  * Register IPC handlers for file access permissions.
  */
-function registerFileAccessIpcHandlers({ ipcMain, getWindow, getWorkspaceRoot, getHomeDir }) {
-  ipcMain.handle("file-access:request", async (event, options) => {
-    if (!isAverQelSender(event)) {
-      throw new Error("Unauthorized file access request.");
+function registerFileAccessIpcHandlers({
+  ipcMain,
+  getWindow,
+  getWorkspaceRoot,
+  getHomeDir,
+  isAverQelSender: isTrustedSender = isAverQelSender,
+  dialogImpl = dialog,
+  browserWindowImpl = BrowserWindow,
+  permissionStore = new Map(),
+}) {
+  const authorize = (event, action) => {
+    if (!isTrustedSender(event)) {
+      throw new Error(`Unauthorized file access ${action}.`);
     }
+  };
 
-    const window = getWindow();
+  const makeKey = (rawPath, scope) =>
+    `${String(scope || "").trim()}::${path.resolve(String(rawPath || ""))}`;
+
+  const listPermissions = () => Array.from(permissionStore.values());
+
+  ipcMain.handle("file-access:request", async (event, options = {}) => {
+    authorize(event, "request");
+
+    const window =
+      browserWindowImpl?.fromWebContents?.(event.sender) || getWindow?.() || null;
     if (!window) {
-      return { decision: "deny", reason: "No window available" };
+      return { success: false, decision: "deny", reason: "No window available" };
     }
 
     try {
-      const result = await showFileAccessDialog(BrowserWindow.fromWebContents(event.sender), options);
+      const result = await showFileAccessDialog(window, options, dialogImpl);
       return { success: true, ...result };
     } catch (error) {
       console.error("File access dialog error:", error);
@@ -158,50 +177,98 @@ function registerFileAccessIpcHandlers({ ipcMain, getWindow, getWorkspaceRoot, g
     }
   });
 
-  ipcMain.handle("file-access:check", async (event, { path, operation }) => {
-    if (!isAverQelSender(event)) {
-      throw new Error("Unauthorized file access check.");
+  ipcMain.handle("file-access:check", async (event, payload = {}) => {
+    authorize(event, "check");
+
+    const targetPath = typeof payload.path === "string" ? payload.path : "";
+    const operation = typeof payload.operation === "string" ? payload.operation : "";
+    if (!targetPath || !FILE_OPERATIONS.includes(operation)) {
+      return {
+        success: false,
+        allowed: false,
+        scope: null,
+        path: targetPath,
+        operation,
+        error: "Invalid file path or operation.",
+      };
     }
 
     const workspaceRoot = getWorkspaceRoot();
     const homeDir = getHomeDir();
-    const scope = getFileScope(path, workspaceRoot, process.env.HOME || process.env.USERPROFILE);
-    const allowed = isOperationAllowed(scope, operation);
+    const scope = getFileScope(targetPath, workspaceRoot, homeDir);
+    const stored = permissionStore.get(makeKey(targetPath, scope));
+    if (
+      stored &&
+      Array.isArray(stored.operations) &&
+      stored.operations.includes(operation)
+    ) {
+      if (stored.decision === "always_allow") {
+        return { success: true, allowed: true, scope, path: targetPath, operation, source: "rule" };
+      }
+      if (stored.decision === "always_deny") {
+        return { success: true, allowed: false, scope, path: targetPath, operation, source: "rule" };
+      }
+    }
 
+    const allowed = isOperationAllowed(scope, operation);
     return {
       success: true,
       allowed,
       scope,
-      path,
+      path: targetPath,
       operation,
+      source: "default",
     };
   });
 
   ipcMain.handle("file-access:list-permissions", async (event) => {
-    if (!isAverQelSender(event)) {
-      throw new Error("Unauthorized file access list request.");
-    }
-
-    // Return stored permissions from the backend service
-    // This would be implemented to return stored permissions
-    return { success: true, permissions: [] };
+    authorize(event, "list request");
+    return { success: true, permissions: listPermissions() };
   });
 
-  ipcMain.handle("file-access:grant", async (event, { path, scope, operations, decision }) => {
-    if (!isAverQelSender(event)) {
-      throw new Error("Unauthorized permission grant.");
+  ipcMain.handle("file-access:grant", async (event, payload = {}) => {
+    authorize(event, "permission grant");
+    const targetPath = typeof payload.path === "string" ? payload.path.trim() : "";
+    if (!targetPath) {
+      return { success: false, error: "A file path is required." };
     }
-
-    // Forward to backend to persist
-    return { success: true };
+    const workspaceRoot = getWorkspaceRoot();
+    const homeDir = getHomeDir();
+    const scope =
+      typeof payload.scope === "string" && payload.scope.trim()
+        ? payload.scope.trim()
+        : getFileScope(targetPath, workspaceRoot, homeDir);
+    const operations = Array.isArray(payload.operations)
+      ? payload.operations.filter((op) => FILE_OPERATIONS.includes(op))
+      : [...FILE_OPERATIONS];
+    const decision =
+      payload.decision === "always_deny" ? "always_deny" : "always_allow";
+    const resolvedPath = path.resolve(targetPath);
+    const entry = {
+      path: resolvedPath,
+      scope,
+      operations,
+      decision,
+      updatedAt: new Date().toISOString(),
+    };
+    permissionStore.set(makeKey(resolvedPath, scope), entry);
+    return { success: true, permission: entry };
   });
 
-  ipcMain.handle("file-access:revoke", async (event, { path, scope }) => {
-    if (!isAverQelSender(event)) {
-      throw new Error("Unauthorized permission revoke.");
+  ipcMain.handle("file-access:revoke", async (event, payload = {}) => {
+    authorize(event, "permission revoke");
+    const targetPath = typeof payload.path === "string" ? payload.path.trim() : "";
+    if (!targetPath) {
+      return { success: false, error: "A file path is required." };
     }
-
-    return { success: true };
+    const workspaceRoot = getWorkspaceRoot();
+    const homeDir = getHomeDir();
+    const scope =
+      typeof payload.scope === "string" && payload.scope.trim()
+        ? payload.scope.trim()
+        : getFileScope(targetPath, workspaceRoot, homeDir);
+    const removed = permissionStore.delete(makeKey(targetPath, scope));
+    return { success: true, removed };
   });
 }
 

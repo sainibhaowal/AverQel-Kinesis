@@ -99,6 +99,52 @@ declare global {
         cancelStream: (streamId: string) => Promise<boolean>;
         onStreamEvent: (callback: (frame: ElectronLocalRuntimeStreamFrame) => void) => () => void;
       };
+      fileAccess?: {
+        request: (options: {
+          path: string;
+          operation: "read" | "write" | "delete" | "list";
+          scope?: "workspace" | "home" | "system" | "external";
+          source?: string;
+          details?: string;
+        }) => Promise<{
+          success?: boolean;
+          decision: "allow" | "deny" | "always_allow" | "always_deny";
+          checkboxChecked?: boolean;
+          reason?: string;
+        }>;
+        check: (
+          path: string,
+          operation: "read" | "write" | "delete" | "list",
+        ) => Promise<{
+          success: boolean;
+          allowed: boolean;
+          scope: "workspace" | "home" | "system" | "external" | null;
+          path: string;
+          operation: string;
+          source?: "rule" | "default";
+          error?: string;
+        }>;
+        listPermissions: () => Promise<{
+          success: boolean;
+          permissions: Array<{
+            path: string;
+            scope: string;
+            operations: string[];
+            decision: "always_allow" | "always_deny";
+            updatedAt: string;
+          }>;
+        }>;
+        grant: (
+          path: string,
+          scope: string,
+          operations: string[],
+          decision: "always_allow" | "always_deny",
+        ) => Promise<{ success: boolean; permission?: Record<string, unknown>; error?: string }>;
+        revoke: (
+          path: string,
+          scope: string,
+        ) => Promise<{ success: boolean; removed?: boolean; error?: string }>;
+      };
       desktopTools?: {
         dispatch: (request: {
           request_id: string;

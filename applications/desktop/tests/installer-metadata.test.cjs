@@ -64,9 +64,23 @@ test("uses readable ASCII installer text and matching AppStream identity", () =>
   assert.doesNotMatch(description, /[^\x00-\x7f]/);
   assert.match(appstream, /<id>com\.averqel\.kinesis<\/id>/);
   assert.match(appstream, /<name>AverQel Kinesis<\/name>/);
+  assert.match(appstream, /<project_license>Apache-2\.0<\/project_license>/);
   assert.match(
     appstream,
     /<launchable type="desktop-id">AverQel Kinesis\.desktop<\/launchable>/,
+  );
+  assert.match(
+    packagingConfig,
+    /spec-file = "\.\.\/\.\.\/backend\/averqel-backend\.spec"/,
+  );
+  assert.equal(
+    (packagingConfig.match(/"redis>=5\.0\.0"/g) || []).length,
+    1,
+    "pyproject.toml must not declare duplicate redis dependencies",
+  );
+  assert.doesNotMatch(
+    packagingConfig,
+    /"torch"|"transformers"|"sentence_transformers"|"huggingface_hub"/,
   );
 });
 

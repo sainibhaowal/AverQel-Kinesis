@@ -379,6 +379,7 @@ registerFileAccessIpcHandlers({
   getWindow: () => mainWindow,
   getWorkspaceRoot: () => averqelHome,
   getHomeDir: () => require("node:os").homedir(),
+  isAverQelSender,
 });
 browserViewController = registerBrowserViewIpcHandlers({
   ipcMain,
